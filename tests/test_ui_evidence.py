@@ -248,7 +248,7 @@ def _solid_png(w: int, h: int) -> bytes:
 
 
 STAGE_BOX = """(sel) => {
-    const stage = document.querySelector('#scale') || document.querySelector('.escale');
+    const stage = document.querySelector('.escale');
     const s = stage.getBoundingClientRect(), k = s.width / stage.offsetWidth;
     return [...document.querySelectorAll(sel)].map(el => {
         const r = el.getBoundingClientRect();
