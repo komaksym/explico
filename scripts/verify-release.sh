@@ -104,7 +104,12 @@ cp -R artifacts/e2e "$proof/e2e"
 printf 'Verified isolated release copy at %s\n' "$checkout"
 uv venv --python "$checkout/.venv/bin/python" "$proof/wheel-env" > "$proof/wheel-env.log" 2>&1
 uv export --frozen --no-dev --extra video --extra voice --group voice-model --no-hashes --no-emit-project --output-file "$proof/dist/wheel-requirements.txt" > "$proof/wheel-export.log" 2>&1
-uv pip install --python "$proof/wheel-env/bin/python" --requirement "$proof/dist/wheel-requirements.txt" "$proof/dist/prc-0.1.0-py3-none-any.whl[video,voice]" > "$proof/wheel-install.log" 2>&1
+wheels=("$proof/dist"/prc-*-py3-none-any.whl)
+if [ "${#wheels[@]}" -ne 1 ] || [ ! -f "${wheels[0]}" ]; then
+  echo "verify-release.sh expected exactly one built prc wheel under $proof/dist" >&2
+  exit 2
+fi
+uv pip install --python "$proof/wheel-env/bin/python" --requirement "$proof/dist/wheel-requirements.txt" "${wheels[0]}[video,voice]" > "$proof/wheel-install.log" 2>&1
 if [ "$WITH_WHISPER" = 1 ]; then
   uv pip install --python "$proof/wheel-env/bin/python" "$WHISPER_REQUIREMENT" > "$proof/wheel-whisper-install.log" 2>&1
 fi
