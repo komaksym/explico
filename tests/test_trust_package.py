@@ -152,3 +152,13 @@ def test_d16_wheel_install_uses_locked_requirements() -> None:
     script = (ROOT / "scripts/verify-release.sh").read_text()
     assert "uv export" in script, "wheel install is not fed from locked dependencies"
     assert "--requirement" in script, "wheel install must pin locked requirements"
+
+
+def test_d16_wheel_install_does_not_hardcode_package_version() -> None:
+    import re
+
+    script = (ROOT / "scripts/verify-release.sh").read_text()
+    assert not re.search(r"prc-\d+\.\d+[^\s\"']*\.whl", script), (
+        "verify-release.sh must resolve the built wheel dynamically instead of hardcoding a version"
+    )
+    assert "prc-*-py3-none-any.whl" in script
