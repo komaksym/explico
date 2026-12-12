@@ -1,0 +1,31 @@
+name: Bug report
+description: Report a bug or unexpected behavior in prc
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Exact `prc` command and inputs needed to reproduce the issue.
+      placeholder: |
+        1. Run `prc map --source ...`
+        2. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Output of `prc doctor`, Python version, and OS.
+      render: shell
+    validations:
+      required: false
