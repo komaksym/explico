@@ -40,6 +40,33 @@ def test_explainer_provenance_row_is_present() -> None:
         assert marker in text, f"AGENTS.md rule table must name {marker}"
 
 
+def test_strict_provenance_waiver_row_is_present() -> None:
+    """2026-12-12: a waived provenance run must never pass as a clean System View PASS."""
+    text = _agents_text()
+    for marker in (
+        "--strict",
+        "waivers",
+        "--waiver-reason",
+        "diff_scenes == 0",
+        "system_view == true",
+    ):
+        assert marker in text, f"AGENTS.md rule table must name {marker}"
+
+
+def test_page_inspection_row_is_present() -> None:
+    """2026-12-12: unhighlighted excerpts and unexplained bare numbers shipped."""
+    text = _agents_text()
+    for marker in (
+        "scripts/verify_page.py",
+        "#priorities",
+        "#reading",
+        "groups",
+        "bare-number",
+        "tests/test_verify_page_http.py",
+    ):
+        assert marker in text, f"AGENTS.md rule table must name {marker}"
+
+
 def test_editorial_review_gate_row_is_present() -> None:
     """2026-12-10: blueprint/kinetic looks shipped without vision_review.py or editorial review."""
     text = _agents_text()

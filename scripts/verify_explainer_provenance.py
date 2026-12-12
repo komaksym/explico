@@ -3,8 +3,10 @@
 
 Requires `run.json`/`board.json` provenance, the three artifacts, the
 `sorting` look, Kokoro narration, a 30.0-120.0s video, and (in System View
-mode) zero `diff` scenes. Exit 0 prints a JSON PASS summary; exit 1 prints a
-JSON FAIL summary naming each failed check.
+mode) zero `diff` scenes. Every active opt-out flag is recorded in the JSON
+`waivers` list and needs `--waiver-reason`; `--strict` fails whenever any
+waiver is active. Exit 0 prints a JSON PASS summary; exit 1 prints a JSON
+FAIL summary naming each failed check.
 """
 
 from __future__ import annotations
@@ -41,6 +43,9 @@ class ProvenanceResult:
     infographic_verdict: str | None = None
     diff_scenes: int | None = None
     system_view: bool = True
+    waivers: tuple[str, ...] = ()
+    waiver_reason: str | None = None
+    strict: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -55,6 +60,9 @@ class ProvenanceResult:
             "infographic_verdict": self.infographic_verdict,
             "diff_scenes": self.diff_scenes,
             "system_view": self.system_view,
+            "waivers": list(self.waivers),
+            "waiver_reason": self.waiver_reason,
+            "strict": self.strict,
             "failures": list(self.failures),
         }
 
@@ -152,8 +160,18 @@ def verify_provenance(
     max_seconds: float = DEFAULT_MAX_SECONDS,
     system_view: bool = True,
     duration_probe: Callable[[Path], float | None] = probe_duration,
+    waivers: tuple[str, ...] = (),
+    waiver_reason: str | None = None,
+    strict: bool = False,
 ) -> ProvenanceResult:
     failures: list[str] = []
+    if waivers and strict:
+        failures.append(
+            f"strict mode rejects waiver(s): {', '.join(waivers)}; "
+            "a standard handoff passes with zero waivers"
+        )
+    if waivers and not waiver_reason:
+        failures.append(f"waiver(s) require --waiver-reason <text>: {', '.join(waivers)}")
     expected_look = allow_look or DEFAULT_LOOK
     expected_voice = allow_voice or DEFAULT_VOICE
     look: str | None = None
@@ -166,7 +184,15 @@ def verify_provenance(
 
     if not out_dir.is_dir():
         failures.append(f"explainer output directory not found: {out_dir}")
-        return ProvenanceResult(str(out_dir), "FAIL", tuple(failures), system_view=system_view)
+        return ProvenanceResult(
+            str(out_dir),
+            "FAIL",
+            tuple(failures),
+            system_view=system_view,
+            waivers=waivers,
+            waiver_reason=waiver_reason,
+            strict=strict,
+        )
 
     run = _load_json(out_dir / "run.json", failures)
     board = _load_json(out_dir / "board.json", failures)
@@ -289,6 +315,9 @@ def verify_provenance(
         infographic_verdict=verdict,
         diff_scenes=diff_scenes,
         system_view=system_view,
+        waivers=waivers,
+        waiver_reason=waiver_reason,
+        strict=strict,
     )
 
 
@@ -333,6 +362,24 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Opt out of System View: allow 'diff' scenes in board.json.",
     )
+    parser.add_argument(
+        "--waiver-reason",
+        help=(
+            "Why an opt-out waiver is accepted. Required whenever any waiver "
+            "flag is passed; the reason is recorded in the JSON output."
+        ),
+    )
+    parser.add_argument(
+        "--strict",
+        "--no-waivers",
+        dest="strict",
+        action="store_true",
+        help=(
+            "Fail whenever any waiver is active, even with --waiver-reason. "
+            "Standard handoffs use --strict so a waived run never looks "
+            "identical to a clean PASS."
+        ),
+    )
     args = parser.parse_args(argv)
 
     if args.out_pos is not None and args.out_option is not None and args.out_pos != args.out_option:
@@ -343,6 +390,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.min_seconds > args.max_seconds:
         parser.error("--min-seconds must not exceed --max-seconds")
 
+    waivers: list[str] = []
+    if args.allow_code_scenes:
+        waivers.append("--allow-code-scenes")
+    if not args.system_view:
+        waivers.append("--no-system-view")
+    if args.allow_look is not None:
+        waivers.append("--allow-look")
+    if args.allow_voice is not None:
+        waivers.append("--allow-voice")
+    if args.max_seconds != DEFAULT_MAX_SECONDS:
+        waivers.append("--max-seconds")
+
     result = verify_provenance(
         out,
         allow_look=args.allow_look,
@@ -350,6 +409,9 @@ def main(argv: list[str] | None = None) -> int:
         min_seconds=args.min_seconds,
         max_seconds=args.max_seconds,
         system_view=args.system_view and not args.allow_code_scenes,
+        waivers=tuple(waivers),
+        waiver_reason=args.waiver_reason,
+        strict=args.strict,
     )
     print(json.dumps(result.as_dict()))
     return 0 if result.status == "PASS" else 1
