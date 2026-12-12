@@ -829,7 +829,8 @@ def render_page(
         + notice_html
         + _priorities(board, m, link, git_dir)
         + "<main id='main' class='pg-main'><section class='pg-col'>"
-        + "<div id='stage' class='emount pg-stage'><div id='scale' class='escale'></div></div>"
+        + "<div id='stage'><div id='scale'><div class='emount pg-stage'>"
+        + "<div class='escale'></div></div><div class='pg-sources'></div></div></div>"
         + "<div class='pg-controls'><button id='prev' type='button'>Previous</button>"
         + "<button id='play' type='button' class='pg-play'>Play</button>"
         + "<button id='next' type='button'>Next</button>"

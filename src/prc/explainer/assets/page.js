@@ -7,6 +7,7 @@
   var scenes = board.scenes;
   var el = function (id) { return document.getElementById(id); };
   var main = el('main'), stage = el('stage'), scale = el('scale'), audio = el('narr');
+  var canvas = scale.querySelector('.escale'), sources = scale.querySelector('.pg-sources');
   var playBtn = el('play'), prevBtn = el('prev'), nextBtn = el('next');
   var counter = el('counter'), hint = el('hint'), strip = el('strip'), receipts = el('receipts');
   var panel = el('panel'), panelTitle = el('panel-title'), panelDiff = el('panel-diff'), panelGh = el('panel-gh');
@@ -54,12 +55,21 @@
   }
 
   function mount(i) {
-    scale.innerHTML = '';
-    seek = window.prcMount(scale, board, i);
+    canvas.replaceChildren();
+    sources.replaceChildren();
+    seek = window.prcMount(canvas, board, i);
     var targets = data.targets[i];
     if (targets.length && targets[0].id) {
-      // Group boxes: each target names the box it opens.
-      regions = targets.map(function (t) { return scale.querySelector(':is(.pill,.source-dot)[data-id="' + CSS.escape(t.id) + '"]'); });
+      var items = scenes[i].groups.flatMap(function (g) { return g.items; });
+      regions = targets.map(function (t) {
+        var pill = canvas.querySelector('.pill[data-id="' + CSS.escape(t.id) + '"]');
+        if (pill) return pill;
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = 'View diff · ' + items.find(function (item) { return item.id === t.id; }).text;
+        sources.appendChild(button);
+        return button;
+      });
     } else {
       var found = scale.querySelectorAll('.drow:not(.gap)');
       regions = Array.prototype.slice.call(found.length ? found : scale.querySelectorAll('.item'));
@@ -75,11 +85,10 @@
         if (!e.target.closest('a[href]')) openHunk(k);
       });
       r.addEventListener('keydown', function (e) {
-        if (e.target === r && e.key === 'Enter') { e.preventDefault(); openHunk(k); }
+        if (e.target === r && r.tagName !== 'BUTTON' && e.key === 'Enter') { e.preventDefault(); openHunk(k); }
       });
     });
-    hint.textContent = !regions.length ? '' : scale.querySelector('.source-dot')
-      ? 'Select a number to see its source lines.'
+    hint.textContent = !regions.length || sources.childElementCount ? ''
       : targets[0].id ? 'Click a box to open its hunk.' : 'Click a code line to open its hunk.';
     var links = (data.receipts || [])[i] || [];
     receipts.innerHTML = '';

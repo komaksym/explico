@@ -64,6 +64,9 @@ def test_leading_test_input_finds_adapter_instead_of_incidental_alias(tmp_path: 
     stop = review(board, source, tmp_path).stops[0]
     assert (stop.path, stop.line, stop.tests) == ("loader.py", 2, (("test_loader.py", 6),))
     assert any(line["text"] == "    adapt()" for line in stop.excerpt)
+    condition = next(line for line in stop.excerpt if line["new"] == 2)
+    assert "".join(token["text"] for token in condition["tokens"]) == condition["text"]
+    assert {"k", "s"} <= {token["cls"] for token in condition["tokens"]}
 
 
 def test_only_selected_component_contributes_related_tests() -> None:

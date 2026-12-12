@@ -9,8 +9,9 @@ from typing import Any
 
 from prc.changemap import parse_hunks
 from prc.explainer.check import shown_files
+from prc.explainer.highlight import attach_tokens
 from prc.explainer.preflight import cited_refs
-from prc.gitutil import GitError, unified_diff
+from prc.gitutil import GitError, read_blob, unified_diff
 
 Ref = tuple[str, int]
 Changes = dict[Ref, tuple[list[dict[str, Any]], int]]
@@ -38,6 +39,19 @@ class Review:
     def coverage(self) -> str:
         scope = "Partial coverage" if self.cited < self.total else "Scene coverage"
         return f"{scope} · Scenes cite {self.cited} of {self.total} changed files"
+
+
+def _opaque_hunks(repo: Path, path: str, base: str, head: str) -> list[dict[str, Any]]:
+    def read(side: str, name: str) -> bytes:
+        return read_blob(repo, f"{head if side == 'new' else base}:{name}")
+
+    diff = unified_diff(repo, f"{base}:{path}", f"{head}:{path}")
+    hunks = [asdict(h) for h in parse_hunks(diff)]
+    lines = [row for h in hunks for row in h["lines"]]
+    for row in lines:
+        row["num"] = row["old"] if row["op"] == "-" else row["new"]
+    attach_tokens(lines, path, 0, None, head, base, hunks, reader=read)
+    return hunks
 
 
 def _input_source(
@@ -68,10 +82,9 @@ def _input_source(
             hunks = file.get("hunks", [])
             if not hunks and repo and file["kind"] == "opaque":
                 try:
-                    diff = unified_diff(repo, f"{m['base_sha']}:{path}", f"{m['head_sha']}:{path}")
+                    hunks = _opaque_hunks(repo, path, m["base_sha"], m["head_sha"])
                 except GitError:
                     continue
-                hunks = [asdict(h) for h in parse_hunks(diff)]
             for hunk in hunks:
                 rows = list(hunk["lines"])
                 for pos, row in enumerate(rows):

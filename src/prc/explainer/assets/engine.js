@@ -758,15 +758,6 @@
       label.textContent = g.title;
       if (label.getComputedTextLength() > 560) label.setAttribute('font-size',46*560/label.getComputedTextLength());
       jobs.push(t => layer.setAttribute('opacity',prog(t,at,.45)));
-      const items = g.items.filter(it => it.line);
-      if (window.PRC) items.forEach((it,i) => {
-        const hit = D('source-dot', String(i+1), root);
-        hit.title = it.text;
-        hit.dataset.id = it.id;
-        hit.style.left = (x - 26 + (i-(items.length-1)/2)*70)+'px';
-        hit.style.top = (y+115)+'px';
-        jobs.push(t => hit.style.opacity = prog(t,at,.45));
-      });
     }
     for (const c of arrows) {
       const a=points.get(c.from), b=points.get(c.to), mid=(a.x+b.x)/2;
@@ -1466,7 +1457,7 @@
     const cap = D('ecap', null, root), foot = D('efoot', null, root), bar = D('ebar', null, root);
     if (sceneIndex == null) window.lint = [];
     const system = isSorting && !B.scenes.some(s => s.type === 'diff');
-    const authored = s => !window.PRC && s.type === 'groups' && s.diagram;
+    const authored = s => s.type === 'groups' && s.diagram;
     const shortLabels = system && B.scenes.some(s => authored(s) || shortScene(s));
     const scenes = B.scenes
       .map((s, idx) => ({ s, idx }))

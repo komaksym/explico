@@ -132,6 +132,7 @@ def test_authored_diagram_routes_and_copies_only_selected_blocks(tmp_path: Path)
     from playwright.sync_api import sync_playwright
 
     from prc.explainer.check import verify_board
+    from prc.explainer.page import render_page
     from prc.explainer.render import render
     from prc.explainer.voice import NoneBackend
 
@@ -157,6 +158,7 @@ def test_authored_diagram_routes_and_copies_only_selected_blocks(tmp_path: Path)
         ],
     }
     render(board, m, verify_board(board, m), tmp_path, NoneBackend(), None, keys_only=True)
+    render_page(board, m, tmp_path, board["duration"], has_video=False)
     with sync_playwright() as driver:
         browser = driver.chromium.launch(headless=True)
         page = browser.new_page(viewport={"width": 1920, "height": 1080})
@@ -188,6 +190,12 @@ def test_authored_diagram_routes_and_copies_only_selected_blocks(tmp_path: Path)
         page.evaluate("seek(window.BOARD.scenes[1].start + 1)")
         assert tokens.evaluate_all(positions) == first
         assert slow.evaluate(opacity) == "0"
+        page.goto((tmp_path / "page.html").as_uri())
+        page.locator("#next").click()
+        assert page.locator("#scale").get_by_text("Which jobs run?").is_visible()
+        page.get_by_text("View diff · load_file", exact=True).click(timeout=2000)
+        assert "def load_file()" in page.locator("#panel-diff .hk-hit").inner_text()
+        page.screenshot(path=tmp_path / "diagram-source.png")
         browser.close()
 
 
@@ -322,6 +330,11 @@ def test_system_view_uses_short_labels_and_keeps_interactive_sources(tmp_path: P
         page.goto((tmp_path / "page.html").as_uri())
         page.locator("#next").click()
         assert page.locator("#scale .pg-hit").count() == 3
+        assert page.locator("#scale .pg-hit").all_text_contents() == [
+            "View diff · load_file",
+            "View diff · check_jobs",
+            "View diff · ReadError",
+        ]
         page.locator("#scale .pg-hit").first.click()
         assert page.locator("#panel-diff .hk-hit").count() == 1
         browser.close()
