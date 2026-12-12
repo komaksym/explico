@@ -16,21 +16,15 @@ Review these files before exposing the repository through a new distribution sur
 
 ## PR review and provenance assets
 
-Three tracked files under `.codex-pr-infographics/source-recovery-r4/` are retained PR review evidence:
+The earlier tracked review visuals under `.codex-pr-infographics/` are retired. The `source-recovery-r4/` set (`infographic.png`, `prompts/infographic.md`, `provenance.json`) and the `codecov-setup/` set were evidence for specific pull requests, not runtime inputs, a cache, or durable repository evidence. The cleanup removed both sets from the tracked index as a content retention decision, not because an ignore pattern matched them, and `.gitignore` now ignores `.codex-pr-infographics/`.
 
-- `infographic.png` is the rendered review visual.
-- `prompts/infographic.md` records its source prompt.
-- `provenance.json` binds the image and prompt to their hashes and purpose.
-
-Keep the three files together. They support PR review and provenance; they are not runtime inputs or a cache. Write ephemeral outputs under `artifacts/`, which `.gitignore` already ignores. Keep a curated agent-generated visual under `.codex-pr-infographics/` only when it includes the rendered visual, its prompt, and provenance. A PR body uses a GitHub-hosted URL for an attached image.
-
-The `artifacts/` placement keeps temporary files out of Git through an existing ignore rule. A blanket ignore for `.codex-pr-infographics/` would hide new curated assets from ordinary untracked-file discovery until someone stages them explicitly.
+Do not restore the retired sets. A PR body uses a GitHub-hosted URL for an attached image. Write ephemeral outputs under `artifacts/`, which `.gitignore` already ignores. A new curated agent-generated visual stays outside Git with its rendered image, prompt, and provenance together under a named review purpose.
 
 ## Existing cleanups and the hygiene guard
 
 The earlier cleanup removed 24 generated run logs under `eval/runs/2026-10-08-release-check/logs/`. Those files remain in main's prior commit `7d61740108a0635871a3e131e92f92f0b01a85b8`. It kept `docs/mvp/evidence/reconciliation/history/stage6-log.md` as useful Markdown, and the file keeps its current main bytes. Do not restore the logs or remove the Stage 6 Markdown as part of retention work.
 
-Curated evidence stays tracked, including `docs/mvp/evidence`, `docs/media`, the frozen packet set, path-bearing records, and the provenance assets above. Their tracked status is a retention decision; content and publication review still apply.
+Curated evidence stays tracked, including `docs/mvp/evidence`, `docs/media`, the frozen packet set, and path-bearing records. The retired `.codex-pr-infographics/` assets are not part of this set and stay ignored. A tracked status is a retention decision; content and publication review still apply.
 
 The release verifier runs `scripts/check-hygiene.sh` against the Git index before building. The guard rejects exact cache directory names, bytecode, root `dist` output, eval run logs, and `.private` directories. Real index tests cover forced additions, names containing newlines, and similarly named Markdown that must remain allowed. See [`.gitignore`](../.gitignore) for the ignore rules.
 

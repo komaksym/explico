@@ -17,7 +17,7 @@ Use GitHub for optional fact checks. Original diffs remain optional evidence.
 Choose accepted, changes requested, or deferred for each packet.
 Record concrete defects. False claims and misleading omissions require changes.
 Agent verification precedes human acceptance. Read its scope and limits in
-`.audit/step1-requirement-audit.md` and the linked packet evidence.
+the generated `verification.json` and the linked packet evidence.
 These exposed packets are excluded from the unseen study pool.
 
 ## Prepare the matched PR evaluation

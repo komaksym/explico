@@ -302,7 +302,7 @@ exposed = ", ".join(slugs)
     "<p>Choose accepted, changes requested, or deferred for each packet. Record concrete defects in the worksheet. False claims and misleading omissions require changes. Personal preferences are acceptance notes, not study scores.</p>"
     "<p>GitHub code view is an optional fact-check. The retained raw diff is optional verification evidence.</p>"
     "<p>The infographic gate checks words and connecting ink. It does not prove arrow direction, arrowheads, or correct endpoints. The selected diagrams were also inspected directly. "
-    '<a href="../../../../.audit/step1-requirement-audit.md">Agent verification scope and limits</a>.</p>'
+    "Agent verification scope and limits are recorded in the combined verification report.</p>"
     "<p>Each narration verdict below comes from the output folder's listening.json. Human pacing and tone review remains pending.</p>"
     '<p><a href="verification.json">Combined verification report</a> · <a href="acceptance.md">Acceptance worksheet</a></p>'
     '</section><section id="matched-evaluation"><h2>'

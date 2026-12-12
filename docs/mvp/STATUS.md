@@ -94,4 +94,4 @@ The timing archive contains 48 successful samples, including twelve warmups and 
 
 The [human comparison sheet](../../eval/human/2026-10-08-comparison.md) covers three captured PRs. Responses remain blank. It compares PRC with the plain diff, CodeRabbit, and available Coldtea PR Lens material. Historical third-party results cannot count as current-head coverage.
 
-The [reconciliation map](../../.scratch/reconciliation/map.md) owns repository decisions. Release acceptance is governed by [EVAL.md](EVAL.md) and [DECISIONS.md](DECISIONS.md).
+Release acceptance is governed by [EVAL.md](EVAL.md) and [DECISIONS.md](DECISIONS.md).
