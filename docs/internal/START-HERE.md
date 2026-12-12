@@ -14,7 +14,7 @@ prc helps people understand pull requests that AI agents wrote. It parses the co
 6. Read the next files when your stage needs them:
    - `docs/mvp/diff-scene.md` for Stage 2;
    - `prototypes/explainer/BOARD.md` for board writing;
-   - `CONTEXT.md` and `docs/design/` for the older `review` contracts.
+   - `docs/internal/CONTEXT.md` and `docs/design/` for the older `review` contracts.
 
 ## Where things are
 
@@ -24,12 +24,12 @@ prc helps people understand pull requests that AI agents wrote. It parses the co
 | `tests/` | Unit, CLI, and browser tests. E2E tests leave their output in `artifacts/e2e/`. |
 | `docs/mvp/` | The MVP handoff: decisions, plan, evaluation, diff scene spec, log, and `evidence/` (screenshots and frames that prove each stage). |
 | `eval/corpus/` | `linkedin_mdp_open.json` holds the 12 open PRs. `public_agent_prs.json` holds 28 public agent-written PRs. |
-| `reports/` | Research behind the decisions: reviewer pain points, recent complaints, the video renderer options and the bakeoff. |
+| `docs/internal/reports/` | Research behind the decisions: reviewer pain points, recent complaints, the video renderer options and the bakeoff. |
 | `prototypes/` | Ignored by git. On this machine only. |
 | `prototypes/explainer/` | The narrated video prototype. It is its own git repo. `.kvenv/` is its Python, with Kokoro, Playwright, tree-sitter and Pygments. |
 | `prototypes/mdp/` | `maps/pr<N>/<id>/map.json` for linkedin-mdp PRs 2 to 19. `store/git-cache/*.git` holds bare repos with each PR's base and head. |
 | `prototypes/scratch-2026-10-05/` | The earlier session's scratch work: corpus scripts, edge checks, judge sheets and demo frames. |
-| `PLANS.md`, `todo.md` | The history of earlier phases. `todo.md` is ignored by git. |
+| `docs/internal/PLANS.md`, `todo.md` | The history of earlier phases. `todo.md` is ignored by git. |
 
 The project used to live at `~/dev/Codex/2026-10-04/pr-comprehension-implementation`. That path is now a symlink to `~/dev/prc`. Use `~/dev/prc` in everything new.
 

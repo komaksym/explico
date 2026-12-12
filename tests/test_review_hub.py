@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BUILDER = ROOT / ".audit" / "build-trustworthy-review.py"
+BUILDER = ROOT / "scripts" / "build-trustworthy-review.py"
 SLUGS = ("librarysync-98", "em-5756", "swarm-116")
 NL = "\n"
 

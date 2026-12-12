@@ -13,7 +13,7 @@ Run commands from the repository root. Keep browser work in the background.
 
 Use the existing `.venv`, Python 3.12 or newer, and dependencies from `uv.lock`.
 If dependencies are missing, run `uv sync --frozen`. Video uses Playwright and Chromium.
-Ask before `playwright install chromium`, as required by `START-HERE.md`.
+Ask before `playwright install chromium`, as required by `docs/internal/START-HERE.md`.
 Use the existing project browser cache when its directory exists:
 
 ```sh
