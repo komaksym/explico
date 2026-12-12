@@ -101,6 +101,16 @@ def brief(m: dict[str, Any], board: dict[str, Any], review: Review) -> Infograph
     return InfographicBrief(title, tuple(lines), links, mode="review")
 
 
+def _evidence(text: str) -> str:
+    # Tesseract splits one unspaced path token mid-word ("workflows" as
+    # "workf"/"lows") and reads it whole, if at all, at confidence 0 in some
+    # modes; spaces around separators keep the gate's tokens while letting
+    # each path segment read as its own word. The brief text is unchanged.
+    for sep in ("/", ".", ":"):
+        text = text.replace(sep, f" {sep} ")
+    return html.escape(" ".join(text.split()))
+
+
 def draw(info: InfographicBrief, path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
@@ -120,8 +130,9 @@ def draw(info: InfographicBrief, path: Path) -> None:
             content += f"<section><strong>{name}</strong><p{style}>{detail}</p></section>"
         content += "</main>"
     content += f"<h2>{single('label')}</h2>"
-    for action, evidence in zip(labels("panel"), labels("row"), strict=True):
-        content += f"<article><b>{action}</b><code>{evidence}</code></article>"
+    rows = [line.text for line in info.lines if line.role == "row"]
+    for action, evidence in zip(labels("panel"), rows, strict=True):
+        content += f"<article><b>{action}</b><code>{_evidence(evidence)}</code></article>"
     if labels("chip"):
         content += f"<p>{single('chip')}</p>"
     content += f"<footer>{single('footer')}<span>{single('note')}</span></footer>"
@@ -131,24 +142,24 @@ def draw(info: InfographicBrief, path: Path) -> None:
         page.set_content(
             """<!doctype html><meta charset="utf-8"><style>
             * { box-sizing:border-box; margin:0 }
-            body { background:#f6f9fa; color:#10293e; font:34px Arial; padding:60px 94px }
-            h1 { font: bold 64px/1.12 Georgia; height:148px; text-wrap:balance }
-            h2 { font: bold 34px Arial; color:#106955; margin:18px 0 25px }
+            body { background:#f6f9fa; color:#10293e; font:34px Arial,Helvetica,sans-serif; padding:60px 94px }
+            h1 { font: bold 64px/1.12 Georgia,"Times New Roman",serif; height:148px; text-wrap:balance }
+            h2 { font: bold 34px Arial,Helvetica,sans-serif; color:#106955; margin:18px 0 25px }
             main { display:flex; align-items:center; margin-bottom:55px }
             section { flex:1; min-width:0; text-align:center; border:5px solid #146865;
               background:#e4f4ef; padding:34px 14px; border-radius:18px }
             section:nth-child(3) { border-color:#245488; background:#e3effb }
             strong { display:block; font-size:42px; margin-bottom:16px }
             p { color:#284560; font-size:33px }
-            .literal { font: bold 40px Menlo,monospace; font-variant-numeric: slashed-zero }
+            .literal { font: bold 40px Menlo,"Courier New",monospace; font-variant-numeric: slashed-zero }
             i, main>div { width:128px }
             i { height:6px; background:#146865; position:relative }
             i:after { content:""; position:absolute; right:0; top:-11px;
               border:14px solid transparent; border-left:24px solid #146865; border-right:0 }
             article { height:101px; border-top:2px solid #b2c8ce; align-items:center;
               display:grid; grid-template-columns:45% 55% }
-            b { padding-right:25px; font:37px Georgia }
-            code { font:32px Menlo,monospace; color:#214f7a; text-align:right }
+            b { padding-right:25px; font:37px Georgia,"Times New Roman",serif }
+            code { font:40px Menlo,"Courier New",monospace; color:#214f7a; text-align:right }
             footer { position:absolute; bottom:0; left:0; right:0; padding:37px 94px;
               display:flex; justify-content:space-between; color:white; background:#14384e }
             span { color:#d5e7ee; font-size:30px }

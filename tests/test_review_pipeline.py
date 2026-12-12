@@ -158,6 +158,51 @@ def test_overview_shows_the_grounded_input_literal(tmp_path: Path) -> None:
     assert gate(png, info).verdict == "pass"
 
 
+def test_local_evidence_path_reads_whole_in_many_ocr_modes(tmp_path: Path) -> None:
+    # Regression for the macOS CI failure: ".github/workflows/ci.yml" drawn as one
+    # unspaced token split into "workf"/"lows" in most OCR modes and survived only
+    # on a confidence-0 psm-11 read, which newer Tesseract drops.
+    import pytest
+
+    from prc.presentation.infographic import (
+        CONF_FLOOR,
+        BriefLine,
+        InfographicBrief,
+        read_modes,
+        score_ocr,
+        tesseract_version,
+        tokenize,
+    )
+
+    if not tesseract_version():
+        pytest.skip("Tesseract is unavailable")
+    info = InfographicBrief(
+        "Discount codes now apply at checkout, before tax.",
+        (
+            BriefLine("headline", "Discount codes now apply at checkout, before tax."),
+            BriefLine("label", "Where to review"),
+            BriefLine("panel", "Inspect CI workflow"),
+            BriefLine("row", ".github/workflows/ci.yml"),
+            BriefLine("panel", "Verify apply_discount"),
+            BriefLine("row", "cart.py:14  with  test_cart.py:9"),
+            BriefLine("footer", "Partial coverage · Scenes cite 7 of 8 changed files"),
+            BriefLine("note", "Generated locally by PRC"),
+        ),
+        mode="review",
+    )
+    png = tmp_path / "evidence.png"
+    review_graphic.draw(info, png)
+    reads, failed = read_modes(png)
+    assert not failed
+    for token in ("github", "workflows"):
+        confident = sum(
+            any(token in tokenize(word.text) for word in read.words if word.conf >= CONF_FLOOR)
+            for read in reads
+        )
+        assert confident >= 4, (token, confident, [r.mode for r in reads])
+    assert score_ocr(tuple(reads), info).verdict == "pass"
+
+
 def test_helper_call_links_the_first_test_that_uses_it() -> None:
     source = {
         "files": [
