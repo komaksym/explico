@@ -86,7 +86,7 @@ It exits nonzero when a visible control, code hunk, narration, or screenshot che
 `scripts/verify_video_audio.py` requires `ffmpeg`.
 It prints a JSON loudness receipt on exit 0 and exits 1 when the audio stream is missing or `max_volume_db <= -50.0`.
 `scripts/verify_explainer_provenance.py <out-dir>` (or `--out <out-dir>`) proves a PR explainer came from `prc explain --look sorting --voice kokoro` in System View.
-It requires `run.json`/`board.json`, `check_passed: true`, the three artifacts, a `pass` infographic verdict when recorded, 30.0–150.0s duration, and zero `diff` scenes; it prints a JSON summary and exits non-zero naming each failure.
+It requires `run.json`/`board.json`, `check_passed: true`, the three artifacts, a `pass` infographic verdict when recorded, 30.0–120.0s duration, and zero `diff` scenes; it prints a JSON summary and exits non-zero naming each failure.
 `python3 /Users/koval/.codex/hooks/vision_review.py` (`vision_review.py shoot <video.mp4>`, `note`, `vision_review.py finish`) captures transition strips and content frames and writes a passing review record (`verdict: "pass"`).
 Pair it with a separate human-lens editorial reviewer pass (distinct from mechanical QA) before any explainer video handoff to reject reskinned box-and-arrow slop or illegible visual metaphors.
 Full package checks remain `bash scripts/verify-release.sh`, with the selected browser cache environment.
