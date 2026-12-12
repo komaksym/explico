@@ -11,6 +11,7 @@ from typing import Literal
 
 from prc.brief import Brief, Delta, Kind, kind_of
 from prc.codegraph import Definition, Index, ParseCache, ParsedFile, ResolvedCall, index_tree
+from prc.gitutil import unified_diff
 from prc.snapshot import Acquisition, diff_body
 
 Language = Literal["python", "javascript", "typescript", "tsx"]
@@ -94,6 +95,36 @@ class ChangeMap:
     symbols: tuple[Symbol, ...]
     edges: tuple[Edge, ...]
     tour: tuple[Step, ...]
+    oversized_tests_added: int = 0
+
+
+def new_test_count(path: str, kind: str, lines: Iterator[tuple[str, str]]) -> int:
+    names: Counter[str] = Counter()
+    rust_test = set[str]()
+    for op, text in lines:
+        if path.endswith(".rs"):
+            if text.strip() == "#[test]":
+                if op in ("+", "-"):
+                    rust_test.add(op)
+                continue
+            if text.lstrip().startswith("#["):
+                continue
+            if op == " ":
+                rust_test.clear()
+            if op not in rust_test:
+                continue
+            match = re.match(r"\s*(?:async\s+)?fn\s+(\w+)\s*\(", text)
+            rust_test.remove(op)
+        elif kind == "test":
+            match = re.match(
+                r"""\s*(?:async\s+)?def\s+(test_\w*)\s*\(|\s*(?:it|test)\(\s*["'\x60](.+?)["'\x60]""",
+                text,
+            )
+        else:
+            return 0
+        if match and op in ("+", "-"):
+            names[match[1] or match[2]] += 1 if op == "+" else -1
+    return (+names).total()
 
 
 MAX_CONTEXT = 6
@@ -377,7 +408,19 @@ def build_change_map(acquisition: Acquisition, repo: Path, brief: Brief) -> Chan
     )
     metadata = acquisition.metadata
 
+    oversized_tests_added = 0
+    for item in items:
+        if item.surface != "oversize":
+            continue
+        file_kind = kind_of(Delta(item.path, False, 0, 0))
+        if file_kind == "test" or item.path.endswith(".rs"):
+            diff = unified_diff(repo, item.old_oid, item.new_oid)
+            oversized_tests_added += new_test_count(
+                item.path, file_kind, ((line[:1], line[1:]) for line in diff.splitlines())
+            )
+
     return ChangeMap(
+        oversized_tests_added=oversized_tests_added,
         pr=f"{comparison.repo}#{comparison.pr_number}",
         url=None,
         title=metadata.title,

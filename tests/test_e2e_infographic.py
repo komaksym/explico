@@ -407,8 +407,15 @@ def test_explain_publishes_the_system_view_flight_test(tmp_path: Path) -> None:
     output = Path(result["out"])
     run = json.loads((output / "run.json").read_text())
     assert run["infographic"]["status"] == "passed"
-    for name in ("video.mp4", "page.html", "infographic.png"):
+    assert run["infographic"]["verdict"] == "pass"
+    assert run["check_passed"] is True
+    assert run["duration"] == run["duration_seconds"]
+    for name in ("board.json", "video.mp4", "page.html", "infographic.png"):
         assert (output / name).stat().st_size > 0
+        assert run["artifacts"][name] == {
+            "bytes": (output / name).stat().st_size,
+            "sha256": hashlib.sha256((output / name).read_bytes()).hexdigest(),
+        }
 
 
 def brief_without_infographic(cwd: Path, board: Path = BOARD) -> Path:

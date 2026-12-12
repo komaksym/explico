@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from prc.changemap import new_test_count
 from prc.explainer.preflight import (
     coverage_summary,
     join_preflight,
@@ -871,15 +872,14 @@ class Checker:
 
 
 def tests_added(m: dict[str, Any]) -> int:
-    test_paths = {f["path"] for f in m["brief"]["files"] if f["kind"] == "test"}
-    return sum(
-        1
+    kinds = {f["path"]: f["kind"] for f in m["brief"]["files"]}
+    return int(m.get("oversized_tests_added", 0)) + sum(
+        new_test_count(
+            f["path"],
+            kinds.get(f["path"], ""),
+            ((line["op"], line["text"]) for h in f["hunks"] for line in h["lines"]),
+        )
         for f in m["files"]
-        if f["path"] in test_paths
-        for h in f["hunks"]
-        for line in h["lines"]
-        if line["op"] == "+"
-        and re.match(r"\s*(it|test)\(\s*[\"'`]|\s*(async\s+)?def\s+test_\w*\(", line["text"])
     )
 
 

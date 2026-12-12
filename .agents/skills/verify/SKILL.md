@@ -68,6 +68,7 @@ The geometric gate proves connecting ink only. Inspect direction, arrowheads, en
 Icons can appear elsewhere on the canvas, away from numerical fact lines and other lines that contain numbers.
 Read recognizer and planted-control verdicts from the current output's `listening.json`.
 For explainer videos, keep the passing `vision_review.py` record (`verdict: "pass"` after `vision_review.py shoot`, per-shot `note` entries, and `vision_review.py finish`) plus the separate human-lens editorial reviewer pass confirming distinct visual metaphors (rejecting reskinned box-and-arrow slop), 60-second first-time comprehension, narration-to-visual sync, and zero distracting polish defects.
+PR explainer provenance comes from `scripts/verify_explainer_provenance.py` on the exact output directory (see Helpers): `prc explain --look sorting --voice kokoro` in System View.
 Keep human pacing, tone, and acceptance pending until the user supplies evidence.
 
 ## Cleanup
@@ -84,6 +85,8 @@ Never kill by process name. Keep `VERIFY_PROOF` and earlier release artifacts.
 It exits nonzero when a visible control, code hunk, narration, or screenshot check fails.
 `scripts/verify_video_audio.py` requires `ffmpeg`.
 It prints a JSON loudness receipt on exit 0 and exits 1 when the audio stream is missing or `max_volume_db <= -50.0`.
+`scripts/verify_explainer_provenance.py <out-dir>` (or `--out <out-dir>`) proves a PR explainer came from `prc explain --look sorting --voice kokoro` in System View.
+It requires `run.json`/`board.json`, `check_passed: true`, the three artifacts, a `pass` infographic verdict when recorded, 30.0–120.0s duration, and zero `diff` scenes; it prints a JSON summary and exits non-zero naming each failure.
 `python3 /Users/koval/.codex/hooks/vision_review.py` (`vision_review.py shoot <video.mp4>`, `note`, `vision_review.py finish`) captures transition strips and content frames and writes a passing review record (`verdict: "pass"`).
 Pair it with a separate human-lens editorial reviewer pass (distinct from mechanical QA) before any explainer video handoff to reject reskinned box-and-arrow slop or illegible visual metaphors.
 Full package checks remain `bash scripts/verify-release.sh`, with the selected browser cache environment.

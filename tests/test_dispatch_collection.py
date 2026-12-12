@@ -27,6 +27,19 @@ def test_transition_row_is_present() -> None:
         assert marker in text, f"AGENTS.md rule table must name {marker}"
 
 
+def test_explainer_provenance_row_is_present() -> None:
+    """2026-12-12: a standalone Skia script bypassed `prc explain` entirely."""
+    text = _agents_text()
+    for marker in (
+        "prc explain --look sorting --voice kokoro",
+        "System View",
+        "scripts/verify_explainer_provenance.py",
+        "tests/test_verify_explainer_provenance.py",
+        "tests/test_dispatch_collection.py",
+    ):
+        assert marker in text, f"AGENTS.md rule table must name {marker}"
+
+
 def test_editorial_review_gate_row_is_present() -> None:
     """2026-12-10: blueprint/kinetic looks shipped without vision_review.py or editorial review."""
     text = _agents_text()

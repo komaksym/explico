@@ -5,8 +5,10 @@ from pathlib import Path
 from prc.brief import build_brief
 from prc.capture import capture_bundle
 from prc.changemap import ChangeMap, Symbol, build_change_map
+from prc.explainer.check import tests_added as count_tests
 from prc.fixture_source import FixtureSource, build_source
 from prc.gitutil import list_paths
+from prc.identity import to_jsonable
 from prc.model import PrRef
 from prc.scenarios import FILE, SCENARIOS
 from prc.snapshot import build_snapshot
@@ -66,6 +68,22 @@ def custom_map(tmp_path: Path, base: dict[str, bytes], head: dict[str, bytes]) -
     )
 
     return map_of(source, ref)
+
+
+def test_new_test_functions_exclude_signature_edits(tmp_path: Path) -> None:
+    path = "tests/test_small.py"
+    large = "tests/test_large.py"
+    base = {path: b"def test_existing(): pass\n", "src/lib.rs": b"#[test]\nfn old() {}\n"}
+    head = {
+        path: b"def test_existing(arg): pass\n",
+        large: b"#" + b"x" * 65536 + b"\n@pytest.mark.parametrize('x', [1, 2])\n"
+        b"async def test_new(x): pass\n",
+        "src/lib.rs": b"#[test]\nfn renamed() {}\n#[test]\nfn works() {}\nfn helper() {}\n",
+    }
+    change = custom_map(tmp_path, base, head)
+    assert next(f for f in change.files if f.path == large).hunks == ()
+    assert change.oversized_tests_added == 1
+    assert count_tests(to_jsonable(change)) == 2
 
 
 def by_id(change: ChangeMap) -> dict[str, Symbol]:
