@@ -84,7 +84,7 @@ def _input_source(
     files: dict[str, Any],
     changed: Changes,
     refs: list[Ref],
-) -> Ref | None:
+) -> list[Ref] | None:
     cites = scene.get("cite", [])
     groups = scene.get("groups", [])
     if not refs or not groups or not cites or files.get(refs[0][0], {}).get("kind") != "test":
@@ -93,6 +93,7 @@ def _input_source(
     if not name.isidentifier():
         return None
     token = re.compile(rf"\b{re.escape(name)}\b")
+    has_source = False
     for entry in board.get("reading", []):
         if not token.search(entry["say"]) or groups[0]["title"].lower() not in entry["say"].lower():
             continue
@@ -101,6 +102,7 @@ def _input_source(
             file = files.get(path)
             if not file or file["kind"] == "test":
                 continue
+            has_source = True
             hunks = file.get("hunks", [])
             if not hunks and repo and file["kind"] == "opaque":
                 base_sha = str(m.get("base_sha", ""))
@@ -117,13 +119,8 @@ def _input_source(
                     if row["op"] == "+" and token.search(row["text"]):
                         ref = path, row["new"]
                         changed[ref] = rows, pos
-                        return ref
-    for ref in refs:
-        if ref in changed and files[ref[0]]["kind"] == "code":
-            rows, pos = changed[ref]
-            if token.search(rows[pos]["text"]):
-                return ref
-    return None
+                        return [ref]
+    return [] if has_source else None
 
 
 def _test_definition(m: dict[str, Any], path: str, line: int, changed: Changes) -> int:
@@ -182,11 +179,13 @@ def review(board: dict[str, Any], m: dict[str, Any], repo: Path | None = None) -
         ordered = sorted(refs, key=lambda ref: (rank.get(f"{ref[0]}:{ref[1]}", len(rank)), ref))
         tests = [(p, n) for p, n in ordered if p in files and files[p].get("kind") == "test"]
         primary = _input_source(board, m, repo, scene, files, changed, ordered)
-        if primary:
-            ordered.insert(0, primary)
+        if primary is not None:
+            ordered = primary
         for path, line in ordered:
             if (path, line) not in changed or path in seen or (path, line) in tests:
                 continue
+            if scene.get("type") == "list":
+                tests = []
             for cite in scene.get("cite", []):
                 if cite["line"].rsplit(":", 1)[0] != path:
                     continue
