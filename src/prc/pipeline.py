@@ -632,7 +632,12 @@ def run_explain(
                 except (GitError, OSError, UnicodeDecodeError):
                     continue
         try:
-            info_brief = infographic.infobrief(rebuilt, rebuilt.get("brief"), board, sources)
+            if local_infographic:
+                if board is None or infographics:
+                    raise ExplainCheckError("Local infographic needs a board and no other PNG")
+                info_brief = review_graphic.brief(used, board, review(board, used, directory))
+            else:
+                info_brief = infographic.infobrief(rebuilt, rebuilt.get("brief"), board, sources)
         except ValueError as error:
             raise ExplainCheckError(f"infographic: {error}") from error
         if board is not None:
@@ -657,10 +662,8 @@ def run_explain(
         info_dir = work / "infographic"
         info_dir.mkdir(parents=True, exist_ok=True)
         if local_infographic:
-            if board is None or infographics:
-                raise ExplainCheckError("Local infographic needs a board and no other PNG")
-            stops = review(board, used, directory)
-            info_brief = review_graphic.brief(used, board, stops)
+            if duration > 120:
+                raise ExplainCheckError("Shorten the local review to 120 seconds or less")
             local = info_dir / "local.png"
             review_graphic.draw(info_brief, local)
             infographics = [local]

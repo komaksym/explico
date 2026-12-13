@@ -59,6 +59,8 @@ def test_installed_adapter_guides_local_system_view(tmp_path: Path, agent: str) 
     text = (tmp_path / path).read_text()
     assert "System View" in text and "short label" in text and "24 characters" in text
     assert "zero diff scenes" in text
+    assert "review_question" in text and "120 seconds" in text
+    assert "Play" in text and "page.html alone" in text
     assert "--look sorting --voice kokoro --infographic local" in text
     assert "infographic/check.json" in text
     assert "one `diff` scene" not in text
@@ -217,3 +219,29 @@ def test_skill_source_lives_beside_the_installer() -> None:
     from prc import skill
 
     assert skill.skill_source().parent == Path(skill.__file__).parent
+
+
+def test_board_guide_matches_installed_defaults() -> None:
+    from prc.explainer.boards import guide
+
+    text = guide()
+    assert "review_question" in text and "120 seconds" in text
+    assert "45 to 150" not in text and "one diff scene" not in text
+
+
+def test_explain_defaults_to_narrated_local_board(monkeypatch: pytest.MonkeyPatch) -> None:
+    from prc.pipeline import ExplainCheckError
+
+    options: dict[str, object] = {}
+
+    def capture(*args: object, **kwargs: object) -> None:
+        options.update(kwargs)
+        raise ExplainCheckError("captured")
+
+    monkeypatch.setattr(cli, "run_explain", capture)
+    args = ["explain", "--source", "fixture:shop", "--board", "board.json"]
+    assert cli.main(args) == 2
+    assert options["local_infographic"] and options["voice"] == "kokoro"
+    assert options["look_name"] == "sorting"
+    assert cli.main([*args, "--voice", "auto", "--infographic", "local"]) == 2
+    assert options.get("voice") == "auto"
