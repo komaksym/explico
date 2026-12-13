@@ -26,5 +26,5 @@ Preconditions: choose scratch destinations beside `VERIFY_STORE`.
 ## Gotchas
 
 - Default destinations can modify real agent configuration. Always pass `--dest` during verification.
-- Global installation requires permission under `START-HERE.md`.
+- Global installation requires permission under `docs/internal/START-HERE.md`.
 - This installs prc-explain. The verification skill stays in `.agents/skills/verify`.

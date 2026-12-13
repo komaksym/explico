@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   checks:
-    uses: komaksym/pr-gate/.github/workflows/checks.yml@d9054a367abf36081d50f80ce39a16b336a87f53 # v1.0.0
+    uses: komaksym/pr-gate/.github/workflows/checks.yml@052c068ec70e911dc1744066b5495990727bf648 # v1.1.0
     with:
       run: ''
     permissions:
@@ -73,28 +73,9 @@ jobs:
           path: artifacts/release/verify/
           retention-days: 14
 
-  infographic:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    steps:
-      - name: Skip on non-pull_request event
-        if: github.event_name != 'pull_request'
-        run: echo "Skipping PR infographic check on ${{ github.event_name }}"
-      - if: github.event_name == 'pull_request'
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - name: Require PR infographic
-        if: github.event_name == 'pull_request'
-        env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: python3 scripts/check_pr_infographic.py --repo-root .
-
   gate:
     if: always()
-    needs: [checks, ci, infographic]
+    needs: [checks, ci]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

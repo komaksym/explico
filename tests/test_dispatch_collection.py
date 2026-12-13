@@ -65,8 +65,6 @@ def test_page_inspection_row_is_present() -> None:
         "tests/test_verify_page_http.py",
     ):
         assert marker in text, f"AGENTS.md rule table must name {marker}"
-
-
 def test_editorial_review_gate_row_is_present() -> None:
     """2026-12-10: blueprint/kinetic looks shipped without vision_review.py or editorial review."""
     text = _agents_text()

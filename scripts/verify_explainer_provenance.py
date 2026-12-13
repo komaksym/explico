@@ -401,7 +401,6 @@ def main(argv: list[str] | None = None) -> int:
         waivers.append("--allow-voice")
     if args.max_seconds != DEFAULT_MAX_SECONDS:
         waivers.append("--max-seconds")
-
     result = verify_provenance(
         out,
         allow_look=args.allow_look,

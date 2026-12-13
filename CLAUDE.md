@@ -1,17 +1,9 @@
-## Start here
+# Claude Code instructions
 
-Current work is the end-to-end MVP. Read `START-HERE.md` first, then continue from the last entry in `docs/mvp/LOG.md`.
+Shared agent routing and verification rules live in [AGENTS.md](AGENTS.md). Read that file first.
 
-## Agent skills
+## Internal reference paths
 
-### Issue tracker
-
-Issues live as local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+- Internal handoff and MVP history: `docs/internal/START-HERE.md` and `docs/mvp/LOG.md`
+- Domain model and ADRs: `docs/internal/CONTEXT.md` and `docs/adr/` (see `docs/agents/domain.md`)
+- Local scratch issues and triage labels: `docs/agents/issue-tracker.md` and `docs/agents/triage-labels.md`

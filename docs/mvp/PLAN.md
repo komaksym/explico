@@ -4,7 +4,7 @@
 
 prc will turn one pull request into five outputs: a map, a narrated video, a written walkthrough, a PR card and a PR comment with a diagram. The user's own coding agent writes the story, and prc checks cited code and computed facts in it. The stages below take the working prototypes to an installable tool. Each stage ends in a check that you run and an output file that you look at. The last stage scores the tool on the 12 open `komaksym/linkedin-mdp` PRs with the evaluation in `EVAL.md`.
 
-Read `START-HERE.md` and `DECISIONS.md` first. This plan does not repeat their reasons.
+Read `docs/internal/START-HERE.md` and `DECISIONS.md` first. This plan does not repeat their reasons.
 
 ## What exists today (measured 2026-10-06)
 
@@ -81,7 +81,7 @@ Stages 1 and 2 can run at the same time. Stages 4, 5, 6 and 7 can run at the sam
 
 ## Stage 0. Start (every agent, every session)
 
-1. Run `date`. Read `START-HERE.md`, `DECISIONS.md`, this file and `EVAL.md`.
+1. Run `date`. Read `docs/internal/START-HERE.md`, `DECISIONS.md`, this file and `EVAL.md`.
 2. Run the verify command. If it fails before you change anything, stop and report.
 3. Append a line to `docs/mvp/LOG.md` with the time, the stage, the commit, and the verify result.
 
