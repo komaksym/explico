@@ -40,7 +40,11 @@ CLASS = [
     # True, False, None share the number color, as on GitHub, so they never read as keywords.
     ("constant.builtin", "n"),
     ("variable.builtin", "k"),
+    ("function.builtin", "b"),
     ("function", "f"),
+    ("type", "t"),
+    ("constructor", "t"),
+    ("attribute", "b"),
 ]
 TOKEN_CLASSES = frozenset(c for _, c in CLASS)
 
@@ -92,7 +96,11 @@ def classes_pyg(path: str, data: bytes) -> list[str]:
         (Keyword.Constant, "n"),
         (Keyword, "k"),
         (Operator, "k"),
-        (Name.Builtin, "f"),
+        (Name.Builtin, "b"),
+        (Name.Decorator, "b"),
+        (Name.Class, "t"),
+        (Name.Exception, "t"),
+        (Name.Namespace, "t"),
         (Name.Function, "f"),
         (Name.Tag, "k"),
     ]

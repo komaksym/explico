@@ -15,6 +15,9 @@ body.pg button:focus-visible, body.pg a:focus-visible, body.pg summary:focus-vis
 #priorities button { float:right; margin:0 0 8px 10px; }
 #priorities p { margin:8px 0; }
 #priorities code { font-size:14px; }
+#priorities .pr-code { margin: 10px 0; }
+#priorities .pr-code summary { cursor: pointer; width: fit-content; font-size: 14px; color: #9ECBFF; padding: 4px 0; }
+#priorities .pr-code summary:hover { color: #ECEFF4; }
 #priorities .excerpt { overflow:auto; margin:10px 0; border:1px solid #354050; border-radius:6px; }
 #priorities table.hk { font-size:14px; }
 #priorities table.hk .hk-n { color:#b6c8da; }
@@ -99,7 +102,8 @@ table.hk .hk-n a { color: inherit; text-decoration: none; }
 table.hk .hk-n a:hover { color: #E69F00; text-decoration: underline; }
 
 #scale .pg-hit { cursor: pointer; border-radius: 8px; }
-#scale .source-dot { position:absolute; width:52px; height:52px; border:2px solid #58c4dd; border-radius:50%; font:30px/48px system-ui; text-align:center; }
+#scale .source-chips { position: absolute; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 560px; z-index: 4; }
+#scale .source-dot { padding: 8px 18px; border: 2px solid #58c4dd; border-radius: 999px; background: rgba(14, 19, 32, 0.92); color: #ECEFF4; font: 600 22px/1.2 system-ui, sans-serif; white-space: nowrap; }
 #stage .pg-ghost { pointer-events: none; }
 #scale .pill.fly, #scale svg { pointer-events: none; }
 #scale .efoot a, #scale .list .c a, #scale .rc .cite a { color: #8A93A6; text-decoration: underline; text-decoration-color: #4F5868; }
@@ -122,7 +126,7 @@ table.hk .hk-n a:hover { color: #E69F00; text-decoration: underline; }
   .pg-head { flex-direction: column; align-items: flex-start; }
   .pg-main { flex-direction: column; }
   .pg-col { flex: 1 1 auto; min-width: 0; width: 100%; }
-  .pg-hint { display: none; }
+  .pg-hint { margin-left: 0; flex-basis: 100%; }
 }
 
 .hk-key { margin: 6px 0 0; font-size: 12px; color: #8A93A6; }
@@ -130,6 +134,7 @@ table.hk .hk-n a:hover { color: #E69F00; text-decoration: underline; }
 /* Syntax colours: the same classes and colours as the video's diff rows (engine.css .drow). */
 table.hk .t-k { color: #56B4E9; } table.hk .t-s { color: #E3B866; } table.hk .t-n { color: #E69F00; }
 table.hk .t-c { color: #8A93A6; font-style: italic; } table.hk .t-f { color: #B7C6FF; }
+table.hk .t-t { color: #4EC9B0; } table.hk .t-b { color: #D2A8FF; }
 
 /* Notice: the PR changes the UI but carries no shot. Framed line near the top. */
 .pg-notice { max-width: var(--stage-w); margin: 0 auto 12px; padding: 10px 14px; border: 2px solid #E69F00; border-radius: 10px; background: #121828; color: #ECEFF4; font: 500 14px system-ui, sans-serif; }

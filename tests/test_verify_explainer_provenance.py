@@ -164,6 +164,8 @@ def test_decoded_media_with_fresh_receipts(tmp_path: Path, variant: str, failure
         assert failure in _failures(result)
     else:
         assert result.returncode == 0, result.stdout + result.stderr
+
+
 @pytest.mark.parametrize("name", ["board.json", "page.html", "infographic.png", "video.mp4"])
 def test_changed_artifact_rejected(tmp_path: Path, name: str) -> None:
     out = _make_explainer(tmp_path)

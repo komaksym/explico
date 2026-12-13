@@ -9,8 +9,9 @@ from typing import Any
 
 from prc.changemap import parse_hunks
 from prc.explainer.check import shown_files
+from prc.explainer.highlight import attach_tokens
 from prc.explainer.preflight import cited_refs
-from prc.gitutil import GitError, unified_diff
+from prc.gitutil import GitError, read_blob, unified_diff
 
 Ref = tuple[str, int]
 Changes = dict[Ref, tuple[list[dict[str, Any]], int]]
@@ -40,6 +41,41 @@ class Review:
         return f"{scope} · Scenes cite {self.cited} of {self.total} changed files"
 
 
+def _paint_hunks(
+    hunks: list[dict[str, Any]],
+    path: str,
+    repo: Path,
+    base_sha: str,
+    head_sha: str,
+) -> None:
+    lines = [ln for hk in hunks for ln in hk.get("lines", []) if "text" in ln]
+    if not lines:
+        return
+    rows = [
+        {"op": ln.get("op") or " ", "num": ln["old"] if ln.get("op") == "-" else ln["new"]}
+        for ln in lines
+    ]
+
+    def _read(side: str, file_path: str) -> bytes:
+        sha = head_sha if side == "new" else base_sha
+        return read_blob(repo, f"{sha}:{file_path}")
+
+    painted = False
+    try:
+        attach_tokens(rows, path, 0, None, head_sha, base_sha, hunks, reader=_read)
+        painted = any(t.get("cls") for r in rows for t in r.get("tokens", []))
+    except (GitError, RuntimeError, ValueError, OSError, UnicodeDecodeError):
+        painted = False
+    if not painted:
+        try:
+            attach_tokens(rows, path, 0, None, head_sha, base_sha, hunks, reader=None)
+        except (RuntimeError, ValueError, OSError, UnicodeDecodeError):
+            return
+    for ln, r in zip(lines, rows, strict=True):
+        if "tokens" in r:
+            ln["tokens"] = r["tokens"]
+
+
 def _input_source(
     board: dict[str, Any],
     m: dict[str, Any],
@@ -51,9 +87,9 @@ def _input_source(
 ) -> Ref | None:
     cites = scene.get("cite", [])
     groups = scene.get("groups", [])
-    if not groups or not cites or files.get(refs[0][0], {}).get("kind") != "test":
+    if not refs or not groups or not cites or files.get(refs[0][0], {}).get("kind") != "test":
         return None
-    name = cites[0]["match"]
+    name = str(cites[0].get("match", ""))
     if not name.isidentifier():
         return None
     token = re.compile(rf"\b{re.escape(name)}\b")
@@ -67,11 +103,14 @@ def _input_source(
                 continue
             hunks = file.get("hunks", [])
             if not hunks and repo and file["kind"] == "opaque":
+                base_sha = str(m.get("base_sha", ""))
+                head_sha = str(m.get("head_sha", ""))
                 try:
-                    diff = unified_diff(repo, f"{m['base_sha']}:{path}", f"{m['head_sha']}:{path}")
+                    diff = unified_diff(repo, f"{base_sha}:{path}", f"{head_sha}:{path}")
                 except GitError:
                     continue
                 hunks = [asdict(h) for h in parse_hunks(diff)]
+                _paint_hunks(hunks, path, repo, base_sha, head_sha)
             for hunk in hunks:
                 rows = list(hunk["lines"])
                 for pos, row in enumerate(rows):

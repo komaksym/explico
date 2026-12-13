@@ -773,11 +773,16 @@ def _priorities(
         scene = board["scenes"][stop.scene]
         summary = _say_html([s["show"] if isinstance(s, dict) else s for s in scene.get("say", [])])
         tests = " · ".join(source(path, n) for path, n in stop.tests)
+        n_lines = len(stop.excerpt)
+        line_word = "line" if n_lines == 1 else "lines"
         cards.append(
             f"<article id='priority-{i}'><button type='button' data-scene='{stop.scene}'>"
             f"View scene {stop.scene + 1}</button><h3>{i}. {title}</h3>"
             f"<p>{summary}</p>{source(stop.path, stop.line)}"
+            f"<details class='pr-code'><summary>Show highlighted code excerpt "
+            f"({n_lines} {line_word} around line {abs(stop.line)})</summary>"
             f"<div class='excerpt'><table class='hk'><tbody>{rows}</tbody></table></div>"
+            f"</details>"
             f"<p>Related test lines · {tests or 'No matching test line found'}</p></article>"
         )
     return (
@@ -827,7 +832,6 @@ def render_page(
     body = (
         _header(m, has_video, has_info, theme.ink)
         + notice_html
-        + _priorities(board, m, link, git_dir)
         + "<main id='main' class='pg-main'><section class='pg-col'>"
         + "<div id='stage' class='emount pg-stage'><div id='scale' class='escale'></div></div>"
         + "<div class='pg-controls'><button id='prev' type='button'>Previous</button>"
@@ -837,6 +841,7 @@ def render_page(
         + "<p id='receipts' class='pg-rc'></p>"
         + "<nav id='strip' class='pg-strip' aria-label='Scenes'></nav>"
         + not_covered(board, m)
+        + _priorities(board, m, link, git_dir)
         + reading_html(board, m, git_dir)
         + "</section><aside id='panel' class='pg-panel' hidden>"
         + "<div class='pg-panel-head'><h2 id='panel-title'></h2>"

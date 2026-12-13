@@ -79,7 +79,7 @@
       });
     });
     hint.textContent = !regions.length ? '' : scale.querySelector('.source-dot')
-      ? 'Select a number to see its source lines.'
+      ? 'Click any labeled chip on the diagram to inspect its source diff.'
       : targets[0].id ? 'Click a box to open its hunk.' : 'Click a code line to open its hunk.';
     var links = (data.receipts || [])[i] || [];
     receipts.innerHTML = '';

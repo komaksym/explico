@@ -759,14 +759,21 @@
       if (label.getComputedTextLength() > 560) label.setAttribute('font-size',46*560/label.getComputedTextLength());
       jobs.push(t => layer.setAttribute('opacity',prog(t,at,.45)));
       const items = g.items.filter(it => it.line);
-      if (window.PRC) items.forEach((it,i) => {
-        const hit = D('source-dot', String(i+1), root);
-        hit.title = it.text;
-        hit.dataset.id = it.id;
-        hit.style.left = (x - 26 + (i-(items.length-1)/2)*70)+'px';
-        hit.style.top = (y+115)+'px';
-        jobs.push(t => hit.style.opacity = prog(t,at,.45));
-      });
+      if (window.PRC && items.length) {
+        const row = D('source-chips', '', root);
+        row.style.left = x + 'px';
+        row.style.top = (y + 112) + 'px';
+        jobs.push(t => row.style.opacity = prog(t, at, .45));
+        items.forEach((it, i) => {
+          const base = String(it.line).split(':')[0].split('/').pop() || ('Source ' + (i + 1));
+          const text = String(it.text || '').replace(/:\d+\b/g, '').trim();
+          const raw = (text && !/^\d+$/.test(text)) ? text : base;
+          const short = raw.length > 24 ? raw.slice(0, 23) + '…' : raw;
+          const hit = D('source-dot', esc(short), row);
+          hit.title = it.text || raw;
+          hit.dataset.id = it.id;
+        });
+      }
     }
     for (const c of arrows) {
       const a=points.get(c.from), b=points.get(c.to), mid=(a.x+b.x)/2;

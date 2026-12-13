@@ -292,6 +292,89 @@ def test_related_test_requires_a_matching_call_and_uses_the_changed_line() -> No
     assert plan.cited == 2 and plan.total == 4
 
 
+def test_input_source_handles_empty_refs_without_index_error() -> None:
+    from prc.explainer.review import _input_source
+
+    board: dict[str, object] = {"reading": [], "scenes": []}
+    source: dict[str, object] = {"files": []}
+    scene = {
+        "type": "groups",
+        "groups": [{"title": "Loader"}],
+        "cite": [{"line": "missing.py:1", "match": "adapt"}],
+    }
+    assert _input_source(board, source, None, scene, {}, {}, []) is None
+
+
+def test_opaque_file_excerpt_carries_syntax_tokens_in_rendered_page(tmp_path: Path) -> None:
+    from prc.explainer.page import render_page
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+
+    def git(*args: str) -> str:
+        return subprocess.check_output(["git", *args], cwd=repo, text=True).strip()
+
+    git("init", "-q")
+    (repo / "config.py").write_text("from typing import Any\n\nconfig = {}\n")
+    git("add", "config.py")
+    git("-c", "user.name=Test", "-c", "user.email=t@example.org", "commit", "-qm", "base")
+    base = git("rev-parse", "HEAD")
+    (repo / "config.py").write_text(
+        "from typing import Any\n\n"
+        "def resolve(args: tuple[Any, ...]) -> Any:\n"
+        '    if args[0] == "format_x":\n'
+        "        key_arg, val_arg = args[0], Any\n"
+        "        return key_arg, val_arg\n"
+        "    return None\n"
+    )
+    git("-c", "user.name=Test", "-c", "user.email=t@example.org", "commit", "-qam", "head")
+    head = git("rev-parse", "HEAD")
+    source = {
+        "pr": "org/repo#29",
+        "title": "Resolve opaque config",
+        "author": "alice",
+        "base_sha": base,
+        "head_sha": head,
+        "files": [
+            {"path": "config.py", "kind": "opaque", "added": 5, "removed": 1, "hunks": []},
+            {
+                "path": "test_config.py",
+                "kind": "test",
+                "added": 1,
+                "removed": 0,
+                "hunks": [{"lines": [{"op": "+", "new": 6, "text": "def test_format_x():"}]}],
+            },
+        ],
+    }
+    board = {
+        "header": "Resolve opaque config",
+        "reading": [{"say": "Loader converts format_x", "units": ["config.py"]}],
+        "scenes": [
+            {
+                "type": "groups",
+                "start": 0.0,
+                "end": 4.0,
+                "fade": [3.5, 4.0],
+                "say": ["Loader converts format_x."],
+                "sentences": [{"t": 0.0, "end": 3.5, "show": "Loader converts format_x."}],
+                "groups": [{"id": "g1", "col": 0, "title": "Loader", "items": []}],
+                "cues": [],
+                "cite": [{"line": "test_config.py:6", "match": "format_x"}],
+            }
+        ],
+    }
+    out = tmp_path / "out"
+    html_text = render_page(board, source, out, 4.0, has_video=False, git_dir=str(repo))
+    assert "<section id='priorities'>" in html_text
+    priorities_html = html_text.split("<section id='priorities'>", 1)[1].split("</section>", 1)[0]
+    assert "<span class='t-k'>def</span>" in priorities_html
+    assert "<span class='t-t'>Any</span>" in priorities_html
+    assert "<span class='t-n'>0</span>" in priorities_html
+    assert "<span class='t-k'>=</span>" in priorities_html
+    assert html_text.index("id='stage'") < html_text.index("id='priorities'")
+    assert "<details class='pr-code'>" in priorities_html
+
+
 def test_local_review_bundle(tmp_path: Path) -> None:
     board = Path(__file__).parent / "data/boards/shop.json"
     command = [
@@ -338,6 +421,14 @@ def test_local_review_bundle(tmp_path: Path) -> None:
         page = browser.new_page()
         page.goto((out / "page.html").as_uri())
         first = page.locator("#priorities article").first
+        assert page.evaluate(
+            "document.getElementById('stage').compareDocumentPosition("
+            "document.getElementById('priorities')) & Node.DOCUMENT_POSITION_FOLLOWING"
+        )
+        fold = first.locator("details.pr-code")
+        assert fold.count() == 1
+        assert fold.get_attribute("open") is None
+        fold.locator("summary").click()
         assert first.locator("tr.hk-add").first.is_visible()
         assert "apply_discount" in first.inner_text()
         assert (first.locator("tr.hk-del a").first.get_attribute("href") or "").startswith(
