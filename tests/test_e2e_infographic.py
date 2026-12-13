@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import base64
 import hashlib
 import html
 import json
@@ -585,9 +586,11 @@ def test_explain_publishes_first_passing_candidate(tmp_path: Path) -> None:
     assert "![PR card](card.png)" not in comment
 
     doc = (out / "page.html").read_text()
-    assert "<img src='infographic.png'" in doc
+    png = base64.b64encode(published.read_bytes()).decode("ascii")
+    assert f"<img src='data:image/png;base64,{png}'" in doc
     assert "id='info-open'" in doc
-    assert "data:image/png;base64," not in doc
+    wav = base64.b64encode((out / "narration.wav").read_bytes()).decode("ascii")
+    assert f"src='data:audio/wav;base64,{wav}'" in doc
 
 
 def test_explain_without_infographic_fails_loudly(
