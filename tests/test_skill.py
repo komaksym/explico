@@ -245,3 +245,5 @@ def test_explain_defaults_to_narrated_local_board(monkeypatch: pytest.MonkeyPatc
     assert options["look_name"] == "sorting"
     assert cli.main([*args, "--voice", "auto", "--infographic", "local"]) == 2
     assert options.get("voice") == "auto"
+    assert cli.main([*args, "--voice", "none"]) == 2
+    assert not options["local_infographic"]
