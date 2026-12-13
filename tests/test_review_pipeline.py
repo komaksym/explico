@@ -59,11 +59,19 @@ def test_leading_test_input_finds_adapter_instead_of_incidental_alias(tmp_path: 
             }
         ],
     }
-    fallback = review(board, source).stops[0]
-    assert (fallback.path, fallback.line) == ("mapping.rs", 9)
     stop = review(board, source, tmp_path).stops[0]
     assert (stop.path, stop.line, stop.tests) == ("loader.py", 2, (("test_loader.py", 6),))
     assert any(line["text"] == "    adapt()" for line in stop.excerpt)
+    assert review(board, source).stops == ()
+    assert review(board, source, tmp_path / "missing").stops == ()
+    summary = {
+        "type": "list",
+        "items": [
+            {"cite": "test_loader.py:6", "text": "test_format_x"},
+            {"cite": "mapping.rs:9", "text": "mapping preserves aliases"},
+        ],
+    }
+    assert review({"scenes": [summary]}, source).stops[0].tests == ()
 
 
 def test_only_selected_component_contributes_related_tests() -> None:
