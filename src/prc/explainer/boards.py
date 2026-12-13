@@ -97,6 +97,12 @@ SYSTEM_VIEW = (
     "Connect group IDs to the next column with arrow cues. Give each arrow a short label "
     "under 30 characters. Use only arrow, tone and mark cues in these scenes.\n"
     "Cite the most important changed line first and include related tests in the same scene.\n"
+    "Set `review_question` on each source scene. Ask a short question about observable "
+    "behavior, such as 'Do failed jobs retry?' Cite the source and matching test lines "
+    "when available. Never use a filename or symbol as the question.\n"
+    "Animate the change with phrase cues. Aim for 45 to 75 seconds. Keep the final "
+    "Kokoro narration within 120 seconds. Open page.html alone, press Play, check "
+    "narration and scene changes, then expand the source evidence and follow the test links.\n"
 )
 LOCAL_RENDER = (
     "prc explain --source SOURCE --map map.json --board board.json "
@@ -107,9 +113,16 @@ LOCAL_RENDER = (
 def guide() -> str:
     from pathlib import Path
 
+    reference = (Path(__file__).resolve().parent / "assets" / "BOARD.md").read_text()
+    reference = reference.replace(
+        "Show code once, twice at most, with a diff scene of the lines that carry the change.",
+        "Keep code in the interactive page. Use groups in the video.",
+    ).replace("45 to 150 seconds in total.", "Aim for 45 to 75 seconds in total.")
+    reference = reference.replace(
+        "and one diff scene of the lines that carry the change", "and short arrow labels"
+    )
     return (
         "For a local review bundle, use the same checked board and map for all three outputs.\n"
         f"{SYSTEM_VIEW}Run {LOCAL_RENDER}.\n"
-        "Check the infographic verdict in run.json. Keep generated files unchanged.\n\n"
-        + (Path(__file__).resolve().parent / "assets" / "BOARD.md").read_text()
+        "Check the infographic verdict in run.json. Keep generated files unchanged.\n\n" + reference
     )

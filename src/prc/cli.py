@@ -132,9 +132,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     explain.add_argument(
         "--voice",
-        default="auto",
+        default=None,
         choices=["auto", "kokoro", "say", "none"],
-        help="narration backend; auto is the first one that works",
+        help="board narration defaults to kokoro; auto selects the first available backend",
     )
     explain.add_argument(
         "--look",
@@ -148,7 +148,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         action="append",
         default=[],
-        help="use 'local' to draw the review from the board, or supply PNGs to gate (repeatable)",
+        help="draw locally by default with --board, or supply PNGs to gate (repeatable)",
     )
 
     board = sub.add_parser("board", help="board tools for the story a video tells")
@@ -293,6 +293,8 @@ def _main(argv: list[str] | None = None) -> int:
 
         source, ref = _resolve(args.source, args.store)
         cands: list[Path] = []
+        if args.board and not args.infographic:
+            args.infographic = [Path("local")]
         local = Path("local") in args.infographic
         if local and (len(args.infographic) != 1 or not args.board):
             raise SystemExit("prc explain: --infographic local needs --board and no other PNG")
@@ -314,7 +316,7 @@ def _main(argv: list[str] | None = None) -> int:
                 args.out,
                 board_path=args.board,
                 map_path=args.map,
-                voice=args.voice,
+                voice=args.voice or ("kokoro" if args.board else "auto"),
                 git_dir=str(args.git_dir) if args.git_dir else None,
                 infographics=cands,
                 local_infographic=local,
