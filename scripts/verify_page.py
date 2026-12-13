@@ -62,6 +62,51 @@ _PATH_RE = re.compile(
 )
 
 
+def check_coverage(
+    board: dict[str, Any],
+    captured: dict[str, Any],
+    tag: str,
+    summary: str,
+    items: int,
+    links: list[list[str]],
+) -> None:
+    from prc.explainer.check import shown_files
+    from prc.explainer.page import _refs, files_url
+    from prc.explainer.units import units
+
+    reading = board.get("reading")
+    if isinstance(reading, list):
+        listed = {x for e in reading if isinstance(e, dict) for x in e.get("units", [])}
+        if all(u["id"] in listed for u in units(captured)):
+            if tag != "P" or summary != "Every changed unit has an entry in the reading path.":
+                raise Fail(f"Reading coverage wrong: {summary!r}")
+            return
+    if any(s["type"] == "diff" for s in board["scenes"]):
+        if tag == "P" and summary == "Everything changed is on screen." and not links:
+            return
+        if tag != "DETAILS" or not re.fullmatch(r"Not covered: \d+ of \d+ changed lines", summary):
+            raise Fail(f"Not covered summary wrong: {summary!r}")
+        if items > 8 or any("#L" in href for _, href in links):
+            raise Fail(f"Not covered lists {items} items or contains line links")
+        return
+
+    changed = [f["path"] for f in captured["files"] if "path" in f]
+    cited = shown_files(board)
+    for scene in board["scenes"]:
+        if scene["type"] == "groups":
+            cited.update(ref[0] for ref in _refs(scene))
+    owner, number = captured["pr"].split("#")
+    expected = [[p, files_url(owner, number, p)] for p in changed if p not in cited]
+    text = (
+        f"System view: no code lines on screen. Scenes cite {len(changed) - len(expected)} "
+        f"of {len(changed)} changed files."
+    )
+    if tag != ("DETAILS" if expected else "P") or summary != text:
+        raise Fail(f"System view coverage wrong: {summary!r}, expected {text!r}")
+    if items != len(expected) or links != expected:
+        raise Fail(f"Uncited file links wrong: {links!r}, expected {expected!r}")
+
+
 def is_pure_system_view(scenes: Any) -> bool:
     """True when a board has zero `diff` scenes and zero `list` scenes."""
     return isinstance(scenes, list) and not any(
@@ -545,20 +590,22 @@ def main() -> int:
         b.until("!document.getElementById('info').open", "infographic close")
         checks.append("infographic opens in one click and closes with Escape")
 
-        if b.js("document.querySelector('#not-covered').tagName") == "DETAILS":
+        tag = b.js("document.querySelector('#not-covered').tagName")
+        if tag == "DETAILS":
             b.run("scrollintoview", "#not-covered")
-            closed = b.js("document.getElementById('not-covered').open")
+            if b.js("document.getElementById('not-covered').open"):
+                raise Fail("Not covered initially open")
             b.run("click", "#not-covered summary")
             b.until("document.getElementById('not-covered').open", "Not covered toggle")
-            summary = b.js("document.querySelector('#not-covered summary').textContent")
-            items = b.js("document.querySelectorAll('#not-covered li').length")
-            line_links = b.js("document.querySelectorAll('#not-covered a[href*=\"#L\"]').length")
-            if closed or not re.fullmatch(r"Not covered: \d+ of \d+ changed lines", summary):
-                raise Fail(f"Not covered summary wrong: {summary!r} (initially open {closed})")
-            if items > 8 or line_links:
-                raise Fail(f"Not covered lists {items} items and {line_links} line links")
             shot("notcovered-open")
-            checks.append(f"{summary}; opened list has {items} entries")
+        summary, items, links = b.js("""(() => {
+            const panel = document.querySelector('#not-covered');
+            return [(panel.querySelector('summary') || panel).textContent,
+                    panel.querySelectorAll('li').length,
+                    Array.from(panel.querySelectorAll('a'), a => [a.textContent, a.getAttribute('href') || ''])];
+        })()""")
+        check_coverage(board, captured, tag, summary, items, links)
+        checks.append(f"{summary}; {items} entries")
 
         errors = b.run("errors")
         if errors and "no errors" not in errors.lower() and errors != "[]":

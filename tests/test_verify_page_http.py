@@ -18,6 +18,46 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 
+@pytest.mark.parametrize("missing", [0, 1, 10])
+def test_system_coverage(missing: int) -> None:
+    import hashlib
+
+    paths = [f"{i}.py" for i in range(missing + 1)]
+    board = {"scenes": [{"type": "list", "items": [{"cite": "0.py:2"}]}]}
+    data = {"pr": "a/b#3", "files": [{"path": p} for p in paths]}
+    summary = f"System view: no code lines on screen. Scenes cite 1 of {len(paths)} changed files."
+    links = [
+        [p, "https://github.com/a/b/pull/3/files#diff-" + hashlib.sha256(p.encode()).hexdigest()]
+        for p in paths[1:]
+    ]
+    tag = "DETAILS" if missing else "P"
+    module.check_coverage(board, data, tag, summary, missing, links)
+    for wrong in [
+        summary.replace("cite 1", "cite 0"),
+        summary.replace("changed files", "lines"),
+        summary.replace(f"of {len(paths)}", "of 99"),
+    ]:
+        with pytest.raises(module.Fail):
+            module.check_coverage(board, data, tag, wrong, missing, links)
+    for bad in [links[1:], [["0.py", "#L1"]], links + links]:
+        if bad != links:
+            with pytest.raises(module.Fail):
+                module.check_coverage(board, data, tag, summary, missing, bad)
+
+
+def test_line_coverage_stays_strict() -> None:
+    board = {"scenes": [{"type": "diff"}]}
+    summary = "Not covered: 1 of 2 changed lines"
+    module.check_coverage(board, {}, "DETAILS", summary, 8, [])
+    for text, count, links in [
+        (summary, 9, []),
+        (summary, 1, [["a", "#L2"]]),
+        ("System view: no code lines on screen. Scenes cite 1 of 2 changed files.", 1, []),
+    ]:
+        with pytest.raises(module.Fail):
+            module.check_coverage(board, {}, "DETAILS", text, count, links)
+
+
 def test_verifier_serves_seekable_audio(tmp_path: Path) -> None:
     clip = bytes(range(256)) * 4
     (tmp_path / "video.mp4").write_bytes(clip)
