@@ -148,7 +148,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         action="append",
         default=[],
-        help="draw locally by default with --board, or supply PNGs to gate (repeatable)",
+        help="draw locally for narrated boards, or supply PNGs to gate (repeatable)",
     )
 
     board = sub.add_parser("board", help="board tools for the story a video tells")
@@ -293,7 +293,7 @@ def _main(argv: list[str] | None = None) -> int:
 
         source, ref = _resolve(args.source, args.store)
         cands: list[Path] = []
-        if args.board and not args.infographic:
+        if args.board and args.voice != "none" and not args.infographic:
             args.infographic = [Path("local")]
         local = Path("local") in args.infographic
         if local and (len(args.infographic) != 1 or not args.board):
