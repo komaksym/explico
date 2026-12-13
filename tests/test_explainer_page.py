@@ -161,9 +161,37 @@ def test_page_carries_the_board_and_one_hunk_target_per_code_row(tmp_path: Path)
     assert f"data-k='+{line['new']}'" in hunk
     assert (tmp_path / "page.html").read_text() == page
     assert "<audio id='narr' preload='auto' src=video.mp4>" in page
-    assert "<img src='infographic.png'" in page
+    assert "<img src='data:image/png;base64,cG5n'" in page
     for gone in ("card.png", "card.html", "no CI", " files · "):
         assert gone not in page
+
+
+def test_play_works_after_moving_only_the_page(tmp_path: Path) -> None:
+    from playwright.sync_api import sync_playwright
+
+    from prc.explainer.page import render_page
+    from prc.explainer.render import silence
+
+    m, board, _ = _change()
+    for i, scene in enumerate(board["scenes"]):
+        scene.update(start=i * 4, end=(i + 1) * 4)
+    silence(8, tmp_path / "narration.wav")
+    render_page(board, m, tmp_path, 8, has_video=True)
+    standalone = tmp_path / "standalone"
+    standalone.mkdir()
+    moved = (tmp_path / "page.html").rename(standalone / "page.html")
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(headless=True, args=["--mute-audio"])
+        page = browser.new_page()
+        page.goto(moved.as_uri())
+        page.locator("#play").click()
+        page.wait_for_function("document.querySelector('#narr').currentTime > 0.2")
+        page.locator("#next").click()
+        page.wait_for_function("document.querySelector('#narr').currentTime > 4.1")
+        page.screenshot(path=tmp_path / "standalone-playing.png")
+        page.locator("#play").click()
+        assert page.locator("#narr").evaluate("audio => audio.paused")
+        browser.close()
 
 
 def test_page_without_video_or_infographic_has_no_audio_source_or_dialog(tmp_path: Path) -> None:
