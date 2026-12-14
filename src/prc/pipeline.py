@@ -522,6 +522,10 @@ def _publish_explain(work: Path, out: Path, *, failed_gate: bool = False) -> Pat
                 evidence.rmdir()
                 raise
             return evidence
+        if not failed_gate and (work / "infographic.png").is_file():
+            from prc.explainer.independent import prepare
+
+            prepare(work, out)
         backup = Path(tempfile.mkdtemp(prefix=".explain-backup-", dir=out.parent))
         previous = backup / "previous"
         if out.exists():
