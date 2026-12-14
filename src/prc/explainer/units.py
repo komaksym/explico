@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from prc.brief import Delta, kind_of
 from prc.explainer.check import behavior_file, config_file
 
 Unit = dict[str, Any]
@@ -24,7 +25,7 @@ _TOP = re.compile(r"^[\w-]+:")
 def role(f: dict[str, Any]) -> str:
     path = str(f["path"])
     name = path.lower().rsplit("/", 1)[-1]
-    if f.get("kind") == "test":
+    if f.get("kind") == "test" or kind_of(Delta(path, False, 0, 0)) == "test":
         return "test"
     if path.startswith(".github/workflows/") or name == ".gitlab-ci.yml":
         return "ci"

@@ -549,3 +549,113 @@ def test_literal_backslash_key_change_has_no_exact_test_evidence(tmp_path: Path)
     assert by_id(change)[changed].status == "modified"
     assert change.edges == ()
     assert facts.stats.untested_total == 1
+
+
+def test_large_text_files_with_small_diffs_preserve_hunks_priorities_highlight_and_infographic(
+    tmp_path: Path,
+) -> None:
+    from prc.explainer.highlight import paint_map
+    from prc.explainer.page import render_page
+    from prc.explainer.review import review
+    from prc.presentation import review_graphic
+
+    pad_src = "".join(f"CONST_{i} = {i}\n" for i in range(4500))
+    pad_test = "".join(f"TEST_CONST_{i} = {i}\n" for i in range(5000))
+    assert len(pad_src.encode()) > 65536
+    assert len(pad_test.encode()) > 65536
+
+    src_tail_base = "def resolve_dest(prefix: str, alias: str) -> str:\n    return alias\n"
+    src_tail_head = (
+        "def resolve_dest(prefix: str, alias: str) -> str:\n"
+        "    return f'{prefix}.{alias}' if prefix else alias\n"
+    )
+    test_tail_base = "def test_root_alias() -> None:\n    assert True\n"
+    test_tail_head = (
+        test_tail_base
+        + "\ndef test_subcommand_alias() -> None:\n"
+        + "    assert resolve_dest('sync', 'hosts') == 'sync.hosts'\n"
+    )
+
+    change = custom_map(
+        tmp_path,
+        {
+            "src/cli.py": (pad_src + src_tail_base).encode(),
+            "tests/test_cli.py": (pad_test + test_tail_base).encode(),
+        },
+        {
+            "src/cli.py": (pad_src + src_tail_head).encode(),
+            "tests/test_cli.py": (pad_test + test_tail_head).encode(),
+        },
+    )
+    by_path = {f.path: f for f in change.files}
+    assert by_path["src/cli.py"].kind == "code"
+    assert by_path["src/cli.py"].language == "python"
+    assert by_path["src/cli.py"].hunks
+    assert "src/cli.py::resolve_dest" in by_path["src/cli.py"].symbols
+    assert by_path["tests/test_cli.py"].kind == "test"
+    assert by_path["tests/test_cli.py"].language == "python"
+    assert by_path["tests/test_cli.py"].hunks
+    assert "tests/test_cli.py::test_subcommand_alias" in by_path["tests/test_cli.py"].symbols
+
+    m = to_jsonable(change)
+    paint_map(m, str(tmp_path / "custom.git"))
+    src_file = next(f for f in m["files"] if f["path"] == "src/cli.py")
+    added_line = next(ln for ln in src_file["hunks"][0]["lines"] if ln["op"] == "+")
+    test_file = next(f for f in m["files"] if f["path"] == "tests/test_cli.py")
+    added_test_line = next(
+        ln
+        for ln in test_file["hunks"][0]["lines"]
+        if ln["op"] == "+" and "test_subcommand_alias" in ln["text"]
+    )
+    board = {
+        "scenes": [
+            {"type": "title", "say": ["Subcommand aliases stay scoped."], "cues": []},
+            {
+                "type": "groups",
+                "title": "Subcommand destination",
+                "review_question": "Does a subcommand alias keep its prefixed destination?",
+                "cite": [{"line": f"src/cli.py:{added_line['new']}", "match": "prefix"}],
+                "groups": [
+                    {
+                        "id": "dest",
+                        "title": "resolve_dest",
+                        "sub": "Prefixes subcommand alias",
+                        "items": [{"id": "out", "text": "sync.hosts"}],
+                    }
+                ],
+                "say": ["resolve_dest prefixes subcommand aliases."],
+                "cues": [],
+            },
+            {"type": "outro", "l1": "Subcommand flags keep their local spelling."},
+        ],
+        "reading": [
+            {
+                "units": ["src/cli.py::resolve_dest"],
+                "say": "Prefixes alias with the active subcommand.",
+            },
+            {
+                "units": ["tests/test_cli.py::test_subcommand_alias"],
+                "say": "Checks subcommand destination scoping.",
+            },
+        ],
+    }
+    stops = review(board, m)
+    assert stops
+    page = render_page(
+        board,
+        m,
+        tmp_path / "out",
+        3.0,
+        False,
+        git_dir=str(tmp_path / "custom.git"),
+    )
+    assert "id='priorities'" in page
+    assert "id='reading-test'" in page
+    assert "<span class='t-" in page
+    assert f"src/cli.py#L{added_line['new']}" in page
+    assert f"tests/test_cli.py#L{added_test_line['new']}" in page
+
+    info = review_graphic.brief(m, board, stops)
+    graphic_text = "\n".join(line.text for line in info.lines)
+    assert f"cli.py:{added_line['new']}" in graphic_text
+    assert "No changed source lines cited" not in graphic_text
