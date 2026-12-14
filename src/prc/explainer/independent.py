@@ -30,12 +30,19 @@ def read(path: Path) -> dict[str, object]:
 def prepare(folder: Path, previous: Path | None = None) -> None:
     old = previous or folder
     reviewers = []
-    if (old / "review-request.json").is_file() and (old / "review.json").is_file():
+    if (old / "review-request.json").is_file():
         request = read(old / "review-request.json")
         reviewers = list_of_strings(request.get("reviewers"))
+    if (old / "review.json").is_file():
         reviewer = read(old / "review.json").get("reviewer")
         if isinstance(reviewer, str) and reviewer:
             reviewers.append(reviewer)
+    if not all((folder / name).is_file() for name in FILES):
+        if reviewers:
+            (folder / "review-request.json").write_text(
+                json.dumps({"reviewers": reviewers}, indent=2)
+            )
+        return
     binding = {"round": uuid4().hex, "sha256": fingerprints(folder)}
     (folder / "review-request.json").write_text(
         json.dumps(dict(binding, reviewers=reviewers), indent=2)
@@ -67,6 +74,34 @@ class Verdict:
     findings: list[str]
 
 
+CITATION = re.compile(r"(?<![\w./-])([^\s:()\[\],]+?)(?::|#L)([1-9]\d*)\b")
+TIME = re.compile(r"\b(?:\d+:[0-5]\d(?:\.\d+)?|\d+(?:\.\d+)?\s*(?:s|seconds?))\b", re.I)
+PLACEHOLDER = re.compile(
+    r"\b(?:unchecked|unverified|todo|tbd|placeholder|skipped|not (?:checked|reviewed|verified|tested)|looks good|n/a)\b",
+    re.I,
+)
+
+
+def validate_pass(folder: Path, checks: dict[str, str]) -> None:
+    for key, value in checks.items():
+        observation = CITATION.sub("", TIME.sub("", value))
+        if PLACEHOLDER.search(value) or len(re.findall(r"[^\W\d_]+", observation)) < 3:
+            raise ValueError(f"Record a specific observation for {key}")
+    if not TIME.search(checks["motion"]):
+        raise ValueError("Cite video time in motion")
+    change_map = json.loads((folder / "map.json").read_text())
+    changed = {
+        (file["path"], line["new"] if line["op"] == "+" else line["old"])
+        for file in change_map["files"]
+        for hunk in file["hunks"]
+        for line in hunk["lines"]
+        if line["op"] in ("+", "-")
+    }
+    citations = CITATION.findall(TIME.sub("", checks["claims"]))
+    if not citations or any((path, int(number)) not in changed for path, number in citations):
+        raise ValueError("Cite changed file:line from map.json in claims")
+
+
 def audit(folder: Path, submit: Path | None, author: str | None) -> Verdict:
     request = read(folder / "review-request.json")
     receipt = folder / "review.json"
@@ -93,9 +128,11 @@ def audit(folder: Path, submit: Path | None, author: str | None) -> Verdict:
     evidence = report.get("evidence")
     if not isinstance(evidence, dict) or set(evidence) != set(CHECKS):
         raise ValueError(f"Expected evidence for {', '.join(CHECKS)}")
-    checks = {key: required(evidence[key], key) for key in CHECKS}
-    if not re.search(r"\S+:([1-9]\d*)\b|#L[1-9]\d*\b", checks["claims"]):
-        raise ValueError("Cite source file:line in claims")
+    if not all(isinstance(value, str) for value in evidence.values()):
+        raise ValueError("Expected text for each evidence field")
+    checks = {key: evidence[key].strip() for key in CHECKS}
+    if status == "passed":
+        validate_pass(folder, checks)
     findings = list_of_strings(report.get("findings"))
     if bool(findings) != (status == "changes_requested"):
         raise ValueError("Request changes for all unresolved findings")

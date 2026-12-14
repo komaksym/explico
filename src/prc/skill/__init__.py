@@ -26,15 +26,17 @@ INDEPENDENT_REVIEW = """### Require independent review before handoff
 For each successful render, start a fresh independent reviewer in a separate session.
 Give it the output folder and pinned source, including the original diff. Do not supply your conclusions.
 Have it copy review.json to a separate response file outside the folder. Preserve round and sha256.
-Set reviewer to its actual session ID. Record specific observations for every evidence field.
+Set reviewer to its actual session ID. A pending independent_review still blocks handoff even when check_passed is true.
+For passed, describe what you observed in each field using at least three words beyond citations and times.
+Never use placeholders.
 
-- claims — check narration, captions, labels and page text against the pinned source. Cite file:line for each claim.
+- claims — check narration, captions, labels and page text against the pinned source. Cite each claim with the exact changed path:line in map.json. Use new lines for additions and old lines for deletions.
 - omissions — compare all changed files and behavior with the explanation. Identify missing risks and scope exclusions.
 - links — open page controls and source links. Confirm the commit, file and line match each claim.
-- motion — watch video.mp4 and step through page transitions. Cite timestamps for overlaps, timing and readability.
+- motion — watch video.mp4 and step through page transitions. Cite video times (MM:SS or 12.5s) for overlaps, timing and readability.
 - graphics — inspect infographic.png and page scenes for clipping, arrow direction, endpoints and legibility.
 
-Use status changes_requested with actionable findings for any error or missing check.
+Use status changes_requested with actionable findings for any error or missing check. Leave unavailable evidence fields as empty strings.
 Use passed with an empty findings list only when every check succeeds.
 Submit the reviewer's response with your own session ID as author.
 

@@ -369,6 +369,9 @@ def _main(argv: list[str] | None = None) -> int:
                     "duration": explained.duration,
                     "estimate": explained.estimate,
                     "check_passed": explained.check_passed,
+                    "independent_review": "pending"
+                    if (explained.out_dir / "review.json").is_file()
+                    else None,
                 },
                 indent=2,
             )
