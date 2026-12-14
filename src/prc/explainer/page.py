@@ -821,12 +821,20 @@ def render_page(
         "receipts": _receipts(board, link),
         "names": scene_names(board),
     }
+    audio_src = ""
+    if has_video:
+        narration = out_dir / "narration.wav"
+        audio_src = " src=video.mp4"
+        if narration.is_file():
+            wav = base64.b64encode(narration.read_bytes()).decode("ascii")
+            audio_src = f" src='data:audio/wav;base64,{wav}'"
     has_info = infographic is not None
     info = (
         "<dialog id='info' class='pg-info'><form method='dialog'>"
         "<button id='info-close'>Close</button></form>"
-        "<img src='infographic.png' alt='Infographic of this pull request'></dialog>"
-        if has_info
+        f"<img src='data:image/png;base64,{base64.b64encode(infographic).decode('ascii')}' "
+        "alt='Infographic of this pull request'></dialog>"
+        if infographic is not None
         else ""
     )
     body = (
@@ -850,7 +858,7 @@ def render_page(
         + "<a id='panel-gh' class='pg-btn pg-gh' href='#' target='_blank' rel='noopener'>"
         + "Open on GitHub</a></aside></main>"
         + info
-        + f"<audio id='narr' preload='auto'{' src=video.mp4' if has_video else ''}></audio>"
+        + f"<audio id='narr' preload='auto'{audio_src}></audio>"
     )
     page = (
         "<!doctype html><html lang='en'><head><meta charset='utf-8'>"
