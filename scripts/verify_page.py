@@ -60,6 +60,9 @@ HIGHLIGHT_SECTIONS = ("priorities", "reading")
 _PATH_RE = re.compile(
     r"([^\s'\"<>]+?\.(?:tsx|jsx|cpp|java|py|js|ts|rs|go|cu|rb|sh|c|h))(?::\d+)?\b"
 )
+_CITE_PATH_RE = re.compile(r"(?:^|[\s(>])([A-Za-z0-9_./-]+):\d+\b")
+_BLOB_HREF_RE = re.compile(r"^https://github\.com/[^/]+/[^/]+/blob/[0-9a-f]{40}/([^#?]+)")
+_SCOPE_TAGS = frozenset({"section", "article", "li"})
 
 
 def check_coverage(
@@ -134,6 +137,8 @@ class _HighlightParser(HTMLParser):
         super().__init__(convert_charrefs=True)
         self.section_stack: list[str | None] = []
         self.current_file: str | None = None
+        self._in_rd_path = False
+        self._rd_path_buf: list[str] = []
         self.failures: list[str] = []
         self.tables: list[dict[str, Any] | None] = []
 
@@ -154,6 +159,20 @@ class _HighlightParser(HTMLParser):
         classes = (attr.get("class") or "").split()
         if tag == "section":
             self.section_stack.append(attr.get("id"))
+        if tag in _SCOPE_TAGS and self._table() is None:
+            self.current_file = None
+            if tag == "li":
+                unit = (attr.get("data-unit") or "").strip()
+                if unit:
+                    self.current_file = unit.split("::", 1)[0].strip() or None
+        elif tag == "a" and self._table() is None and self._section() in HIGHLIGHT_SECTIONS:
+            href = attr.get("href") or ""
+            blob_match = _BLOB_HREF_RE.match(href)
+            if blob_match is not None:
+                self.current_file = blob_match.group(1)
+            if "rd-p" in classes:
+                self._in_rd_path = True
+                self._rd_path_buf = []
         elif tag == "table":
             if "hk" in classes:
                 self.tables.append(
@@ -189,6 +208,18 @@ class _HighlightParser(HTMLParser):
         if tag == "section":
             if self.section_stack:
                 self.section_stack.pop()
+            if self._table() is None:
+                self.current_file = None
+            return
+        if tag in _SCOPE_TAGS and self._table() is None:
+            self.current_file = None
+            return
+        if tag == "a" and self._in_rd_path:
+            text = "".join(self._rd_path_buf).strip()
+            self._in_rd_path = False
+            self._rd_path_buf = []
+            if text:
+                self.current_file = re.sub(r":\d+$", "", text)
             return
         table = self._table()
         if tag == "table":
@@ -230,7 +261,14 @@ class _HighlightParser(HTMLParser):
             if table["in_cell"]:
                 table["row_text"].append(data)
             return
+        if self._in_rd_path:
+            self._rd_path_buf.append(data)
+            return
         if self._section() in HIGHLIGHT_SECTIONS:
+            cite_match = _CITE_PATH_RE.search(data)
+            if cite_match is not None and not cite_match.group(1).startswith("//"):
+                self.current_file = cite_match.group(1)
+                return
             match = _PATH_RE.search(data)
             if match is not None:
                 self.current_file = match.group(1)

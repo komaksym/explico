@@ -149,6 +149,49 @@ def test_unhighlighted_short_or_noncode_excerpt_passes() -> None:
     assert module.unhighlighted_code_excerpts(prose) == []
 
 
+def test_extensionless_file_after_python_file_in_reading_is_not_misattributed() -> None:
+    html = (
+        "<section id='reading'>"
+        "<section class='rd-role' id='reading-tests'>"
+        "<article class='rd'><ul class='rd-units'>"
+        "<li class='rd-u' data-unit='tests/test_registry_import.py::test_custom'>"
+        "<a class='rd-p'>tests/test_registry_import.py:66</a>"
+        "<details class='rd-code'><table class='hk'><tbody>"
+        + _hk_rows(["assert True", "assert 1 == 1", "assert custom"], highlighted=True)
+        + "</tbody></table></details></li>"
+        "</ul></article></section>"
+        "<section class='rd-role' id='reading-data'>"
+        "<article class='rd'><ul class='rd-units'>"
+        "<li class='rd-u' data-unit='AUTHORS'>"
+        "<a class='rd-name'><code>AUTHORS</code></a> "
+        "<a class='rd-p'>AUTHORS:13</a>"
+        "<details class='rd-code'><table class='hk'><tbody>"
+        + _hk_rows(["    Bruno Soares", "    Claude Paroz", "    Jane Doe"], highlighted=False)
+        + "</tbody></table></details></li>"
+        "</ul></article></section>"
+        "</section>"
+    )
+
+    assert module.unhighlighted_code_excerpts(html) == []
+
+    with_unhighlighted_py = html.replace(
+        "</section></section>",
+        "<article class='rd'><ul class='rd-units'>"
+        "<li class='rd-u' data-unit='src/app.py::run'>"
+        "<a class='rd-p'>src/app.py:4</a>"
+        "<details class='rd-code'><table class='hk'><tbody>"
+        + _hk_rows(["x = 1", "y = 2", "return x + y"], highlighted=False)
+        + "</tbody></table></details></li>"
+        "</ul></article></section></section>",
+    )
+
+    failures = module.unhighlighted_code_excerpts(with_unhighlighted_py)
+
+    assert len(failures) == 1
+    assert "src/app.py" in failures[0]
+    assert "#reading" in failures[0]
+
+
 def test_bare_number_controls_need_a_visible_legend() -> None:
     assert (
         module.bare_number_legend_failure(["1", "2"], "Select a number to see its source lines.")
