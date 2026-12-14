@@ -12,7 +12,9 @@ from prc.presentation import infographic
 def _system_install_hint() -> str:
     if sys.platform.startswith("linux"):
         return "sudo apt install ffmpeg tesseract-ocr"
-    return "brew install ffmpeg tesseract"
+    if sys.platform == "darwin":
+        return "brew install ffmpeg tesseract"
+    return "install ffmpeg and tesseract with your OS package manager (for example `winget`)"
 
 
 def _ffmpeg() -> str:

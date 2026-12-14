@@ -110,7 +110,7 @@ def layout(scene: dict[str, Any], m: dict[str, Any]) -> None:
 
 def _is_comment_line(text: str) -> bool:
     stripped = text.lstrip()
-    return stripped.startswith(("#", "//", "/*", "*", '"""', "'''"))
+    return stripped == "*" or stripped.startswith(("#", "//", "/*", "*/", "* ", '"""', "'''"))
 
 
 def _pick_group_cite(
