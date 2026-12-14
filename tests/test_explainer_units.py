@@ -243,3 +243,10 @@ def test_cli_lists_units_with_their_ids(capsys: pytest.CaptureFixture[str]) -> N
     assert main(["board", "units", "--map", str(MAP)]) == 0
     out = capsys.readouterr().out
     assert f"{CODE}::_date_added\n    code function added, 37 changed lines, {CODE}:441" in out
+
+
+def test_opaque_test_file_still_classifies_under_test_role() -> None:
+    from prc.explainer.units import role
+
+    assert role({"path": "tests/test_source_cli.py", "kind": "opaque"}) == "test"
+    assert role({"path": "pkg/tests/test_huge.py", "kind": "opaque"}) == "test"

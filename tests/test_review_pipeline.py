@@ -450,3 +450,39 @@ def test_local_review_bundle(tmp_path: Path) -> None:
         assert page.locator("#counter").inner_text().startswith("Scene 2 ")
         page.screenshot(path=str(out / "review.png"))
         browser.close()
+
+
+def test_system_view_requires_a_behavior_question_for_cited_source() -> None:
+    import pytest
+
+    source = {
+        "title": "Retry jobs",
+        "files": [
+            {"path": "queue.py", "hunks": [{"lines": [{"op": "+", "new": 11, "text": "retry()"}]}]},
+            {
+                "path": "test_queue.py",
+                "kind": "test",
+                "hunks": [{"lines": [{"op": "+", "new": 7, "text": "assert retry()"}]}],
+            },
+        ],
+    }
+    scene: dict[str, object] = {
+        "type": "groups",
+        "groups": [{"id": "q", "title": "Queue", "sub": "Retries"}],
+        "cite": [
+            {"line": "queue.py:11", "match": "retry"},
+            {"line": "test_queue.py:7", "match": "retry"},
+        ],
+    }
+    board = {"scenes": [scene]}
+    stops = review(board, source)
+    for invalid in (None, "Verify queue.py", "Verify queue.py?", "retry?"):
+        scene["review_question"] = invalid
+        with pytest.raises(ValueError, match="review_question"):
+            review_graphic.brief(source, board, stops)
+    scene["review_question"] = "Do failed jobs retry?"
+    info = review_graphic.brief(source, board, stops)
+    assert [line.text for line in info.lines if line.role == "panel"] == ["Do failed jobs retry?"]
+    assert [line.text for line in info.lines if line.role == "row"] == [
+        "queue.py:11  with  test_queue.py:7"
+    ]

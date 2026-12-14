@@ -66,18 +66,16 @@ def brief(m: dict[str, Any], board: dict[str, Any], review: Review) -> Infograph
             lines.append(BriefLine("item", detail))
     lines.append(BriefLine("label", "Where to review"))
     risks = card.risky(m) or card.risky(m, {"files": m.get("files", [])})
-    prompts = [(f"Inspect {r.reason}", r.path) for r in risks[:1]]
+    cited = {
+        stop.path for stop in review.stops if board["scenes"][stop.scene].get("review_question")
+    }
+    uncited = [r for r in risks if r.path not in cited]
+    prompts = [(f"Inspect {r.reason}", r.path) for r in uncited[:1]]
+    system_view = not any(s.get("type") == "diff" for s in board["scenes"])
     for stop in sorted(review.stops, key=lambda s: not s.tests):
-        if risks and stop.path == risks[0].path:
+        if uncited and stop.path == uncited[0].path:
             continue
         scene = board["scenes"][stop.scene]
-        ref = f"{stop.path}:{stop.line}"
-        match = next((c["match"] for c in scene.get("cite", []) if c["line"] == ref), "")
-        subject = (
-            match
-            if match.isidentifier() and not match.startswith("_")
-            else stop.title.split(" · ")[0]
-        )
         evidence = f"{Path(stop.path).name}:{abs(stop.line)}"
         if stop.line < 0:
             evidence = "base " + evidence
@@ -85,12 +83,19 @@ def brief(m: dict[str, Any], board: dict[str, Any], review: Review) -> Infograph
             test, line = stop.tests[0]
             evidence += f"  with  {Path(test).name}:{line}"
         question = scene.get("review_question")
-        action = (
-            question
-            if isinstance(question, str) and question.strip()
-            else f"{'Verify' if stop.tests else 'Trace'} {subject}"
-        )
-        prompts.append((action, evidence))
+        if not isinstance(question, str) or not question.strip():
+            question = "" if system_view else "Does the change match the stated behavior?"
+        question = question.strip()
+        if (
+            not question.endswith("?")
+            or len(question.split()) < 3
+            or question.lower().startswith(("verify ", "trace ", "inspect "))
+        ):
+            raise ValueError(
+                f"Scene {stop.scene + 1} needs a review_question about observable behavior "
+                f"for {stop.path}, such as 'Do failed jobs retry?'"
+            )
+        prompts.append((question, evidence))
         if len(prompts) == 3:
             break
     for action, evidence in prompts:

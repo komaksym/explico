@@ -6,10 +6,19 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from prc.gitutil import GitError, TreeChange, blob_size, read_blob, run_git, tree_delta
+from prc.gitutil import (
+    GitError,
+    TreeChange,
+    blob_size,
+    read_blob,
+    run_git,
+    tree_delta,
+    unified_diff,
+)
 from prc.identity import InventoryId, content_id
 
 MAX_INSPECTABLE_BYTES = 64 * 1024
+MAX_TEXT_BLOB_BYTES = 4 * 1024 * 1024
 ZERO_OID = "0" * 40
 LFS_PREFIX = b"version https://git-lfs.github.com/spec/v1"
 
@@ -65,11 +74,19 @@ def _classify(repo: Path, change: TreeChange) -> tuple[Surface, str]:
         default=0,
     )
 
-    if largest > MAX_INSPECTABLE_BYTES:
+    if largest > MAX_TEXT_BLOB_BYTES:
         return (
             "oversize",
-            f"{largest} bytes exceeds the {MAX_INSPECTABLE_BYTES} byte inspection limit",
+            f"{largest} bytes exceeds the {MAX_TEXT_BLOB_BYTES} byte file inspection limit",
         )
+
+    if largest > MAX_INSPECTABLE_BYTES:
+        diff_bytes = len(unified_diff(repo, change.old_oid, change.new_oid).encode("utf-8"))
+        if diff_bytes > MAX_INSPECTABLE_BYTES:
+            return (
+                "oversize",
+                f"{diff_bytes} diff bytes exceeds the {MAX_INSPECTABLE_BYTES} byte inspection limit",
+            )
 
     return "text", ""
 
