@@ -346,3 +346,84 @@ def test_render_board_checks_screens_against_the_given_evidence_dir(tmp_path: Pa
             NoneBackend(),
             evidence_dir=prepared,
         )
+
+
+def test_fill_groups_prefers_executable_line_over_comment_and_preserves_explicit_line() -> None:
+    # Reproduces webargs#832 R2: a comment citing `missing` appears before `empty_value = missing`.
+    m: dict[str, Any] = {
+        "pr": "marshmallow-code/webargs#832",
+        "author": "sirosen",
+        "title": "Use missing as empty value sentinel",
+        "base_sha": "1111111111111111111111111111111111111111",
+        "head_sha": "2222222222222222222222222222222222222222",
+        "brief": {"files": [{"path": "src/webargs/core.py", "added": 3, "removed": 0}]},
+        "files": [
+            {
+                "path": "src/webargs/core.py",
+                "hunks": [
+                    {
+                        "lines": [
+                            {
+                                "op": "+",
+                                "old": None,
+                                "new": 10,
+                                "text": "    # Note: missing sentinel replaces None for empty values",
+                            },
+                            {
+                                "op": "+",
+                                "old": None,
+                                "new": 11,
+                                "text": "    missing_count = 0",
+                            },
+                            {
+                                "op": "+",
+                                "old": None,
+                                "new": 12,
+                                "text": "    empty_value = missing",
+                            },
+                            {
+                                "op": "+",
+                                "old": None,
+                                "new": 20,
+                                "text": "    return empty_value",
+                            },
+                        ]
+                    }
+                ],
+            }
+        ],
+    }
+    board: dict[str, Any] = {
+        "scenes": [
+            {
+                "type": "groups",
+                "cite": [
+                    {"line": "src/webargs/core.py:10", "match": "missing"},
+                    {"line": "src/webargs/core.py:11", "match": "missing_count"},
+                    {"line": "src/webargs/core.py:12", "match": "empty_value = missing"},
+                ],
+                "groups": [
+                    {
+                        "id": "g1",
+                        "title": "Sentinel",
+                        "items": [
+                            {"text": "missing"},
+                            {
+                                "text": "explicit",
+                                "ground": "missing",
+                                "line": "src/webargs/core.py:20",
+                            },
+                        ],
+                    }
+                ],
+            }
+        ]
+    }
+    facts: dict[str, Any] = {"tests_added": 0, "verdicts": []}
+
+    render.fill(board, m, facts)
+
+    items = board["scenes"][0]["groups"][0]["items"]
+    assert items[0]["line"] == "src/webargs/core.py:12"
+    assert items[1]["line"] == "src/webargs/core.py:20"
+    assert "R20" in items[1]["url"]

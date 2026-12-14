@@ -778,11 +778,12 @@ def run_explain(
         if failed_gate:
             raise InfographicMissingError(
                 "prc explain: no gated infographic published (status: " + info_status + "). "
-                "Generate one candidate with the baoyu-infographic technical profile from "
+                "Pass --infographic local or supply a rendered PNG via --infographic <path> "
+                "(brief: "
                 + str(published_dir / "infographic" / "brief.json")
-                + " and re-run with --infographic <png>; evidence in "
+                + "; evidence: "
                 + str(published_dir / "infographic" / "check.json")
-                + ". The build fails instead of publishing without a gated infographic."
+                + "). The build fails instead of publishing without a gated infographic."
             )
 
         return ExplainResult(

@@ -80,7 +80,10 @@ def _report_json(report: object) -> object:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="prc", description=__doc__)
+    parser = argparse.ArgumentParser(
+        prog="prc",
+        description="Generate local PR walkthrough videos, interactive HTML pages, and infographics.",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     for name in ("review", "status", "decide", "brief"):

@@ -4,15 +4,22 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 
 from prc.presentation import infographic
+
+
+def _system_install_hint() -> str:
+    if sys.platform.startswith("linux"):
+        return "sudo apt install ffmpeg tesseract-ocr"
+    return "brew install ffmpeg tesseract"
 
 
 def _ffmpeg() -> str:
     if shutil.which("ffmpeg") and shutil.which("ffprobe"):
         return "ffmpeg ok"
 
-    return "ffmpeg missing. Install it (for example `brew install ffmpeg`)."
+    return f"ffmpeg missing. Install it (for example `{_system_install_hint()}`)."
 
 
 def _chromium() -> str:
@@ -20,8 +27,9 @@ def _chromium() -> str:
         import playwright.sync_api  # noqa: F401
     except ImportError:
         return (
-            "chromium missing. Run `uv sync --extra video` "
-            "(or `pip install 'prc[video]'`), then `playwright install chromium`."
+            'chromium missing. Run `uv tool install "prc[video] @ git+https://github.com/komaksym/prc"` '
+            "(or `uv sync --extra video` inside a repo checkout), then run "
+            "`playwright install chromium` via the installed tool environment."
         )
 
     from playwright.sync_api import sync_playwright
@@ -40,12 +48,15 @@ def _chromium() -> str:
 def _voice() -> str:
     from prc.explainer.voice import KOKORO_INSTALL_HINT, SAY, available
 
+    kokoro_hint = KOKORO_INSTALL_HINT
+    if sys.platform.startswith("linux"):
+        kokoro_hint += " On CPU-only Linux, pass `--torch-backend=cpu` to avoid CUDA wheels."
+
     parts = []
     parts.append(
         "kokoro ok"
         if available("kokoro")
-        else "kokoro missing (voice packages or spaCy `en_core_web_sm` unavailable). "
-        + KOKORO_INSTALL_HINT
+        else "kokoro missing (voice packages or spaCy `en_core_web_sm` unavailable). " + kokoro_hint
     )
     parts.append("say ok" if available("say") else f"say missing ({SAY} not on this machine)")
     parts.append("none ok (silent estimate, always works)")
@@ -59,7 +70,7 @@ def _tesseract() -> str:
         return (
             "tesseract missing or unavailable. "
             "With a board, `prc explain` exits 2 and publishes no infographic. "
-            "Install it (for example `brew install tesseract`)."
+            f"Install it (for example `{_system_install_hint()}`)."
         )
     return f"{version} ok"
 
@@ -69,8 +80,6 @@ def _token() -> str:
 
 
 def report() -> str:
-    import sys
-
     lines = [
         f"python {sys.version.split()[0]} ok",
         _ffmpeg(),
