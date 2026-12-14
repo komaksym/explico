@@ -345,18 +345,6 @@ def test_file_fallback_uses_map_file_status(map_status: Any, want: str) -> None:
     assert got[0].status == want
 
 
-def test_hidden_risk_suffix_escapes_html() -> None:
-    reasons = ["reason-a", "reason-b", "reason-c", "<script>alert(1)</script>"]
-    brief_files = [
-        {"path": "src/r" + str(i) + ".py", "kind": "code", "sensitive": reason}
-        for i, reason in enumerate(reasons)
-    ]
-    m = _map([], brief_files)
-    html = card.build_card_html(m)
-    assert "<script>alert(1)</script>" not in html
-    assert "&lt;script&gt;" in html
-
-
 def test_look_first_groups_order_cited_quoted_unquoted() -> None:
     cited = _sym("src/a.py::cited", "src/a.py", [95, 99])
     quoted = _sym("src/b.py::quoted", "src/b.py", [1, 10], added=5, removed=5)

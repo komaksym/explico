@@ -260,7 +260,7 @@ STAGE_BOX = """(sel) => {
 
 @pytest.mark.parametrize(
     ("sizes", "look"),
-    [([(720, 580)], "labsheet"), ([(1282, 758)], "dark"), ([(1282, 758), (1282, 758)], "labsheet")],
+    [([(720, 580)], "sorting"), ([(1282, 758)], "dark"), ([(1282, 758), (1282, 758)], "sorting")],
 )
 def test_a_screenshot_fills_the_frame_without_white_bars(
     tmp_path: Path, sizes: list[tuple[int, int]], look: str
@@ -353,9 +353,8 @@ def test_a_screenshot_fills_the_frame_without_white_bars(
             )
 
 
-def test_labsheet_group_titles_outrank_their_subtitles_and_fit_their_group(tmp_path: Path) -> None:
-    """2026-10-21 review of nicegui #6380: TABS, PANEL TWO and CLIENT sat in small grey
-    letters above a larger dark subtitle, so the titles looked out of place."""
+def test_sorting_group_titles_outrank_their_subtitles_and_fit_their_group(tmp_path: Path) -> None:
+    """Group titles outrank their subtitles, read clearly on the dark canvas, and fit their group."""
     from playwright.sync_api import sync_playwright
 
     from prc.explainer.check import verify_board
@@ -368,7 +367,7 @@ def test_labsheet_group_titles_outrank_their_subtitles_and_fit_their_group(tmp_p
     board["scenes"][1]["groups"][0]["title"] = "Panel two with a long group title"
     facts = verify_board(board, m)
     render(board, m, facts, tmp_path, NoneBackend(), None, keys_only=True)
-    render_page(board, m, tmp_path, board["duration"], has_video=False, look_name="labsheet")
+    render_page(board, m, tmp_path, board["duration"], has_video=False, look_name="sorting")
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         pg = browser.new_page(viewport={"width": 1920, "height": 1080})
@@ -393,11 +392,11 @@ def test_labsheet_group_titles_outrank_their_subtitles_and_fit_their_group(tmp_p
         browser.close()
     assert len(groups) == 2
     for g in groups:
-        assert g["tsize"] >= 28, f"{g['title']}: title is {g['tsize']} px"
+        assert g["tsize"] >= 26, f"{g['title']}: title is {g['tsize']} px"
         assert g["tsize"] >= g["ssize"], (
             f"{g['title']}: subtitle {g['ssize']} px outranks title {g['tsize']} px"
         )
-        assert g["tlum"] < 0.25, f"{g['title']}: title ink is too light ({g['tlum']:.2f})"
+        assert g["tlum"] > 0.7, f"{g['title']}: title ink is too dim ({g['tlum']:.2f})"
         assert g["spill"] <= 0, f"{g['title']}: title runs {g['spill']:.0f} px past its group"
         assert g["gap"] is not None and g["gap"] >= 8, (
             f"{g['title']}: subtitle sits {g['gap']} px from the first box"

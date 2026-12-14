@@ -19,16 +19,6 @@ TONES: dict[str, tuple[str, str, str, str]] = {
     "context": ("Context", "grey", "#8A93A6", "#ECEEF2"),
 }
 
-# The same five hues, darkened so text and strokes read on a light page. Each look picks
-# one ink set; the key words never change between inks.
-LIGHT: dict[str, str] = {
-    "problem": "#C2412D",
-    "change": "#B7791F",
-    "part": "#1F5FBF",
-    "proof": "#2F7D4F",
-    "context": "#6E675C",
-}
-
 # 3Blue1Brown-inspired sorting palette on a pure black canvas.
 SORTING: dict[str, str] = {
     "problem": "#FC6255",
@@ -38,13 +28,13 @@ SORTING: dict[str, str] = {
     "context": "#9A9A9A",
 }
 
-INKS: dict[str, dict[str, str]] = {"light": LIGHT, "sorting": SORTING}
+INKS: dict[str, dict[str, str]] = {"sorting": SORTING}
 
 
 def key_pairs(ink: str = "dark") -> list[tuple[str, str]]:
     """Key word and color of each tone, in key order, for the chosen ink set."""
     if ink != "dark" and ink not in INKS:
-        raise ValueError(f"ink {ink!r} is not dark, light, or sorting")
+        raise ValueError(f"ink {ink!r} is not dark or sorting")
     palette = INKS.get(ink)
     return [
         (word, palette[tone] if palette is not None else color)

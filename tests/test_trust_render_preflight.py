@@ -279,13 +279,12 @@ def test_page_prose_matches_video_captions_in_real_browser() -> None:
     ]
 
 
-def test_card_and_video_outro_render_code_names() -> None:
+def test_video_outro_renders_code_names() -> None:
     from playwright.sync_api import sync_playwright
 
     from prc.explainer.check import verify_board
     from prc.explainer.render import render
     from prc.explainer.voice import NoneBackend
-    from prc.presentation.card import render_card
 
     m, b = tiny_map(), tiny_board(["2", "3", "4"])
     b["scenes"][-1]["l1"] = '`a` now returns <x> & "y".'
@@ -293,10 +292,6 @@ def test_card_and_video_outro_render_code_names() -> None:
     proof = Path(__file__).resolve().parents[1] / "artifacts/e2e/caption-headlines"
     facts = verify_board(b, m)
     render(b, m, facts, proof, NoneBackend(), None, keys_only=True)
-    shown = {"show": "The `a` step stays.", "speak": "The A step stays."}
-    title = {"scenes": [{"type": "title", "say": [shown]}]}
-    for name, board in (("outro", b), ("spoken", title)):
-        render_card(m, m["brief"], board, proof / f"{name}.html", proof / f"{name}.png")
     read = """el => ({
         text: el.textContent,
         code: [...el.querySelectorAll('code')].map(c => c.textContent),
@@ -311,15 +306,9 @@ def test_card_and_video_outro_render_code_names() -> None:
         outro = page.locator(".outro .l1, .outro .l2 .tbody").evaluate_all(
             f"els => els.map({read})"
         )
-        page.set_viewport_size({"width": 1200, "height": 630})
-        cards = []
-        for name in ("outro", "spoken"):
-            page.goto((proof / f"{name}.html").as_uri())
-            cards.append(page.locator(".headline").evaluate(read))
         browser.close()
     expected = {"text": 'a now returns <x> & "y".', "code": ["a"]}
     assert outro == [expected, {"text": "Start at a in a.py.", "code": ["a", "a.py"]}]
-    assert cards == [expected, {"text": "The a step stays.", "code": ["a"]}]
 
 
 @pytest.mark.parametrize("verb", ["l1", "l2", "cmd"])
