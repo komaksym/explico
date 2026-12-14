@@ -114,7 +114,7 @@ Role = Literal[
     "footer",
     "note",
 ]
-Mode = Literal["source", "storyboard-flow", "panels"]
+Mode = Literal["source", "storyboard-flow", "panels", "review"]
 RelationKind = Literal["call", "removed call", "maps", "becomes", "flow"]
 LEGEND: dict[str, str] = {
     "call": "Arrows show new calls",
@@ -985,7 +985,7 @@ def brief_dict(br: InfographicBrief) -> dict[str, Any]:
     profile["layout"] = br.layout
     return {
         "allowed": sorted(allowed_words(br)),
-        "disclosure": DISCLOSURE,
+        "disclosure": next((line.text for line in br.lines if line.role == "note"), DISCLOSURE),
         "gate": gate_constants(),
         "layout": br.layout,
         "lines": [{"role": line.role, "text": line.text} for line in br.lines],

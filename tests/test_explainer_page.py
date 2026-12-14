@@ -1069,3 +1069,105 @@ def test_seek_mounts_the_scene_that_holds_the_time(tmp_path: Path) -> None:
         assert page.evaluate("window.prcPage.scene()") == 1
         assert page.locator("#strip button").nth(1).get_attribute("aria-current") == "step"
         browser.close()
+
+
+def test_operations_source_chips_carry_visible_non_numeric_labels(tmp_path: Path) -> None:
+    from playwright.sync_api import sync_playwright
+
+    from prc.explainer.page import render_page
+
+    m = {
+        "pr": "org/repo#29",
+        "title": "System View labeled source chips",
+        "author": "alice",
+        "base_sha": "a" * 40,
+        "head_sha": "b" * 40,
+        "files": [
+            {
+                "path": "src/config.py",
+                "kind": "code",
+                "added": 2,
+                "removed": 0,
+                "hunks": [
+                    {
+                        "old_start": 1,
+                        "new_start": 1,
+                        "lines": [
+                            {"op": "+", "new": 1, "text": "def load_config():"},
+                            {"op": "+", "new": 2, "text": "    return True"},
+                        ],
+                    }
+                ],
+            }
+        ],
+    }
+    board = {
+        "header": "System View labeled source chips",
+        "scenes": [
+            {
+                "type": "groups",
+                "start": 0.0,
+                "end": 5.0,
+                "fade": [4.5, 5.0],
+                "say": ["Config flows into the validator."],
+                "sentences": [{"t": 0.0, "end": 4.5, "show": "Config flows into the validator."}],
+                "groups": [
+                    {
+                        "id": "src",
+                        "col": 0,
+                        "title": "Config loader",
+                        "items": [
+                            {
+                                "id": "it1",
+                                "text": "load_config",
+                                "line": "src/config.py:1",
+                            },
+                            {
+                                "id": "it2",
+                                "text": "2",
+                                "line": "src/config.py:2",
+                            },
+                        ],
+                    },
+                    {
+                        "id": "dst",
+                        "col": 1,
+                        "title": "Validator",
+                        "items": [],
+                    },
+                    {
+                        "id": "out",
+                        "col": 2,
+                        "title": "Runner",
+                        "items": [],
+                    },
+                ],
+                "cues": [
+                    {"do": "arrow", "from": "src", "to": "dst", "label": "parsed", "t": 1.0},
+                    {"do": "arrow", "from": "dst", "to": "out", "label": "ready", "t": 2.0},
+                ],
+                "cite": [{"line": "src/config.py:1", "match": "load_config"}],
+            }
+        ],
+    }
+    render_page(board, m, tmp_path, 5.0, has_video=False, look_name="sorting")
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch()
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.goto((tmp_path / "page.html").as_uri())
+        page.wait_for_function(
+            "document.querySelectorAll('#scale .source-dot.pg-hit').length === 2"
+        )
+        labels = page.eval_on_selector_all(
+            "#scale .source-dot.pg-hit",
+            "els => els.map(e => e.textContent.trim())",
+        )
+        assert labels == ["load_config", "config.py"]
+        assert all(not label.isdigit() for label in labels)
+        assert page.locator("#hint").is_visible()
+        assert "chip" in page.locator("#hint").inner_text().lower()
+        page.locator("#scale .source-dot.pg-hit").first.click()
+        assert page.locator("#panel").is_visible()
+        page.set_viewport_size({"width": 720, "height": 900})
+        assert page.locator("#hint").is_visible()
+        browser.close()

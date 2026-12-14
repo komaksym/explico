@@ -251,6 +251,13 @@ def test_gate_wrong_number_fails() -> None:
     assert "7" in [tok for tok, _ in decision.invented]
 
 
+def test_standalone_zero_cannot_be_replaced_by_the_letter_o() -> None:
+    brief = gate.InfographicBrief("Range", (gate.BriefLine("headline", "Range -0"),))
+    for text, expected in (("Range -0", "pass"), ("Range -O", "invented")):
+        reads = tuple(read(text, mode) for mode in ("psm-3", "psm-11"))
+        assert gate.score_ocr(reads, brief).verdict == expected
+
+
 def test_gate_negation_fails() -> None:
     brief = tiny_brief()
     reads = (

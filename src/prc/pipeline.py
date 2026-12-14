@@ -21,6 +21,7 @@ from prc.explainer import render as explain_render
 from prc.explainer.check import verify_board
 from prc.explainer.evidence import load_beside
 from prc.explainer.page import render_page as render_explain_page
+from prc.explainer.review import review
 from prc.explainer.themes import DEFAULT_LOOK
 from prc.explainer.timing import estimate as estimate_seconds
 from prc.explainer.timing import predict as predict_seconds
@@ -30,7 +31,7 @@ from prc.freshness import FreshnessReport, StoredBasis, reconcile
 from prc.gitutil import GitError, list_paths, read_blob
 from prc.identity import PublicationKey, SemanticArtifactId, content_id, sha256_hex, to_jsonable
 from prc.model import PrRef
-from prc.presentation import infographic
+from prc.presentation import infographic, review_graphic
 from prc.presentation.build import build_document
 from prc.presentation.check import (
     check_document,
@@ -573,6 +574,7 @@ def run_explain(
     git_dir: str | None = None,
     infographics: Sequence[Path] = (),
     look_name: str = DEFAULT_LOOK,
+    local_infographic: bool = False,
 ) -> ExplainResult:
     used, live_dict, change_map, repo = load_map_dict(source, ref, clock, policy, map_path)
     map_source = "stored" if map_path is not None else "live"
@@ -654,6 +656,14 @@ def run_explain(
             predicted = predict_seconds(board, backend)
         info_dir = work / "infographic"
         info_dir.mkdir(parents=True, exist_ok=True)
+        if local_infographic:
+            if board is None or infographics:
+                raise ExplainCheckError("Local infographic needs a board and no other PNG")
+            stops = review(board, used, directory)
+            info_brief = review_graphic.brief(used, board, stops)
+            local = info_dir / "local.png"
+            review_graphic.draw(info_brief, local)
+            infographics = [local]
         infographic.write_brief_json(info_brief, info_dir / "brief.json")
         records: list[dict[str, object]] = []
         published_path: Path | None = None
@@ -710,6 +720,9 @@ def run_explain(
                 rebuilt.get("brief"),
                 board,
                 infographic=published_path is not None,
+                disclosure=review_graphic.DISCLOSURE
+                if local_infographic
+                else infographic.DISCLOSURE,
             )
         )
 

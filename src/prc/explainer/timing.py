@@ -200,24 +200,27 @@ def fit_sentences(
     return cursor, clips
 
 
+def _pauses(board: dict[str, Any]) -> float:
+    return sum(
+        LEAD + _tail(s) + float(s.get("hold", 0)) + GAP * (len(s["say"]) - 1)
+        for s in board["scenes"]
+    )
+
+
 def estimate(board: dict[str, Any]) -> float:
     """Seconds of video without synthesizing: words at 3 per second plus pauses."""
     words = sum(len(t.split()) for s in board["scenes"] for t in spoken(s))
-    hold = sum(
-        LEAD + _tail(s) + s.get("hold", 0) + GAP * (len(s["say"]) - 1) for s in board["scenes"]
-    )
-    return float(words) / 3.0 + float(hold)
+    return words / 3.0 + _pauses(board)
 
 
 def predict(board: dict[str, Any], backend: Backend) -> float:
-    """Duration the render will produce, before synthesizing.
-
-    With `none` this is exact: sentence estimates plus the same lead, gap,
-    tail and hold constants the render uses. With a voice it is the check
-    formula, the best available before synthesis.
-    """
+    """Predict encoded length from measured speech when available, otherwise estimate."""
     if backend.has_audio:
-        return estimate(board)
+        scenes = board["scenes"]
+        if any("sentences" not in s for s in scenes):
+            return estimate(board)
+        speech = sum(float(line["dur"]) for s in scenes for line in s["sentences"])
+        return speech + _pauses(board)
     wins = scene_windows(board)
     return wins[-1][1] if wins else 0.0
 

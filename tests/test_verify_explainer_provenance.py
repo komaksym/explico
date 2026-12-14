@@ -103,6 +103,69 @@ def _failures(result: subprocess.CompletedProcess[str]) -> str:
     return "\n".join(receipt["failures"])
 
 
+@pytest.mark.parametrize(
+    ("variant", "failure"),
+    [
+        ("intact", ""),
+        ("silent", ""),
+        ("shifted", "narration"),
+        ("clipped", "frames"),
+        ("missing-wav", "narration.wav"),
+    ],
+)
+def test_decoded_media_with_fresh_receipts(tmp_path: Path, variant: str, failure: str) -> None:
+    out = _make_explainer(tmp_path)
+    wav = out / "narration.wav"
+    audio = "anullsrc=r=48000:cl=mono" if variant == "silent" else "sine=f=440.5:r=48000"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", audio, "-t", "80", str(wav)],
+        check=True,
+    )
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=s=32x32:r=30",
+            "-i",
+            str(wav),
+            "-af",
+            "adelay=1000" if variant == "shifted" else "anull",
+            "-t",
+            "69.267" if variant == "clipped" else "80",
+            "-c:v",
+            "libx264",
+            "-c:a",
+            "aac",
+            str(out / "video.mp4"),
+        ],
+        check=True,
+    )
+    if variant == "missing-wav":
+        wav.unlink()
+    (out / "board.json").write_text(json.dumps({"duration": 80, "scenes": [{"end": 80}]}))
+    run = json.loads((out / "run.json").read_text())
+    for path in out.iterdir():
+        if path.name != "run.json":
+            run["artifacts"][path.name] = {
+                "bytes": path.stat().st_size,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            }
+    voice = "none" if variant == "silent" else "kokoro"
+    _edit_run(out, artifacts=run["artifacts"], voice=voice, duration=80, predicted_seconds=80)
+    result = _run_verifier(
+        str(out), "--allow-voice", voice, "--waiver-reason", "decoded-media fixture", probe=True
+    )
+    if failure:
+        assert failure in _failures(result)
+    else:
+        assert result.returncode == 0, result.stdout + result.stderr
+
+
 @pytest.mark.parametrize("name", ["board.json", "page.html", "infographic.png", "video.mp4"])
 def test_changed_artifact_rejected(tmp_path: Path, name: str) -> None:
     out = _make_explainer(tmp_path)
@@ -134,7 +197,9 @@ def test_duration_limit_and_override(tmp_path: Path) -> None:
     out = _make_explainer(tmp_path)
     _edit_run(out, duration=120.1, duration_seconds=120.1)
     assert "120.0" in _failures(_run_verifier(str(out)))
-    assert _run_verifier(str(out), "--max-seconds", "150").returncode == 0
+    waived = _run_verifier(str(out), "--max-seconds", "150", "--waiver-reason", "long fixture")
+    assert waived.returncode == 0, waived.stdout + waived.stderr
+    assert _receipt(waived)["waivers"] == ["--max-seconds"]
 
 
 def test_valid_prc_explain_output_passes(tmp_path: Path) -> None:
@@ -151,6 +216,9 @@ def test_valid_prc_explain_output_passes(tmp_path: Path) -> None:
     assert receipt["voice"] == "kokoro"
     assert receipt["duration"] == 108.0
     assert receipt["check_passed"] is True
+    assert receipt["waivers"] == []
+    assert receipt["diff_scenes"] == 0
+    assert receipt["system_view"] is True
 
 
 def test_out_flag_form_passes(tmp_path: Path) -> None:
@@ -233,18 +301,86 @@ def test_allow_code_scenes_is_the_explicit_opt_out(tmp_path: Path) -> None:
         scenes=[{"type": "groups"}, {"type": "diff", "file": "src/prc/pipeline.py"}],
     )
 
-    result = _run_verifier(str(out), "--allow-code-scenes")
+    result = _run_verifier(str(out), "--allow-code-scenes", "--waiver-reason", "code board fixture")
 
     assert result.returncode == 0, result.stdout + result.stderr
+    assert _receipt(result)["waivers"] == ["--allow-code-scenes"]
 
 
 def test_allow_look_and_allow_voice_are_explicit_opt_outs(tmp_path: Path) -> None:
     out = _make_explainer(tmp_path / "out", page_look="paper")
     _edit_run(out, look="paper", voice="say")
 
-    result = _run_verifier(str(out), "--allow-look", "paper", "--allow-voice", "say")
+    result = _run_verifier(
+        str(out),
+        "--allow-look",
+        "paper",
+        "--allow-voice",
+        "say",
+        "--waiver-reason",
+        "look and voice fixture",
+    )
 
     assert result.returncode == 0, result.stdout + result.stderr
+    assert _receipt(result)["waivers"] == ["--allow-look", "--allow-voice"]
+
+
+def test_waiver_without_reason_fails_and_is_recorded(tmp_path: Path) -> None:
+    """2026-12-12: a waived run must never look identical to a clean PASS."""
+    out = _make_explainer(
+        tmp_path / "out",
+        scenes=[{"type": "groups"}, {"type": "diff", "file": "src/prc/pipeline.py"}],
+    )
+
+    result = _run_verifier(str(out), "--allow-code-scenes")
+
+    assert result.returncode != 0
+    assert "waiver-reason" in _failures(result)
+    assert _receipt(result)["waivers"] == ["--allow-code-scenes"]
+
+
+def test_strict_rejects_waiver_even_with_reason(tmp_path: Path) -> None:
+    out = _make_explainer(
+        tmp_path / "out",
+        scenes=[{"type": "groups"}, {"type": "diff", "file": "src/prc/pipeline.py"}],
+    )
+
+    result = _run_verifier(
+        str(out), "--allow-code-scenes", "--waiver-reason", "code board fixture", "--strict"
+    )
+
+    assert result.returncode != 0
+    assert "strict" in _failures(result)
+    assert _receipt(result)["waivers"] == ["--allow-code-scenes"]
+
+
+def test_no_system_view_and_max_seconds_are_recorded_waivers(tmp_path: Path) -> None:
+    out = _make_explainer(tmp_path / "out")
+
+    result = _run_verifier(
+        str(out),
+        "--no-system-view",
+        "--max-seconds",
+        "150",
+        "--waiver-reason",
+        "long non-system fixture",
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert _receipt(result)["waivers"] == ["--no-system-view", "--max-seconds"]
+    assert _receipt(result)["system_view"] is False
+
+
+def test_strict_passes_a_clean_run(tmp_path: Path) -> None:
+    out = _make_explainer(tmp_path / "out")
+
+    result = _run_verifier(str(out), "--strict")
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    receipt = _receipt(result)
+    assert receipt["waivers"] == []
+    assert receipt["diff_scenes"] == 0
+    assert receipt["system_view"] is True
 
 
 def test_check_passed_false_rejected(tmp_path: Path) -> None:
@@ -308,5 +444,19 @@ def test_docs_require_provenance_verifier_and_pipeline_rule() -> None:
             "sorting",
             "kokoro",
             "system view",
+            "--strict",
+            "waivers",
         ):
             assert marker in lower, f"{path_label} must require {marker}"
+
+
+def test_docs_require_page_highlighting_and_groups_inspection() -> None:
+    """2026-12-12: handoffs inspect #priorities highlighting and a groups scene."""
+    docs = (
+        ("AGENTS.md", AGENTS_MD.read_text(encoding="utf-8")),
+        (".agents/skills/verify/features/explain.md", EXPLAIN_SKILL.read_text(encoding="utf-8")),
+        (".agents/skills/verify/SKILL.md", VERIFY_SKILL.read_text(encoding="utf-8")),
+    )
+    for path_label, text in docs:
+        for marker in ("#priorities", "#reading", "groups", "bare-number", "vision_review.py"):
+            assert marker in text, f"{path_label} must require {marker}"

@@ -18,12 +18,24 @@ import pytest
 from prc.explainer import doctor, render, voice
 from prc.explainer.check import find_phrase, spoken
 from prc.explainer.timing import at as cue_at
+from prc.explainer.timing import estimate, predict
 from prc.explainer.voice import KokoroBackend, NoneBackend, available, estimate_seconds, select
 from prc.model import PrRef
 from prc.pipeline import explain_slug
 from prc.tones import key_script
 
 DATA = Path(__file__).resolve().parent / "data" / "explainer"
+
+
+def test_voice_prediction_counts_measured_sentences_and_pauses() -> None:
+    scene: dict[str, Any] = {"say": ["Read.", "Write."], "hold": 0.4}
+    board = {"scenes": [scene], "duration": 99.0}
+    voice = KokoroBackend()
+    assert predict(board, voice) == estimate(board)
+    silent = predict(board, NoneBackend())
+    scene["sentences"] = [{"dur": 3.2}, {"dur": 4.7}]
+    assert predict(board, voice) == pytest.approx(0.45 + 3.2 + 0.3 + 4.7 + 0.9 + 0.4)
+    assert predict(board, NoneBackend()) == silent
 
 
 def test_diff_notes_stay_clear_of_code_during_row_reveal(tmp_path: Path) -> None:

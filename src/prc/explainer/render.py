@@ -18,6 +18,8 @@ from prc.explainer.diffrows import diff_layout, pair_rows, prepare, wrap_row
 from prc.explainer.evidence import copy_shots, load_evidence
 from prc.explainer.jointest import document
 from prc.explainer.jointest import run as join_run
+from prc.explainer.media import FPS as FPS
+from prc.explainer.media import verify_media
 from prc.explainer.page import files_url
 from prc.explainer.themes import DEFAULT_LOOK, Look, look
 from prc.explainer.timing import check_stamped_cues, fit_sentences
@@ -25,7 +27,6 @@ from prc.explainer.voice import Backend
 from prc.tones import key_script
 
 ASSETS = Path(__file__).resolve().parent / "assets"
-FPS = 30
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>{css}{look}</style></head>
 <body class="video"><div id="app" class="emount"><div class="escale" id="scale"></div></div>
@@ -477,6 +478,11 @@ def render(
             silence(cursor, narration)
 
     warnings = record(board, out, narration, cursor, theme, keys_only=keys_only)
+    if not keys_only:
+        try:
+            verify_media(out / "video.mp4", narration, cursor)
+        except ValueError as error:
+            raise RenderError(str(error)) from error
     return Rendered(cursor, int(round(cursor * FPS)) + 1, warnings, log)
 
 

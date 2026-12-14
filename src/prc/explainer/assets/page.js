@@ -59,7 +59,7 @@
     var targets = data.targets[i];
     if (targets.length && targets[0].id) {
       // Group boxes: each target names the box it opens.
-      regions = targets.map(function (t) { return scale.querySelector('.pill[data-id="' + CSS.escape(t.id) + '"]'); });
+      regions = targets.map(function (t) { return scale.querySelector(':is(.pill,.source-dot)[data-id="' + CSS.escape(t.id) + '"]'); });
     } else {
       var found = scale.querySelectorAll('.drow:not(.gap)');
       regions = Array.prototype.slice.call(found.length ? found : scale.querySelectorAll('.item'));
@@ -78,7 +78,9 @@
         if (e.target === r && e.key === 'Enter') { e.preventDefault(); openHunk(k); }
       });
     });
-    hint.textContent = !regions.length ? '' : targets[0].id ? 'Click a box to open its hunk.' : 'Click a code line to open its hunk.';
+    hint.textContent = !regions.length ? '' : scale.querySelector('.source-dot')
+      ? 'Click any labeled chip on the diagram to inspect its source diff.'
+      : targets[0].id ? 'Click a box to open its hunk.' : 'Click a code line to open its hunk.';
     var links = (data.receipts || [])[i] || [];
     receipts.innerHTML = '';
     receipts.hidden = !links.length;
@@ -172,6 +174,13 @@
   playBtn.addEventListener('click', toggle);
   playBtn.disabled = !hasAudio;
   el('panel-close').addEventListener('click', closePanel);
+  document.querySelectorAll('#priorities button[data-scene]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      show(Number(button.dataset.scene));
+      stage.scrollIntoView();
+      strip.children[cur].focus({preventScroll: true});
+    });
+  });
 
   var infoBtn = el('info-open');
   if (infoBtn) infoBtn.addEventListener('click', function () { el('info').showModal(); });

@@ -91,7 +91,25 @@ def coverage(board: dict[str, Any], m: dict[str, Any]) -> str:
     return "\n".join(out) + "\n"
 
 
+SYSTEM_VIEW = (
+    "For System View, use groups and zero diff scenes. Use three columns, with one or two "
+    "groups per column and up to three items per group. Keep titles to 24 characters or fewer.\n"
+    "Connect group IDs to the next column with arrow cues. Give each arrow a short label "
+    "under 30 characters. Use only arrow, tone and mark cues in these scenes.\n"
+    "Cite the most important changed line first and include related tests in the same scene.\n"
+)
+LOCAL_RENDER = (
+    "prc explain --source SOURCE --map map.json --board board.json "
+    "--look sorting --voice kokoro --infographic local"
+)
+
+
 def guide() -> str:
     from pathlib import Path
 
-    return (Path(__file__).resolve().parent / "assets" / "BOARD.md").read_text()
+    return (
+        "For a local review bundle, use the same checked board and map for all three outputs.\n"
+        f"{SYSTEM_VIEW}Run {LOCAL_RENDER}.\n"
+        "Check the infographic verdict in run.json. Keep generated files unchanged.\n\n"
+        + (Path(__file__).resolve().parent / "assets" / "BOARD.md").read_text()
+    )

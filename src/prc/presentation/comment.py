@@ -176,6 +176,7 @@ def render_comment(
     board: dict[str, Any] | None = None,
     *,
     infographic: bool = False,
+    disclosure: str = DISCLOSURE,
 ) -> str:
     """comment.md in PLAN order. PR strings via span(); Mermaid labels never."""
     b = _brief_of(m, brief)
@@ -185,7 +186,7 @@ def render_comment(
     lines = [f"# {span(headline(m, board))}", ""]
     if infographic:
         lines += [
-            f"![{DISCLOSURE}](infographic.png)",
+            f"![{disclosure}](infographic.png)",
             "",
             "Upload `infographic.png` with this comment: images do not embed from the repo.",
             "",

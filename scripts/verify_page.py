@@ -26,6 +26,7 @@ import re
 import subprocess
 import sys
 import threading
+from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -39,6 +40,208 @@ VISIBLE_ROWS = (
     "Array.prototype.filter.call(document.querySelectorAll('#scale .drow:not(.gap), #scale .item'),"
     " function (e) { return parseFloat(getComputedStyle(e).opacity) > 0.5; }).length"
 )
+CODE_EXTENSIONS = {
+    ".py",
+    ".js",
+    ".ts",
+    ".tsx",
+    ".jsx",
+    ".rs",
+    ".go",
+    ".cu",
+    ".c",
+    ".h",
+    ".cpp",
+    ".java",
+    ".rb",
+    ".sh",
+}
+HIGHLIGHT_SECTIONS = ("priorities", "reading")
+_PATH_RE = re.compile(
+    r"([^\s'\"<>]+?\.(?:tsx|jsx|cpp|java|py|js|ts|rs|go|cu|rb|sh|c|h))(?::\d+)?\b"
+)
+
+
+def check_coverage(
+    board: dict[str, Any],
+    captured: dict[str, Any],
+    tag: str,
+    summary: str,
+    items: int,
+    links: list[list[str]],
+) -> None:
+    from prc.explainer.check import shown_files
+    from prc.explainer.page import _refs, files_url
+    from prc.explainer.units import units
+
+    reading = board.get("reading")
+    if isinstance(reading, list):
+        listed = {x for e in reading if isinstance(e, dict) for x in e.get("units", [])}
+        if all(u["id"] in listed for u in units(captured)):
+            if tag != "P" or summary != "Every changed unit has an entry in the reading path.":
+                raise Fail(f"Reading coverage wrong: {summary!r}")
+            return
+    if any(s["type"] == "diff" for s in board["scenes"]):
+        if tag == "P" and summary == "Everything changed is on screen." and not links:
+            return
+        if tag != "DETAILS" or not re.fullmatch(r"Not covered: \d+ of \d+ changed lines", summary):
+            raise Fail(f"Not covered summary wrong: {summary!r}")
+        if items > 8 or any("#L" in href for _, href in links):
+            raise Fail(f"Not covered lists {items} items or contains line links")
+        return
+
+    changed = [f["path"] for f in captured["files"] if "path" in f]
+    cited = shown_files(board)
+    for scene in board["scenes"]:
+        if scene["type"] == "groups":
+            cited.update(ref[0] for ref in _refs(scene))
+    owner, number = captured["pr"].split("#")
+    expected = [[p, files_url(owner, number, p)] for p in changed if p not in cited]
+    text = (
+        f"System view: no code lines on screen. Scenes cite {len(changed) - len(expected)} "
+        f"of {len(changed)} changed files."
+    )
+    if tag != ("DETAILS" if expected else "P") or summary != text:
+        raise Fail(f"System view coverage wrong: {summary!r}, expected {text!r}")
+    if items != len(expected) or links != expected:
+        raise Fail(f"Uncited file links wrong: {links!r}, expected {expected!r}")
+
+
+def is_pure_system_view(scenes: Any) -> bool:
+    """True when a board has zero `diff` scenes and zero `list` scenes."""
+    return isinstance(scenes, list) and not any(
+        isinstance(scene, dict) and scene.get("type") in {"diff", "list"} for scene in scenes
+    )
+
+
+def bare_number_legend_failure(labels: list[str], legend: str) -> str | None:
+    """Fail when numbered stage controls carry no visible legend explaining them."""
+    digits = [label.strip() for label in labels if label.strip().isdigit()]
+    if digits and "number" not in legend.lower():
+        joined = ", ".join(digits)
+        return (
+            f"#stage controls {joined} are bare numbers with no visible legend "
+            "explaining them; #hint must explain the numbered controls "
+            "(for example 'Select a number to see its source lines.')"
+        )
+    return None
+
+
+class _HighlightParser(HTMLParser):
+    """Collect unhighlighted code-file excerpts in #priorities and #reading."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.section_stack: list[str | None] = []
+        self.current_file: str | None = None
+        self.failures: list[str] = []
+        self.tables: list[dict[str, Any] | None] = []
+
+    def _section(self) -> str | None:
+        for section in reversed(self.section_stack):
+            if section in HIGHLIGHT_SECTIONS:
+                return section
+        return None
+
+    def _table(self) -> dict[str, Any] | None:
+        for table in reversed(self.tables):
+            if table is not None:
+                return table
+        return None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr = dict(attrs)
+        classes = (attr.get("class") or "").split()
+        if tag == "section":
+            self.section_stack.append(attr.get("id"))
+        elif tag == "table":
+            if "hk" in classes:
+                self.tables.append(
+                    {
+                        "section": self._section(),
+                        "file": self.current_file,
+                        "rows": 0,
+                        "tokens": 0,
+                        "row_open": False,
+                        "row_counts": False,
+                        "row_text": [],
+                        "in_cell": False,
+                    }
+                )
+            else:
+                self.tables.append(None)
+        table = self._table()
+        if table is None:
+            return
+        if tag == "tr":
+            table["row_open"] = True
+            table["row_counts"] = False
+            table["row_text"] = []
+            table["in_cell"] = False
+            table["row_gap"] = "hk-gap" in classes
+        elif tag == "td" and "hk-t" in classes:
+            table["in_cell"] = True
+            table["row_counts"] = True
+        elif tag == "span" and any(cls.startswith("t-") for cls in classes):
+            table["tokens"] += 1
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "section":
+            if self.section_stack:
+                self.section_stack.pop()
+            return
+        table = self._table()
+        if tag == "table":
+            if self.tables:
+                finished = self.tables.pop()
+                if finished is not None and finished["section"] in HIGHLIGHT_SECTIONS:
+                    path = finished["file"]
+                    if (
+                        path is not None
+                        and Path(path).suffix.lower() in CODE_EXTENSIONS
+                        and finished["rows"] >= 3
+                        and finished["tokens"] == 0
+                    ):
+                        self.failures.append(
+                            f"{path} in #{finished['section']}: "
+                            f"{finished['rows']} code lines with no syntax highlighting "
+                            '(zero span[class^="t-"] tokens)'
+                        )
+            return
+        if table is None:
+            return
+        if tag == "td":
+            table["in_cell"] = False
+        elif tag == "tr" and table["row_open"]:
+            if (
+                table["row_counts"]
+                and not table.get("row_gap", False)
+                and "".join(table["row_text"]).strip()
+            ):
+                table["rows"] += 1
+            table["row_open"] = False
+            table["row_counts"] = False
+            table["row_text"] = []
+            table["in_cell"] = False
+
+    def handle_data(self, data: str) -> None:
+        table = self._table()
+        if table is not None:
+            if table["in_cell"]:
+                table["row_text"].append(data)
+            return
+        if self._section() in HIGHLIGHT_SECTIONS:
+            match = _PATH_RE.search(data)
+            if match is not None:
+                self.current_file = match.group(1)
+
+
+def unhighlighted_code_excerpts(html_text: str) -> list[str]:
+    """Name each code-file excerpt in #priorities/#reading with no syntax tokens."""
+    parser = _HighlightParser()
+    parser.feed(html_text)
+    parser.close()
+    return parser.failures
 
 
 class Fail(Exception):
@@ -209,6 +412,13 @@ def main() -> int:
                 raise Fail("page shows a banned summary matching " + banned)
         checks.append("no CI, file-count or card text in the page")
 
+        highlight_failures = unhighlighted_code_excerpts(
+            page.read_text(encoding="utf-8", errors="replace")
+        )
+        if highlight_failures:
+            raise Fail("unhighlighted code excerpt(s): " + "; ".join(highlight_failures))
+        checks.append("code excerpts in #priorities and #reading carry syntax highlighting")
+
         for i in range(len(scenes)):
             goto(i)
             if (
@@ -237,11 +447,28 @@ def main() -> int:
         checks.append("Previous, Next, ArrowLeft and ArrowRight move one scene")
 
         code = [i for i, t in enumerate(targets) if t]
-        if not code:
+        if not code and not is_pure_system_view(scenes):
             raise Fail("no code scene to click")
+        if not code:
+            checks.append(
+                "pure System View board has no clickable code scene; "
+                "hunk-panel check not applicable"
+            )
         sample = ""
         for i in code:
             goto(i)
+            controls = b.js(
+                "(function () { var labels = Array.prototype.map.call("
+                "document.querySelectorAll('#stage .pg-hit'),"
+                " function (e) { return e.textContent.trim(); });"
+                " var hint = document.getElementById('hint');"
+                " return {labels: labels, legend: hint ? hint.textContent : ''}; })()"
+            )
+            legend_failure = bare_number_legend_failure(
+                controls.get("labels") or [], controls.get("legend") or ""
+            )
+            if legend_failure is not None:
+                raise Fail(f"scene {i + 1}: {legend_failure}")
             regions = b.js("document.querySelectorAll('#scale .pg-hit').length")
             if regions != len(targets[i]):
                 raise Fail(
@@ -278,34 +505,50 @@ def main() -> int:
             shot(f"scene-{i}-hunk")
             b.run("click", "#panel-close")
             b.until("document.getElementById('panel').hidden", "panel close")
-        checks.append(f"hunk panel and GitHub URL on {len(code)} code scene(s)")
+        if code:
+            checks.append(f"hunk panel and GitHub URL on {len(code)} code scene(s)")
+            groups = [i for i in code if scenes[i]["type"] == "groups"]
+            if groups:
+                checks.append(
+                    f"inspected {len(groups)} groups scene(s) on #stage; "
+                    "bare-number controls carry a visible legend"
+                )
 
         # The reveal check counts diff rows and list items; group boxes have neither.
         first = next((i for i in code if scenes[i]["type"] != "groups"), None)
-        if first is None:
+        if first is None and is_pure_system_view(scenes):
+            checks.append(
+                "pure System View board (no diff or list scene); "
+                "code-reveal pause check not applicable"
+            )
+        elif first is None:
             raise Fail("no diff or list scene to test the code reveal")
-        goto(first)
-        start = scenes[first]["start"]
-        b.run("click", "#play")
-        b.until(
-            f"document.getElementById('narr').currentTime > {start}", "narration on the code scene"
-        )
-        b.run("click", "#play")
-        b.until("document.getElementById('narr').paused", "pause on the code scene")
-        offset = b.js("document.getElementById('narr').currentTime") - start
-        if offset > 0.6:
-            raise Fail(
-                f"pause landed {offset:.2f} s into scene {first + 1}; too late to test the reveal"
+        else:
+            goto(first)
+            start = scenes[first]["start"]
+            b.run("click", "#play")
+            b.until(
+                f"document.getElementById('narr').currentTime > {start}",
+                "narration on the code scene",
             )
-        visible, want_rows = b.js(VISIBLE_ROWS), row_count(scenes[first])
-        if visible != want_rows:
-            raise Fail(
-                f"paused {offset:.2f} s into scene {first + 1}: {visible} of {want_rows} code rows visible"
+            b.run("click", "#play")
+            b.until("document.getElementById('narr').paused", "pause on the code scene")
+            offset = b.js("document.getElementById('narr').currentTime") - start
+            if offset > 0.6:
+                raise Fail(
+                    f"pause landed {offset:.2f} s into scene {first + 1}; "
+                    "too late to test the reveal"
+                )
+            visible, want_rows = b.js(VISIBLE_ROWS), row_count(scenes[first])
+            if visible != want_rows:
+                raise Fail(
+                    f"paused {offset:.2f} s into scene {first + 1}: "
+                    f"{visible} of {want_rows} code rows visible"
+                )
+            shot("paused-code")
+            checks.append(
+                f"pause {offset:.2f} s into scene {first + 1} shows all {want_rows} code rows"
             )
-        shot("paused-code")
-        checks.append(
-            f"pause {offset:.2f} s into scene {first + 1} shows all {want_rows} code rows"
-        )
 
         goto(0)
         b.run("click", "#play")
@@ -347,20 +590,22 @@ def main() -> int:
         b.until("!document.getElementById('info').open", "infographic close")
         checks.append("infographic opens in one click and closes with Escape")
 
-        if b.js("document.querySelector('#not-covered').tagName") == "DETAILS":
+        tag = b.js("document.querySelector('#not-covered').tagName")
+        if tag == "DETAILS":
             b.run("scrollintoview", "#not-covered")
-            closed = b.js("document.getElementById('not-covered').open")
+            if b.js("document.getElementById('not-covered').open"):
+                raise Fail("Not covered initially open")
             b.run("click", "#not-covered summary")
             b.until("document.getElementById('not-covered').open", "Not covered toggle")
-            summary = b.js("document.querySelector('#not-covered summary').textContent")
-            items = b.js("document.querySelectorAll('#not-covered li').length")
-            line_links = b.js("document.querySelectorAll('#not-covered a[href*=\"#L\"]').length")
-            if closed or not re.fullmatch(r"Not covered: \d+ of \d+ changed lines", summary):
-                raise Fail(f"Not covered summary wrong: {summary!r} (initially open {closed})")
-            if items > 8 or line_links:
-                raise Fail(f"Not covered lists {items} items and {line_links} line links")
             shot("notcovered-open")
-            checks.append(f"{summary}; opened list has {items} entries")
+        summary, items, links = b.js("""(() => {
+            const panel = document.querySelector('#not-covered');
+            return [(panel.querySelector('summary') || panel).textContent,
+                    panel.querySelectorAll('li').length,
+                    Array.from(panel.querySelectorAll('a'), a => [a.textContent, a.getAttribute('href') || ''])];
+        })()""")
+        check_coverage(board, captured, tag, summary, items, links)
+        checks.append(f"{summary}; {items} entries")
 
         errors = b.run("errors")
         if errors and "no errors" not in errors.lower() and errors != "[]":

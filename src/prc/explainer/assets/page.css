@@ -9,6 +9,18 @@ body.pg button:hover:not(:disabled), body.pg .pg-btn:hover { border-color: #E69F
 body.pg button:disabled { opacity: .4; cursor: default; }
 body.pg button:focus-visible, body.pg a:focus-visible, body.pg summary:focus-visible { outline: 2px solid #E69F00; outline-offset: 2px; }
 [hidden] { display: none !important; }
+#priorities { max-width: var(--stage-w); margin: 24px auto; font: 16px/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+#priorities nav { display:flex; gap:8px 22px; flex-wrap:wrap; margin:14px 0; font-size:14px; }
+#priorities article { border-top:1px solid #354050; padding:20px 0; scroll-margin-top:12px; }
+#priorities button { float:right; margin:0 0 8px 10px; }
+#priorities p { margin:8px 0; }
+#priorities code { font-size:14px; }
+#priorities .pr-code { margin: 10px 0; }
+#priorities .pr-code summary { cursor: pointer; width: fit-content; font-size: 14px; color: #9ECBFF; padding: 4px 0; }
+#priorities .pr-code summary:hover { color: #ECEFF4; }
+#priorities .excerpt { overflow:auto; margin:10px 0; border:1px solid #354050; border-radius:6px; }
+#priorities table.hk { font-size:14px; }
+#priorities table.hk .hk-n { color:#b6c8da; }
 
 .pg-head { max-width: var(--stage-w); margin: 0 auto 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .pg-head h1 { font: 600 22px/1.3 system-ui, sans-serif; color: #fff; }
@@ -43,7 +55,7 @@ body.pg .pg-strip button.on { border-color: #E69F00; color: #E69F00; }
 .pg-nc code { font-size: 13px; }
 .pg-more { color: #6B7488; }
 
-.pg-read { margin-top: 28px; border-top: 1px solid #2A3348; padding-top: 18px; font: 15px/1.55 system-ui, sans-serif; }
+.pg-read { margin-top: 28px; border-top: 1px solid #2A3348; padding-top: 18px; font: 15px/1.55 system-ui, sans-serif; overflow-wrap:anywhere; max-height:85vh; overflow:auto; }
 .pg-read h2 { font: 600 20px system-ui, sans-serif; color: #fff; }
 .rd-lead { margin-top: 4px; color: #8A93A6; font-size: 14px; }
 .rd-role { margin-top: 20px; }
@@ -90,6 +102,8 @@ table.hk .hk-n a { color: inherit; text-decoration: none; }
 table.hk .hk-n a:hover { color: #E69F00; text-decoration: underline; }
 
 #scale .pg-hit { cursor: pointer; border-radius: 8px; }
+#scale .source-chips { position: absolute; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; max-width: 560px; z-index: 4; }
+#scale .source-dot { padding: 8px 18px; border: 2px solid #58c4dd; border-radius: 999px; background: rgba(14, 19, 32, 0.92); color: #ECEFF4; font: 600 22px/1.2 system-ui, sans-serif; white-space: nowrap; }
 #stage .pg-ghost { pointer-events: none; }
 #scale .pill.fly, #scale svg { pointer-events: none; }
 #scale .efoot a, #scale .list .c a, #scale .rc .cite a { color: #8A93A6; text-decoration: underline; text-decoration-color: #4F5868; }
@@ -105,11 +119,14 @@ table.hk .hk-n a:hover { color: #E69F00; text-decoration: underline; }
 .pg-info img { display: block; max-width: 100%; max-height: calc(94vh - 80px); margin: 0 auto; border-radius: 8px; }
 
 @media (max-width: 900px) {
+  #priorities table.hk .hk-t { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .pg-controls { flex-wrap:wrap; }
+  .pg-head, .pg-main, .pg-read { overflow-wrap:anywhere; }
   body.pg { --stage-w: 100%; padding: 12px; }
   .pg-head { flex-direction: column; align-items: flex-start; }
   .pg-main { flex-direction: column; }
   .pg-col { flex: 1 1 auto; min-width: 0; width: 100%; }
-  .pg-hint { display: none; }
+  .pg-hint { margin-left: 0; flex-basis: 100%; }
 }
 
 .hk-key { margin: 6px 0 0; font-size: 12px; color: #8A93A6; }
@@ -117,6 +134,7 @@ table.hk .hk-n a:hover { color: #E69F00; text-decoration: underline; }
 /* Syntax colours: the same classes and colours as the video's diff rows (engine.css .drow). */
 table.hk .t-k { color: #56B4E9; } table.hk .t-s { color: #E3B866; } table.hk .t-n { color: #E69F00; }
 table.hk .t-c { color: #8A93A6; font-style: italic; } table.hk .t-f { color: #B7C6FF; }
+table.hk .t-t { color: #4EC9B0; } table.hk .t-b { color: #D2A8FF; }
 
 /* Notice: the PR changes the UI but carries no shot. Framed line near the top. */
 .pg-notice { max-width: var(--stage-w); margin: 0 auto 12px; padding: 10px 14px; border: 2px solid #E69F00; border-radius: 10px; background: #121828; color: #ECEFF4; font: 500 14px system-ui, sans-serif; }

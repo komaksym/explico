@@ -148,7 +148,7 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         action="append",
         default=[],
-        help="candidate infographic PNG to gate (repeatable; first pass wins)",
+        help="use 'local' to draw the review from the board, or supply PNGs to gate (repeatable)",
     )
 
     board = sub.add_parser("board", help="board tools for the story a video tells")
@@ -293,7 +293,10 @@ def _main(argv: list[str] | None = None) -> int:
 
         source, ref = _resolve(args.source, args.store)
         cands: list[Path] = []
-        for cand in args.infographic:
+        local = Path("local") in args.infographic
+        if local and (len(args.infographic) != 1 or not args.board):
+            raise SystemExit("prc explain: --infographic local needs --board and no other PNG")
+        for cand in [] if local else args.infographic:
             if not cand.is_file():
                 raise SystemExit(f"prc explain: no such --infographic file: {cand}")
             try:
@@ -314,6 +317,7 @@ def _main(argv: list[str] | None = None) -> int:
                 voice=args.voice,
                 git_dir=str(args.git_dir) if args.git_dir else None,
                 infographics=cands,
+                local_infographic=local,
                 look_name=args.look,
             )
         except ExplainCheckError as error:

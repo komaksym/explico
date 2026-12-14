@@ -37,15 +37,32 @@ def _install(*argv: str) -> int:
     return cli.main(["skill", "install", *argv])
 
 
-def test_install_claude_copies_skill(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_install_claude_keeps_frontmatter(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     from prc import skill
 
     assert _install("claude", "--dest", str(tmp_path)) == 0
 
     written = tmp_path / "prc-explain" / "SKILL.md"
     assert written.is_file()
-    assert written.read_text() == skill.skill_source().read_text()
+    assert written.read_text().startswith(
+        skill.skill_source().read_text().split("# prc-explain")[0]
+    )
     assert str(written) in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("agent", ["claude", "codex"])
+def test_installed_adapter_guides_local_system_view(tmp_path: Path, agent: str) -> None:
+    assert _install(agent, "--dest", str(tmp_path)) == 0
+    path = "AGENTS.md" if agent == "codex" else "prc-explain/SKILL.md"
+    text = (tmp_path / path).read_text()
+    assert "System View" in text and "short label" in text and "24 characters" in text
+    assert "zero diff scenes" in text
+    assert "--look sorting --voice kokoro --infographic local" in text
+    assert "infographic/check.json" in text
+    assert "one `diff` scene" not in text
+    assert "baoyu-infographic" not in text and "generate one candidate" not in text
 
 
 def test_install_claude_reinstall_is_clean(tmp_path: Path) -> None:
