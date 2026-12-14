@@ -5,6 +5,7 @@ import base64
 import json
 import subprocess
 import sys
+import wave
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
@@ -15,11 +16,14 @@ from playwright.sync_api import Error, Page, sync_playwright
 from prc.explainer.check import verify_board
 from prc.explainer.page import render_page
 from prc.explainer.render import fill, join_gate
+from prc.explainer.review import review as review_board
 from prc.explainer.timing import check_stamped_cues, fit_sentences
 from prc.explainer.voice import NoneBackend
+from prc.presentation import review_graphic
 
 DATA = Path(__file__).resolve().parents[1] / "tests/data"
 LOOKS = ("sorting", "paper")
+SCROLL_TARGETS = {"basic": ["Change surface"]}
 
 # Name, control to activate with Enter, visible result, expected text.
 WALK = [
@@ -56,6 +60,10 @@ def generate(out: Path) -> dict[str, Path]:
     if problems:
         raise ValueError(problems)
     pages = {}
+    brief = review_graphic.brief(source, board, review_board(board, source))
+    assert brief.title == "Each row now shows its date added."
+    graphic = out / "date-added.png"
+    review_graphic.draw(brief, graphic)
     for look in LOOKS:
         render_page(
             board,
@@ -63,10 +71,24 @@ def generate(out: Path) -> dict[str, Path]:
             out / look,
             duration,
             False,
-            infographic=(DATA / "infographic/shop-brief.png").read_bytes(),
+            infographic=graphic.read_bytes(),
             look_name=look,
         )
         pages[look] = out / look / "page.html"
+
+    player = out / "playback"
+    player.mkdir(exist_ok=True)
+    with wave.open(str(player / "narration.wav"), "wb") as audio:
+        audio.setparams((1, 1, 8000, 0, "NONE", "not compressed"))
+        audio.writeframes(b"\x80" * round(duration * 8000))
+    reading = [
+        {
+            "units": ["src/linkedin_mdp_mcp/invitation_shortlist.py::_date_added"],
+            "say": "How the report finds the date added.",
+        }
+    ]
+    render_page(dict(board, reading=reading), source, player, duration, True)
+    pages["playback"] = player / "page.html"
 
     # Fault injection at the renderer boundary after checking the intact board.
     for file in source["files"]:
@@ -95,8 +117,75 @@ def review(out: Path, case: str) -> Path:
     return Path(json.loads(result)["out_dir"]) / "index.html"
 
 
+def playback(page: Page, shots: Path | None) -> list[str]:
+    states = []
+
+    def capture(name: str, position: str = "") -> None:
+        states.append(name)
+        if shots:
+            if position:
+                audio.evaluate(f"a => a.currentTime = {position}")
+                page.wait_for_function("!narr.seeking && !narr.paused")
+            if name != "Reading fold":
+                page.evaluate("scrollTo({top: 0, behavior: 'instant'})")
+            page.screenshot(path=shots / "playback" / (name + ".png"))
+
+    play = page.locator("#play")
+    audio = page.locator("#narr")
+    assert (audio.get_attribute("src") or "").startswith("data:audio/wav;base64,")
+    play.press("Enter")
+    page.wait_for_function("!narr.paused && narr.currentTime > 0.1")
+    assert play.inner_text() == "Pause"
+    capture("Play", "2")
+    play.press("Enter")
+    assert audio.evaluate("a => a.paused") and play.inner_text() == "Play"
+    paused = audio.evaluate("a => a.currentTime")
+    capture("Pause")
+    assert audio.evaluate("a => a.currentTime") == paused
+    play.press("Enter")
+    assert audio.evaluate("a => a.currentTime") >= paused
+    page.wait_for_function("t => !narr.paused && narr.currentTime > t + 0.2", arg=paused)
+    assert play.inner_text() == "Pause"
+    capture("Resume", "6")
+    audio.evaluate("a => a.currentTime = PRC.board.scenes[0].end - 0.2")
+    page.wait_for_function("counter.textContent === 'Scene 2 of 6' && !narr.paused")
+    page.wait_for_function("document.querySelector('#scale').innerText.includes('Prospect row')")
+    capture("Auto-advance", "PRC.board.scenes[1].end - 2")
+    play.press("Enter")
+    page.locator("#strip button").last.press("Enter")
+    page.wait_for_function("!document.querySelector('.pg-ghost')")
+    play.press("Enter")
+    audio.evaluate("a => a.currentTime = a.duration - 0.2")
+    page.wait_for_function("narr.ended && document.querySelector('#play').textContent === 'Play'")
+    play.press("Enter")
+    page.wait_for_function("""() => {
+        const start = PRC.board.scenes.at(-1).start;
+        return !narr.paused && narr.currentTime > start && narr.currentTime < start + 2;
+    }""")
+    assert play.inner_text() == "Pause"
+    capture("Replay", "narr.duration - 2")
+    play.press("Enter")
+    page.wait_for_function("narr.paused && document.querySelector('#play').textContent === 'Play'")
+    page.locator("#prev").press("Enter")
+    assert page.locator(".pg-ghost").count() == 1
+    page.wait_for_function("""!document.querySelector('.pg-ghost') &&
+        getComputedStyle(document.querySelector('#scale')).opacity === '1'""")
+    assert page.locator("#counter").inner_text() == "Scene 5 of 6"
+    page.get_by_text("Invalid values stay unknown", exact=False).first.wait_for()
+    capture("Normal motion")
+    page.locator("#reading summary").first.press("Enter")
+    fold = page.locator("#reading details[open]")
+    assert "len(matches)" in fold.inner_text() and fold.locator("span.t-k").first.is_visible()
+    fold.evaluate("el => el.scrollIntoView({block:'start', behavior:'instant'})")
+    capture("Reading fold")
+    return states
+
+
 def exercise(page: Page, case: str, path: Path, shots: Path | None) -> list[str]:
+    page.emulate_media(reduced_motion="no-preference" if case == "playback" else "reduce")
     page.goto(path.as_uri())
+    if case == "playback":
+        return playback(page, shots)
     states = WALK
     if case == "basic":
         states = REVIEW
@@ -135,6 +224,10 @@ def exercise(page: Page, case: str, path: Path, shots: Path | None) -> list[str]
             assert page.locator("#info img").evaluate(
                 "img => img.decode().then(() => img.naturalWidth)"
             )
+            png = (path.parent.parent / "date-added.png").read_bytes()
+            assert page.locator("#info img").evaluate("img => img.currentSrc") == (
+                "data:image/png;base64," + base64.b64encode(png).decode()
+            )
         if name in ("Source hunk", "Map source", "Missing hunk"):
             line = "453" if name == "Source hunk" else "652"
             assert (page.locator("#panel-gh").get_attribute("href") or "").endswith("#L" + line)
@@ -145,21 +238,22 @@ def exercise(page: Page, case: str, path: Path, shots: Path | None) -> list[str]
         if name == "Missing check":
             assert "src/<script>alert(1)</script>.py" in page.locator("table").inner_text()
             assert not page.locator("script, [onmouseover]").count()
-        if shots:
+        if shots or name in SCROLL_TARGETS.get(case, []):
             target.evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
+        if shots:
             page.screenshot(path=shots / case / (name + ".png"))
         if name in ("Map source", "Source hunk", "Infographic"):
             page.keyboard.press("Escape")
             assert not target.is_visible()
             assert page.locator(control).first.evaluate("el => el === document.activeElement")
-    return [row[0] for row in states]
+    return [row[0] for row in states if row[0] not in SCROLL_TARGETS.get(case, [])]
 
 
 def sheet(page: Page, out: Path, states: dict[str, list[str]]) -> None:
     tiles = [
         [f"{case} / {name}", base64.b64encode((out / case / (name + ".png")).read_bytes()).decode()]
         for case, names in states.items()
-        for name in names
+        for name in names + SCROLL_TARGETS.get(case, [])
     ]
     data = page.evaluate(
         """async tiles => {
@@ -227,6 +321,7 @@ def main() -> None:
         browser.close()
     report = dict(
         states=states,
+        scroll_targets=SCROLL_TARGETS,
         capture=args.capture,
         setup_s=ready - start,
         passes_s=times,
