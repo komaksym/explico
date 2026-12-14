@@ -409,6 +409,7 @@ def test_explain_publishes_the_system_view_flight_test(tmp_path: Path) -> None:
     run = json.loads((output / "run.json").read_text())
     assert run["infographic"]["status"] == "passed"
     assert run["infographic"]["verdict"] == "pass"
+    assert result["independent_review"] == "pending"
     assert run["check_passed"] is True
     assert run["duration"] == run["duration_seconds"]
     for name in ("board.json", "video.mp4", "page.html", "infographic.png"):

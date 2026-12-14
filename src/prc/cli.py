@@ -199,6 +199,11 @@ def build_parser() -> argparse.ArgumentParser:
         "the current folder's AGENTS.md for codex; asks before touching it)",
     )
 
+    audit = sub.add_parser("audit", help="submit or check an independent explainer review")
+    audit.add_argument("folder", type=Path)
+    audit.add_argument("--submit", type=Path, help="reviewer's completed copy of review.json")
+    audit.add_argument("--author", help="board writer's session ID, required for submission")
+
     sub.add_parser("doctor", help="check the tools explain needs")
 
     hear = sub.add_parser(
@@ -227,6 +232,23 @@ def _main(argv: list[str] | None = None) -> int:
         print(json.dumps(add_mutation(args.name, args.store / "fixtures", args.mutation)))
 
         return 0
+
+    if args.command == "audit":
+        from prc.explainer.independent import audit
+
+        folder = args.folder.resolve()
+        lock = folder.parent / f".{folder.name}.lock"
+        try:
+            lock.mkdir()
+            try:
+                verdict = audit(folder, args.submit, args.author)
+            finally:
+                lock.rmdir()
+        except (OSError, ValueError) as error:
+            print(f"prc audit: {error}", file=sys.stderr)
+            return 2
+        print(json.dumps({"status": verdict.status, "findings": verdict.findings}))
+        return 0 if verdict.status == "passed" else 2
 
     if args.command == "listen":
         from prc.explainer.listen import ListenError, listen
@@ -347,6 +369,9 @@ def _main(argv: list[str] | None = None) -> int:
                     "duration": explained.duration,
                     "estimate": explained.estimate,
                     "check_passed": explained.check_passed,
+                    "independent_review": "pending"
+                    if (explained.out_dir / "review.json").is_file()
+                    else None,
                 },
                 indent=2,
             )

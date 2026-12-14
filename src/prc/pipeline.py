@@ -522,6 +522,10 @@ def _publish_explain(work: Path, out: Path, *, failed_gate: bool = False) -> Pat
                 evidence.rmdir()
                 raise
             return evidence
+        from prc.explainer.independent import prepare
+
+        if not failed_gate:
+            prepare(work, out)
         backup = Path(tempfile.mkdtemp(prefix=".explain-backup-", dir=out.parent))
         previous = backup / "previous"
         if out.exists():
