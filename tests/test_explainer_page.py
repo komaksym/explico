@@ -1199,3 +1199,15 @@ def test_operations_source_chips_carry_visible_non_numeric_labels(tmp_path: Path
         page.set_viewport_size({"width": 720, "height": 900})
         assert page.locator("#hint").is_visible()
         browser.close()
+
+
+def test_panel_close_button_does_not_wrap_on_mobile() -> None:
+    from prc.explainer.page import ASSETS
+
+    css = (ASSETS / "page.css").read_text()
+    assert "white-space: nowrap" in css
+    assert "flex-shrink: 0" in css
+    head_lines = [ln for ln in css.splitlines() if ".pg-panel-head" in ln or "#panel-close" in ln]
+    joined = "\n".join(head_lines)
+    assert "white-space: nowrap" in joined
+    assert "flex-shrink: 0" in joined

@@ -616,7 +616,9 @@ def test_explain_without_infographic_fails_loudly(
         "render",
         lambda *a, **k: explain_render.Rendered(1.0, 1, [], []),
     )
-    with pytest.raises(pipeline.InfographicMissingError, match="no gated infographic published"):
+    with pytest.raises(
+        pipeline.InfographicMissingError, match="no gated infographic published"
+    ) as exc_info:
         pipeline.run_explain(
             FixtureSource(repo=tmp_path, resources={}),
             PrRef("acme", "shop", 1),
@@ -627,6 +629,8 @@ def test_explain_without_infographic_fails_loudly(
             map_path=data,
             voice="none",
         )
+    assert "baoyu" not in str(exc_info.value).lower()
+    assert "--infographic local" in str(exc_info.value)
     outs = list((tmp_path / "out").glob("*"))
     assert outs, "failed build still publishes its evidence folder"
     assert (outs[0] / "infographic" / "brief.json").exists()

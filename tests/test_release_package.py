@@ -243,3 +243,10 @@ def test_source_archive_contains_only_release_files(tmp_path: Path) -> None:
         "src/prc/presentation/assets/card.html",
         "src/prc/skill/SKILL.md",
     } <= paths
+
+
+def test_pyproject_pins_python_312_for_kokoro_compatibility() -> None:
+    import tomllib
+
+    pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    assert pyproject["project"]["requires-python"] == ">=3.12,<3.13"

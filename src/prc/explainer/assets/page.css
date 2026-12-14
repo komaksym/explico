@@ -82,6 +82,7 @@ table.hk .hk-n a { color: inherit; }
 .pg-panel { position: absolute; right: 0; top: 0; width: min(440px, 92%); max-height: 100%; overflow: auto; background: #121828; border: 1px solid #2A3348; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; z-index: 30; box-shadow: 0 18px 60px rgba(0,0,0,.55); }
 .pg-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pg-panel-head h2 { font: 600 14px ui-monospace, Menlo, monospace; color: #ECEFF4; overflow-wrap: anywhere; }
+.pg-panel-head button { white-space: nowrap; flex-shrink: 0; }
 .pg-panel-diff { overflow: auto; min-height: 120px; border: 1px solid #21293A; border-radius: 8px; }
 body.pg .pg-gh { text-align: center; color: #9ECBFF; }
 

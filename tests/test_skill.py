@@ -207,6 +207,52 @@ def test_doctor_command_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
     assert "GITHUB_TOKEN" in capsys.readouterr().out
 
 
+def test_doctor_never_recommends_pypi_pip_install(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "playwright.sync_api", None)
+    chromium = doctor._chromium()
+    assert "pip install 'prc[video]'" not in chromium
+    assert 'uv tool install "prc[video] @ git+https://github.com/komaksym/prc"' in chromium
+    assert "uv sync --extra video" in chromium
+    assert "playwright install chromium" in chromium
+
+
+def test_doctor_uses_linux_apt_and_cpu_torch_hints(monkeypatch: pytest.MonkeyPatch) -> None:
+    import shutil
+
+    from prc.presentation import infographic
+
+    monkeypatch.setattr(sys, "platform", "linux")
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    monkeypatch.setattr(infographic, "tesseract_version", lambda: None)
+    monkeypatch.setattr(importlib.util, "find_spec", lambda _name: None)
+
+    assert "sudo apt install ffmpeg tesseract-ocr" in doctor._ffmpeg()
+    assert "sudo apt install ffmpeg tesseract-ocr" in doctor._tesseract()
+    assert "--torch-backend=cpu" in doctor._voice()
+
+
+def test_doctor_uses_macos_brew_hints(monkeypatch: pytest.MonkeyPatch) -> None:
+    import shutil
+
+    from prc.presentation import infographic
+
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+    monkeypatch.setattr(infographic, "tesseract_version", lambda: None)
+
+    assert "brew install ffmpeg tesseract" in doctor._ffmpeg()
+    assert "brew install ffmpeg tesseract" in doctor._tesseract()
+
+
+def test_cli_help_prints_user_facing_description() -> None:
+    help_text = " ".join(cli.build_parser().format_help().split())
+    assert (
+        "Generate local PR walkthrough videos, interactive HTML pages, and infographics."
+        in help_text
+    )
+    assert "Thin: parse arguments" not in help_text
+
+
 def test_installed_skill_matches_board_tool_names(tmp_path: Path) -> None:
     assert _install("claude", "--dest", str(tmp_path)) == 0
 

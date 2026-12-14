@@ -1,7 +1,7 @@
 # prc
 
 [![CI](https://img.shields.io/github/actions/workflow/status/komaksym/prc/pr.yml?branch=main&label=CI)](https://github.com/komaksym/prc/actions/workflows/pr.yml)
-[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue.svg)](https://www.python.org/downloads/)
+[![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 `prc` turns a GitHub pull request and an agent-authored storyboard into three local review artifacts: a narrated explainer video, a clickable walkthrough page, and a gated infographic. Code rows, symbols, and counts come from the captured Git diff, while your coding agent writes the story and `prc` checks every citation before rendering. Everything runs locally with no LLM API key required.
@@ -21,10 +21,16 @@
 
 ## Installation
 
-Install from GitHub with [`uv`](https://docs.astral.sh/uv/):
+Install from GitHub with [`uv`](https://docs.astral.sh/uv/) (with video rendering):
 
 ```sh
-uv tool install git+https://github.com/komaksym/prc
+uv tool install "prc[video] @ git+https://github.com/komaksym/prc"
+```
+
+On CPU-only Linux, pass `--torch-backend=cpu` when installing the `voice` extra so `uv` does not pull CUDA wheels:
+
+```sh
+uv tool install --torch-backend=cpu "prc[video,voice] @ git+https://github.com/komaksym/prc"
 ```
 
 Or run without a global install:
@@ -58,20 +64,22 @@ uv run prc doctor
      --voice none --out artifacts/explain
    ```
 
-3. **Install the coding-agent skill** so your agent can author `board.json` and draw the infographic candidate:
+   This writes `artifacts/explain/<slug>/map.json` (where `<slug>` is `<owner>-<repo>-<number>-<head12>`).
+
+3. **Install the coding-agent skill** so your agent can author `board.json` (pass `--dest <dir>` in non-interactive shells):
 
    ```sh
-   prc skill install claude
-   prc skill install codex
+   prc skill install claude --dest ~/.claude/skills
+   prc skill install codex --dest ~/.codex/skills
    ```
 
-4. **Check the board and render all three artifacts:**
+4. **Check the board and render all three artifacts** (`--infographic local` is the default, so no external PNG is required; pass `--infographic <path>` to use a custom rendered PNG):
 
    ```sh
-   prc board check board.json --map map.json
+   prc board check board.json --map artifacts/explain/<slug>/map.json
    prc explain --source https://github.com/komaksym/linkedin-mdp/pull/12 \
-     --map map.json --board board.json --infographic candidate.png \
-     --voice none --out artifacts/explain
+     --map artifacts/explain/<slug>/map.json --board board.json \
+     --infographic local --voice none --out artifacts/explain
    ```
 
 5. **Try the offline fixture example** from a local checkout:
@@ -85,7 +93,7 @@ uv run prc doctor
 
 ## Requirements & Voice Setup
 
-- **Base CLI:** Python 3.12+ and `git` on `PATH`. Public GitHub PRs need no token; set `GITHUB_TOKEN` for private repositories or higher rate limits.
+- **Base CLI:** Python 3.12 and `git` on `PATH`. Public GitHub PRs need no token; set `GITHUB_TOKEN` for private repositories or higher rate limits.
 - **Video & page rendering:** the `video` extra (`playwright`), Chromium (`playwright install chromium`), `ffmpeg`, and `ffprobe`.
 - **Infographic gate:** `tesseract` on `PATH` (required for board builds).
 - **Narration (optional):** `--voice none` works everywhere without extra downloads. `--voice say` uses macOS `/usr/bin/say`. For local neural TTS via Kokoro (Python 3.12 only), see [Voice setup and downloads](docs/architecture.md#voice-setup-and-downloads).

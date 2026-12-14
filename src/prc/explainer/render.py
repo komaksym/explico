@@ -55,8 +55,9 @@ def check_tools(*, need_video: bool = True) -> None:
         import playwright.sync_api  # noqa: F401
     except ImportError as error:
         raise RenderError(
-            "Playwright is not installed. Run `uv sync --extra video` (or "
-            "`pip install 'prc[video]'`), then `playwright install chromium`."
+            'Playwright is not installed. Run `uv tool install "prc[video] @ '
+            'git+https://github.com/komaksym/prc"` (or `uv sync --extra video` '
+            "inside a repo checkout), then `playwright install chromium`."
         ) from error
 
 
@@ -105,6 +106,36 @@ def layout(scene: dict[str, Any], m: dict[str, Any]) -> None:
         x += max(widths) + gap_x
 
     scene["nodes"], scene["edges"] = nodes, edges
+
+
+def _is_comment_line(text: str) -> bool:
+    stripped = text.lstrip()
+    return stripped == "*" or stripped.startswith(("#", "//", "/*", "*/", "* ", '"""', "'''"))
+
+
+def _pick_group_cite(
+    word: str, cites: list[dict[str, Any]], texts: dict[tuple[str, str], str]
+) -> str | None:
+    if not word:
+        return None
+    boundary = re.compile(rf"(?<!\w){re.escape(word)}(?!\w)")
+    best_rank: tuple[int, int, int] | None = None
+    best_line: str | None = None
+    for idx, c in enumerate(cites):
+        path, n = c["line"].rsplit(":", 1)
+        key = ("-" + n[1:]) if n.startswith("-") else ("+" + n)
+        line_text = texts.get((path, key), "")
+        if word not in line_text:
+            continue
+        rank = (
+            0 if boundary.search(line_text) else 1,
+            1 if _is_comment_line(line_text) else 0,
+            idx,
+        )
+        if best_rank is None or rank < best_rank:
+            best_rank = rank
+            best_line = c["line"]
+    return best_line
 
 
 def fill(
@@ -168,14 +199,14 @@ def fill(
             # Each box opens the cited line its name comes from, as the check grounded it.
             for g in s["groups"]:
                 for it in g["items"]:
+                    if it.get("line"):
+                        it["url"] = _line_url(owner_repo, number, it["line"])
+                        continue
                     word = it.get("ground", it["text"])
-                    for c in s.get("cite", []):
-                        path, n = c["line"].rsplit(":", 1)
-                        key = ("-" + n[1:]) if n.startswith("-") else ("+" + n)
-                        if word in texts.get((path, key), ""):
-                            it["line"] = c["line"]
-                            it["url"] = _line_url(owner_repo, number, c["line"])
-                            break
+                    best_line = _pick_group_cite(word, s.get("cite", []), texts)
+                    if best_line is not None:
+                        it["line"] = best_line
+                        it["url"] = _line_url(owner_repo, number, best_line)
         if s["type"] == "list":
             if "more" not in s:
                 rest = facts["tests_added"] - len(s["items"])
