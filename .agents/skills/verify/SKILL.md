@@ -21,9 +21,9 @@ export PLAYWRIGHT_BROWSERS_PATH="$PWD/artifacts/release/browser-cache"
 .venv/bin/python -m prc.cli --help
 ```
 
-Otherwise use Playwright's installed default cache. Require help output listing `explain`, `board`, `review`, and `skill`. `map` is not a public command.
+Otherwise use Playwright's installed default cache. Require help output listing `explain`, `board`, `review`, `skill`, `doctor`, and `listen`. `map` is not a public command.
 PRC exits after each command. No server or port requires teardown.
-For manual recipes, create a disposable directory with `mktemp -d /tmp/prc-verify-XXXXXX`.
+For manual recipes, create a disposable directory with `mktemp -d /tmp/prc-verify-XXXXXX` and resolve its canonical path (on macOS, `/private/tmp/...` avoids Leptonica/Tesseract read errors on `/tmp` symlinks).
 Set `VERIFY_STORE` to its `store` child. Set `VERIFY_PROOF` to a new directory under `artifacts/verification`.
 Use absolute paths for both. Save the scratch path for cleanup.
 
@@ -41,13 +41,13 @@ Require this checkout's package before attributing a result to this source.
 
 ## Drive
 
-Run `scripts/verify_page.py --page <exact page.html> --shots <new proof directory>` with the current generated output.
-The isolated Vercel agent-browser driver clicks every scene, code hunk, narration control, infographic, and coverage control.
+Run `AGENT_BROWSER_HEADED=false AGENT_BROWSER_ARGS=--mute-audio .venv/bin/python scripts/verify_page.py --page <exact page.html> --shots <new proof directory>` with the current generated output.
+`scripts/verify_page.py` drives the isolated Vercel `agent-browser` CLI over a local HTTP server with `Range` support, clicking every scene, code hunk, narration control, infographic, and coverage control.
+Keep every browser run headless and muted (`AGENT_BROWSER_HEADED=false AGENT_BROWSER_ARGS=--mute-audio`).
 Require PASS and inspect each saved screenshot. Verify current output hashes against the report.
 Inspect the `#priorities` excerpt and one active `groups` scene screenshot on `#stage` (not only the initial `title` scene). Done when `#priorities` and `#reading` excerpts show syntax highlighting and any numbered `#stage` controls carry a visible legend. Record unexplained bare-number controls as defects and fail the handoff. `vision_review.py` frames include a `groups` scene frame when the board has one.
 For other paths, use [the feature map](features/README.md). Every browser check must save a screenshot.
-The scripted driver uses the repo's Playwright harness. If Vercel agent-browser is required and available, use the same visible controls.
-Record a driver limitation if unavailable. DOM-only checks do not establish GUI behavior.
+Record a driver limitation if `agent-browser` is unavailable. DOM-only checks do not establish GUI behavior.
 
 ## Evidence
 
@@ -82,12 +82,12 @@ Never kill by process name. Keep `VERIFY_PROOF` and earlier release artifacts.
 
 ## Helpers
 
-`scripts/verify_page.py` requires the project environment, Vercel agent-browser, and cached Chromium.
-It exits nonzero when a visible control, code hunk, narration, or screenshot check fails. It also fails an unhighlighted code-file excerpt in `#priorities` or `#reading` (naming the file and section), fails bare-number `.pg-hit` controls with no visible legend, and passes a pure System View board (zero `diff` and zero `list` scenes) without a code-reveal scene.
+`scripts/verify_page.py` requires the project environment, Vercel `agent-browser`, and cached Chromium.
+It exits nonzero when a visible control, code hunk, narration, or screenshot check fails. It uses per-container file attribution when checking syntax highlighting in `#priorities` and `#reading` (preventing false positives on extensionless plain-text files such as `AUTHORS`), fails an unhighlighted code-file excerpt naming the file and section, fails bare-number `.pg-hit` controls with no visible legend, and passes a pure System View board (zero `diff` and zero `list` scenes) without a code-reveal scene.
 `scripts/verify_video_audio.py` requires `ffmpeg`.
 It prints a JSON loudness receipt on exit 0 and exits 1 when the audio stream is missing or `max_volume_db <= -50.0`.
 `scripts/verify_explainer_provenance.py --strict <out-dir>` (or `--out <out-dir>`) proves a PR explainer came from `prc explain --look sorting --voice kokoro` in System View.
-It requires `run.json`/`board.json`, `check_passed: true`, the three artifacts, a `pass` infographic verdict when recorded, 30.0–120.0s duration, and zero `diff` scenes; it prints a JSON summary and exits non-zero naming each failure.
+It requires `run.json`/`board.json`, `check_passed: true`, the three artifacts, exact `run.json["artifacts"]` SHA-256 and byte receipts, a matching `page.html` look check, a `pass` infographic verdict when recorded, 30.0–120.0s duration, zero `diff` scenes, and `prc.explainer.media.verify_media` decoded video/audio parity against `narration.wav`; it prints a JSON summary and exits non-zero naming each failure.
 Every active opt-out flag (`--allow-code-scenes`, `--no-system-view`, `--allow-look`, `--allow-voice`, non-default `--max-seconds`) is recorded in the JSON `waivers` list and needs `--waiver-reason <text>`. `--strict` (alias `--no-waivers`) exits non-zero whenever `waivers` is non-empty, so a waived run never looks identical to a clean System View PASS.
 `python3 /Users/koval/.codex/hooks/vision_review.py` (`vision_review.py shoot <video.mp4>`, `note`, `vision_review.py finish`) captures transition strips and content frames and writes a passing review record (`verdict: "pass"`).
 Pair it with a separate human-lens editorial reviewer pass (distinct from mechanical QA) before any explainer video handoff to reject reskinned box-and-arrow slop or illegible visual metaphors.
