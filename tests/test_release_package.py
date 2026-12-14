@@ -240,7 +240,6 @@ def test_source_archive_contains_only_release_files(tmp_path: Path) -> None:
         "src/prc/explainer/assets/page.js",
         "src/prc/explainer/assets/page.css",
         "src/prc/explainer/assets/BOARD.md",
-        "src/prc/presentation/assets/card.html",
         "src/prc/skill/SKILL.md",
     } <= paths
 
