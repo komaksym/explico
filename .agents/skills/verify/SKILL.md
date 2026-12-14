@@ -30,7 +30,7 @@ Run the real CLI entry point (`prc explain`, `prc board`, `prc skill install`) a
 ## Evidence
 
 Capture exact commands, exit codes, and output files:
-- For `prc explain` video/page handoffs, run `scripts/verify_explainer_provenance.py --strict` to verify `prc explain --look sorting --voice kokoro`, System View (`diff_scenes == 0`), duration <= 120s, and zero unapproved waivers.
+- For `prc explain` video/page handoffs, run `scripts/verify_explainer_provenance.py --strict <OUT>/<slug>` to verify `prc explain --look sorting --voice kokoro`, System View (`diff_scenes == 0`), duration <= 120s, and zero unapproved waivers.
 - Run `scripts/verify_video_audio.py` to confirm real audible narration (not silent `--voice none`).
 - Run `scripts/verify_page.py` to inspect `#priorities`, `#reading`, `groups`, and reject unexplained bare-number cards.
 - Before any human-facing video handoff, run `vision_review.py shoot`, inspect the contact sheets, invoke a fresh human-lens editorial reviewer to reject box-and-arrow slop, and close with `vision_review.py finish`.

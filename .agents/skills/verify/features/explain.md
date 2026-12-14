@@ -33,4 +33,4 @@ Verify `prc explain` end-to-end across `video.mp4`, `page.html`, and `infographi
 ## Limits
 
 - Offline fixture runs use `fixture:shop`; live PRs require `GITHUB_TOKEN` or public GitHub access.
-- Waivers (`--allow-look`, `--allow-voice`, `--allow-code-scenes`) require `--waiver-reason` and explicit user approval.
+- Waivers (`--allow-look`, `--allow-voice`, `--allow-code-scenes`, `--no-system-view`, non-default `--max-seconds`) require `--waiver-reason` and explicit user approval.
