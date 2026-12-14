@@ -169,28 +169,37 @@ def test_page_carries_the_board_and_one_hunk_target_per_code_row(tmp_path: Path)
 def test_play_works_after_moving_only_the_page(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
+    from prc.explainer.check import verify_board
     from prc.explainer.page import render_page
-    from prc.explainer.render import silence
+    from prc.explainer.render import render, silence
+    from prc.explainer.voice import NoneBackend
 
     m, board, _ = _change()
-    for i, scene in enumerate(board["scenes"]):
-        scene.update(start=i * 4, end=(i + 1) * 4)
-    silence(8, tmp_path / "narration.wav")
-    render_page(board, m, tmp_path, 8, has_video=True)
+    rendered = render(board, m, verify_board(board, m), tmp_path, NoneBackend(), keys_only=True)
+    silence(rendered.duration, tmp_path / "narration.wav")
+    render_page(board, m, tmp_path, rendered.duration, has_video=True)
     standalone = tmp_path / "standalone"
     standalone.mkdir()
     moved = (tmp_path / "page.html").rename(standalone / "page.html")
     with sync_playwright() as driver:
-        browser = driver.chromium.launch(headless=True, args=["--mute-audio"])
+        browser = driver.chromium.launch(
+            headless=True, args=["--mute-audio", "--disable-audio-output"]
+        )
         page = browser.new_page()
+        errors: list[str] = []
+        page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(moved.as_uri())
         page.locator("#play").click()
         page.wait_for_function("document.querySelector('#narr').currentTime > 0.2")
         page.locator("#next").click()
-        page.wait_for_function("document.querySelector('#narr').currentTime > 4.1")
+        page.wait_for_function(
+            "start => document.querySelector('#narr').currentTime > start + 0.1",
+            arg=board["scenes"][1]["start"],
+        )
         page.screenshot(path=tmp_path / "standalone-playing.png")
         page.locator("#play").click()
         assert page.locator("#narr").evaluate("audio => audio.paused")
+        assert not errors
         browser.close()
 
 
