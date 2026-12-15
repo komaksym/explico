@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "pr.yml"
-CODECOV_ACTION = "codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac"
+CODECOV_ACTION = "codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5"
 PR_GATE_WORKFLOW = (
     "komaksym/pr-gate/.github/workflows/checks.yml@052c068ec70e911dc1744066b5495990727bf648"
 )
@@ -26,6 +26,7 @@ def test_ci_workflow_has_stable_names() -> None:
     assert "\n  checks:" in text, "the shared pr-gate job must stay named 'checks'"
     assert PR_GATE_WORKFLOW in text, "checks must pin komaksym/pr-gate v1.1.0 by commit SHA"
     assert "\n  ci:" in text, "the release verification job must stay named 'ci'"
+    assert "\n  app-states:" in text, "the app-states job must stay named 'app-states'"
     assert "\n  infographic:" not in text, "infographic check is owned by shared pr-gate checks"
     assert "\n  gate:" in text, "job name must stay 'gate' for the ruleset check"
 
@@ -33,9 +34,17 @@ def test_ci_workflow_has_stable_names() -> None:
 def test_gate_fails_when_ci_fails_or_is_cancelled() -> None:
     gate = read_workflow().split("\n  gate:", 1)[1]
     assert "if: always()" in gate, "a skipped gate counts as passing, so gate must always run"
-    assert "needs: [checks, ci]" in gate, "gate must wait for the shared checks and ci"
+    assert "needs: [checks, ci, app-states]" in gate, (
+        "gate must wait for the shared checks, ci, and app-states"
+    )
     assert "contains(needs.*.result, 'failure')" in gate
     assert "contains(needs.*.result, 'cancelled')" in gate
+
+
+def test_ci_workflow_requires_app_states_job() -> None:
+    job = read_workflow().split("\n  app-states:", 1)[1].split("\n  gate:", 1)[0]
+    assert "tests/test_app_states.py" in job
+    assert "scripts/app_states.py" in job
 
 
 def test_gate_fails_when_a_prerequisite_is_skipped() -> None:

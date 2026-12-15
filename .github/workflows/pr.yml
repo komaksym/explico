@@ -32,14 +32,14 @@ jobs:
     steps:
       # verify-release.sh reuses this Chromium cache and refuses to download browsers.
       - run: echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/prc-browser-cache" >> "$GITHUB_ENV"
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install media, OCR and speech tools
         run: brew install ffmpeg tesseract espeak-ng
       - name: Sync dependencies with video extra
@@ -59,7 +59,7 @@ jobs:
           PRC_VERIFY_WITH_WHISPER: "1"
         run: bash scripts/verify-release.sh
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           use_oidc: true
           files: artifacts/release/verify/run-*/coverage.xml
@@ -73,9 +73,38 @@ jobs:
           path: artifacts/release/verify/
           retention-days: 14
 
+  app-states:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Sync dependencies with video extra
+        run: uv sync --frozen --extra video
+      - name: Install Playwright Chromium
+        run: uv run playwright install --with-deps chromium
+      - name: Run full app-states suite
+        run: |
+          uv run pytest -q tests/test_app_states.py
+          uv run python scripts/app_states.py artifacts/app-states --capture
+      - name: Upload app-states evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: app-states-evidence
+          path: artifacts/app-states/
+          retention-days: 14
+
   gate:
     if: always()
-    needs: [checks, ci]
+    needs: [checks, ci, app-states]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}

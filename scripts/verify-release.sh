@@ -83,6 +83,9 @@ cases = ET.parse(sys.argv[1]).findall('.//testcase')
 assert cases, 'no tests collected'
 skipped = [case.attrib for case in cases if case.find('skipped') is not None]
 assert not skipped, f'release checks skipped: {skipped}'
+assert any(
+    case.get('name') == 'test_app_state_evidence' for case in cases
+), 'required app-states test did not run'
 if sys.argv[2] == '1':
     assert any(
         case.get('name') == 'test_explain_then_listen_hears_every_code_name' for case in cases
