@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "pr.yml"
 CODECOV_ACTION = "codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5"
 PR_GATE_WORKFLOW = (
-    "komaksym/pr-gate/.github/workflows/checks.yml@052c068ec70e911dc1744066b5495990727bf648"
+    "komaksym/pr-gate/.github/workflows/checks.yml@d2ec8c289eb49a3d8952adacfbbd940a1056ff9e"
 )
 
 
@@ -24,7 +24,7 @@ def test_ci_workflow_file_exists() -> None:
 def test_ci_workflow_has_stable_names() -> None:
     text = read_workflow()
     assert "\n  checks:" in text, "the shared pr-gate job must stay named 'checks'"
-    assert PR_GATE_WORKFLOW in text, "checks must pin komaksym/pr-gate v1.1.0 by commit SHA"
+    assert PR_GATE_WORKFLOW in text, "checks must pin komaksym/pr-gate v1.2.0 by commit SHA"
     assert "\n  ci:" in text, "the release verification job must stay named 'ci'"
     assert "\n  app-states:" in text, "the app-states job must stay named 'app-states'"
     assert "\n  infographic:" not in text, "infographic check is owned by shared pr-gate checks"
