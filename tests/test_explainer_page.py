@@ -496,6 +496,11 @@ def test_list_scene_cites_open_their_lines_on_github(tmp_path: Path) -> None:
         assert [links.nth(i).inner_text() for i in range(2)] == [
             f"{p.rsplit('/', 1)[-1]}:{n}" for p, n, _ in picks
         ]
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_function("document.querySelector('#stage').clientWidth < 390")
+        for locator in [links.first, page.locator("#scale .list code").first]:
+            box = locator.bounding_box()
+            assert box and box["height"] >= 13 and box["x"] + box["width"] <= 390
         page.screenshot(path=str(tmp_path / "list-cites.png"))
         browser.close()
 
@@ -1209,7 +1214,7 @@ def _long_hunk_page(tmp_path: Path) -> Path:
         {"op": " ", "old": n, "new": n, "text": f"value_{n} = {n}"} for n in range(1, 59)
     ]
     lines.append({"op": " ", "old": 59, "new": 59, "text": "def check():"})
-    lines.append({"op": "+", "old": None, "new": 60, "text": '    return "done" * 2'})
+    lines.append({"op": "+", "old": None, "new": 60, "text": "    return " + "value_" * 20})
     m: dict[str, Any] = {
         "pr": "org/repo#29",
         "title": "Long hunk page",
@@ -1271,7 +1276,8 @@ def test_open_hunk_selection_stays_in_viewport_on_desktop_and_mobile(tmp_path: P
             page.locator("#scale .source-dot.pg-hit").press("Enter")
             assert page.locator("#panel").is_visible()
             hit = page.locator("#panel-diff .hk-hit")
-            assert hit.locator(".hk-t").text_content() == '    return "done" * 2'
+            assert hit.locator(".hk-t").text_content() == "    return " + "value_" * 20
+            assert page.locator("#panel-diff").evaluate("p => p.scrollWidth === p.clientWidth")
             assert hit.locator("span").count() >= 1, "drawer row carries no syntax colours"
             box = hit.bounding_box()
             assert box is not None and box["y"] >= 0 and box["y"] + box["height"] <= height
