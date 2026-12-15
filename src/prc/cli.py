@@ -3,32 +3,20 @@
 from __future__ import annotations
 
 import argparse
-import dataclasses
 import json
 import re
 import sys
 import time
 from pathlib import Path
 
-from prc.controller import fixture_suite
 from prc.explainer.themes import DEFAULT_LOOK, LOOKS
 from prc.fixture_source import FIXTURE_EPOCH
 from prc.github_source import GitHubSource
-from prc.identity import to_jsonable
 from prc.model import PrRef
-from prc.pipeline import (
-    ExplainCheckError,
-    InfographicMissingError,
-    run_brief,
-    run_decide,
-    run_explain,
-    run_review,
-    run_status,
-)
+from prc.pipeline import ExplainCheckError, InfographicMissingError, run_explain
 from prc.presentation import infographic
-from prc.scenarios import SCENARIOS, add_mutation, load_fixture
+from prc.scenarios import SCENARIOS, load_fixture
 from prc.source import PullRequestSource, SourceError
-from prc.store import StaleExpectation, Store
 from prc.verification import EligibilityPolicy
 
 _GITHUB = re.compile(r"^github:([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)#(\d+)$")
@@ -75,51 +63,12 @@ def _clock(spec: str, offset: float):  # type: ignore[no-untyped-def]
     return FixtureClock(offset) if spec.startswith("fixture:") else time.time
 
 
-def _report_json(report: object) -> object:
-    return to_jsonable(dataclasses.asdict(report))  # type: ignore[call-overload]
-
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="prc",
         description="Generate local PR walkthrough videos, interactive HTML pages, and infographics.",
     )
     sub = parser.add_subparsers(dest="command", required=True)
-
-    for name in ("review", "status", "decide", "brief"):
-        cmd = sub.add_parser(name)
-        cmd.add_argument("--source", required=True)
-        cmd.add_argument("--store", type=Path, default=Path("artifacts/store"))
-        cmd.add_argument("--clock-offset", type=float, default=0.0, help="fixture clock only")
-        cmd.add_argument(
-            "--required-check",
-            action="append",
-            help="check name the policy requires (repeatable); fixtures default to unit-tests, merged-ci",
-        )
-
-        if name == "review":
-            cmd.add_argument("--out", type=Path, default=Path("artifacts/reviews"))
-
-        if name == "brief":
-            cmd.add_argument("--out", type=Path, default=Path("artifacts/briefs"))
-            cmd.add_argument(
-                "--video", action="store_true", help="also write tour.mp4 and card.png"
-            )
-
-        if name == "decide":
-            cmd.add_argument("--expect-snapshot", required=True)
-            cmd.add_argument("--expect-view", required=True)
-            cmd.add_argument("--reviewer", required=True)
-            cmd.add_argument(
-                "--decision", required=True, choices=["approve", "reject", "request_changes"]
-            )
-            cmd.add_argument("--confidence", type=int)
-            cmd.add_argument("--note", default="")
-
-    mutate = sub.add_parser("fixture-mutate", help="simulate a provider change on a fixture")
-    mutate.add_argument("name")
-    mutate.add_argument("mutation", choices=["edit-title", "rerun-check", "expire-checks"])
-    mutate.add_argument("--store", type=Path, default=Path("artifacts/store"))
 
     explain = sub.add_parser("explain", help="render a narrated explainer video for a PR")
     explain.add_argument("--source", required=True)
@@ -231,11 +180,6 @@ def _main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     policy = EligibilityPolicy()
 
-    if args.command == "fixture-mutate":
-        print(json.dumps(add_mutation(args.name, args.store / "fixtures", args.mutation)))
-
-        return 0
-
     if args.command == "audit":
         from prc.explainer.independent import audit
 
@@ -275,42 +219,9 @@ def _main(argv: list[str] | None = None) -> int:
 
         return 0 if checked["passed"] else 1
 
-    required = getattr(args, "required_check", None)
     has_source = getattr(args, "source", None)
-
-    if required is not None:
-        policy = EligibilityPolicy(required_names=tuple(required))
-    elif has_source is not None and not has_source.startswith("fixture:"):
+    if has_source is not None and not has_source.startswith("fixture:"):
         policy = EligibilityPolicy(required_names=())
-    else:
-        policy = EligibilityPolicy()
-
-    resolved: tuple[PullRequestSource, PrRef] | None = (
-        _resolve(has_source, args.store)
-        if args.command in ("review", "status", "decide", "brief") and has_source
-        else None
-    )
-
-    if resolved is not None:
-        source, ref = resolved
-
-    if args.command == "brief":
-        brief = run_brief(source, ref, _clock(args.source, args.clock_offset), policy, args.out)
-        print(
-            json.dumps(
-                {
-                    "source": source.label,
-                    "live_verified": source.live_verified,
-                    "snapshot_id": brief.snapshot_id,
-                    "brief": str(brief.path),
-                    "mismatches": len(brief.brief.mismatches),
-                    "look_first": [pointer.path for pointer in brief.brief.look_first],
-                },
-                indent=2,
-            )
-        )
-
-        return 0
 
     if args.command == "explain":
         from prc.explainer.render import RenderError
@@ -524,75 +435,7 @@ def _main(argv: list[str] | None = None) -> int:
 
         raise SystemExit(f"unknown skill command {args.skill_command!r}")
 
-    store = Store(args.store / "prc.sqlite")
-    clock = _clock(args.source, args.clock_offset)
-
-    if args.command == "review":
-        result = run_review(source, ref, store, fixture_suite(), clock, policy, args.out)
-        print(
-            json.dumps(
-                {
-                    "source": source.label,
-                    "live_verified": source.live_verified,
-                    "snapshot_id": result.snapshot_id,
-                    "semantic_id": result.semantic_id,
-                    "view_id": result.view_id,
-                    "capture_consistency": result.consistency,
-                    "coverage_gaps": result.gap_count,
-                    "canonical_publication_won": result.won_canonicalization,
-                    "out_dir": str(result.out_dir),
-                    "files": list(result.files),
-                },
-                indent=2,
-            )
-        )
-
-        return 0
-
-    if args.command == "status":
-        snapshot_id, view_id, report = run_status(source, ref, store, policy, clock)
-        now = clock()
-        print(
-            json.dumps(
-                {
-                    "snapshot_id": snapshot_id,
-                    "view_id": view_id,
-                    "status": report.status,
-                    "effective_now": report.effective(now),
-                    "last_observed_at": report.observed_finished_at,
-                    "freshness_deadline": report.deadline,
-                    "differences": list(report.differences),
-                    "detail": report.detail,
-                    "note": "observational; not an atomic provider state or merge authorization",
-                },
-                indent=2,
-            )
-        )
-
-        return 0
-
-    try:
-        decision_id, report = run_decide(
-            source, ref, store, policy, clock,
-            expected_snapshot_id=args.expect_snapshot,
-            expected_view_id=args.expect_view,
-            reviewer=args.reviewer,
-            decision=args.decision,
-            confidence=args.confidence,
-            note=args.note,
-        )  # fmt: skip
-    except StaleExpectation as error:
-        print(f"refused: {error}", file=sys.stderr)
-
-        return 2
-
-    print(
-        json.dumps(
-            {"decision_id": decision_id, "freshness": report.status, "recorded": args.decision}
-        )
-    )
-
-    return 0
+    raise SystemExit(f"unknown command {args.command!r}")
 
 
 if __name__ == "__main__":

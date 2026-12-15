@@ -3,10 +3,7 @@
 import argparse
 import base64
 import json
-import subprocess
-import sys
 import wave
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from pathlib import Path
 from time import perf_counter
@@ -22,8 +19,7 @@ from prc.explainer.voice import NoneBackend
 from prc.presentation import review_graphic
 
 DATA = Path(__file__).resolve().parents[1] / "tests/data"
-LOOKS = ("sorting", "paper")
-SCROLL_TARGETS = {"basic": ["Change surface"]}
+LOOKS = ("sorting",)
 
 # Name, control to activate with Enter, visible result, expected text.
 WALK = [
@@ -38,15 +34,6 @@ WALK = [
     ("Infographic", "#info-open", "#info[open]", "Close"),
     ("Coverage gaps", "#not-covered summary", "#not-covered[open] li", "88 lines"),
     ("Priority excerpt", ".pr-code summary", ".pr-code[open]", "len(matches)"),
-]
-REVIEW = [
-    ("Overview", "", ".banner", "FIXTURE DATA"),
-    ("Change surface", "", "table", "mapped and falsification-closed"),
-    ("Agent trace", "summary", "details[open] p", "Read src/app.py"),
-    ("Evidence", "summary:text-is('diff:src/app.py')", "details[open] pre", "HTTP client wrapper"),
-]
-FAILURES = [
-    ("Missing check", "", ".st-uncertainty", "required result missing"),
 ]
 
 
@@ -97,24 +84,6 @@ def generate(out: Path) -> dict[str, Path]:
     render_page(board, source, out / "damaged", duration, True)
     pages["damaged"] = out / "damaged/page.html"
     return pages
-
-
-def review(out: Path, case: str) -> Path:
-    result = subprocess.check_output(
-        [
-            sys.executable,
-            "-m",
-            "prc.cli",
-            "review",
-            "--source",
-            f"fixture:{case}",
-            "--store",
-            str(out / case / "store"),
-            "--out",
-            str(out / case / "reviews"),
-        ]
-    )
-    return Path(json.loads(result)["out_dir"]) / "index.html"
 
 
 def playback(page: Page, shots: Path | None) -> list[str]:
@@ -187,11 +156,7 @@ def exercise(page: Page, case: str, path: Path, shots: Path | None) -> list[str]
     if case == "playback":
         return playback(page, shots)
     states = WALK
-    if case == "basic":
-        states = REVIEW
-    elif case == "hostile":
-        states = FAILURES
-    elif case == "damaged":
+    if case == "damaged":
         page.locator("#play").press("Enter")
         page.wait_for_function("document.querySelector('audio').error !== null")
         assert page.locator("#play").inner_text() == "Play"
@@ -235,25 +200,21 @@ def exercise(page: Page, case: str, path: Path, shots: Path | None) -> list[str]
                 assert page.locator("#panel-diff .hk-hit").is_visible()
         if name == "Priority excerpt":
             assert target.locator("span.t-k").first.is_visible()
-        if name == "Missing check":
-            assert "src/<script>alert(1)</script>.py" in page.locator("table").inner_text()
-            assert not page.locator("script, [onmouseover]").count()
-        if shots or name in SCROLL_TARGETS.get(case, []):
-            target.evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
         if shots:
+            target.evaluate("el => el.scrollIntoView({block:'center', behavior:'instant'})")
             page.screenshot(path=shots / case / (name + ".png"))
         if name in ("Map source", "Source hunk", "Infographic"):
             page.keyboard.press("Escape")
             assert not target.is_visible()
             assert page.locator(control).first.evaluate("el => el === document.activeElement")
-    return [row[0] for row in states if row[0] not in SCROLL_TARGETS.get(case, [])]
+    return [row[0] for row in states]
 
 
 def sheet(page: Page, out: Path, states: dict[str, list[str]]) -> None:
     tiles = [
         [f"{case} / {name}", base64.b64encode((out / case / (name + ".png")).read_bytes()).decode()]
         for case, names in states.items()
-        for name in names + SCROLL_TARGETS.get(case, [])
+        for name in names
     ]
     data = page.evaluate(
         """async tiles => {
@@ -292,13 +253,10 @@ def main() -> None:
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     times = []
-    with ThreadPoolExecutor(max_workers=3) as pool, ExitStack() as stack:
-        walkthrough = pool.submit(generate, out)
-        reviews = {case: pool.submit(review, out, case) for case in ("basic", "hostile")}
+    with ExitStack() as stack:
+        pages = generate(out)
         driver = stack.enter_context(sync_playwright())
         browser = driver.chromium.launch(headless=True, args=["--mute-audio"])
-        pages = walkthrough.result()
-        pages.update({case: job.result() for case, job in reviews.items()})
         ready = perf_counter()
         errors: list[Error] = []
         for _ in range(args.runs):
@@ -321,7 +279,6 @@ def main() -> None:
         browser.close()
     report = dict(
         states=states,
-        scroll_targets=SCROLL_TARGETS,
         capture=args.capture,
         setup_s=ready - start,
         passes_s=times,

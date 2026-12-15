@@ -17,11 +17,11 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 class Look:
     name: str
     label: str
-    ink: str  # "dark", "light", or "sorting": which tones ink set the key uses
+    ink: str  # "dark" or "sorting": which tones ink set the key uses
 
     @property
     def color_scheme(self) -> str:
-        return "light" if self.ink == "light" else "dark"
+        return "dark"
 
     def css(self) -> str:
         """The look's CSS; the dark baseline adds nothing to engine.css and page.css."""
@@ -34,10 +34,6 @@ LOOKS: dict[str, Look] = {
     look.name: look
     for look in (
         Look("dark", "Baseline (dark)", "dark"),
-        Look("paper", "Control on paper", "light"),
-        Look("essay", "Essay", "light"),
-        Look("labsheet", "Lab sheet", "light"),
-        Look("workspace", "Workspace", "light"),
         Look("sorting", "Sorting (3Blue1Brown)", "sorting"),
     )
 }

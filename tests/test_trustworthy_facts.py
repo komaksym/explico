@@ -10,7 +10,7 @@ from prc.brief import Delta, kind_of, sensitive_rule
 from prc.codegraph import parse_file
 from prc.facts import compute_facts
 from prc.identity import to_jsonable
-from prc.presentation.card import build_card_html, untested
+from prc.presentation.card import look_first, untested
 from prc.presentation.comment import render_comment
 from test_changemap import by_id, custom_map
 
@@ -23,18 +23,15 @@ def test_unsupported_language_reports_limits_instead_of_no_changes(tmp_path: Pat
     )
     data = to_jsonable(change)
     text = render_comment(data)
-    html = build_card_html(data)
 
-    assert "No code symbols changed" not in text + html
-    assert "unsupported" in (text + html).lower()
-    assert "parsed symbols changed" in html
+    assert "No code symbols changed" not in text
+    assert "unsupported" in text.lower()
     assert "main.go" in text
     assert "```mermaid" not in text
     assert (change.files[0].added, change.files[0].removed) == (1, 1)
     board = {"scenes": [{"type": "diff", "file": "main.go", "lines": ["2"]}]}
-    quoted = build_card_html(data, board=board)
-    assert "file-level change" in quoted
-    assert "top-level change" not in quoted
+    entries = look_first(data, board=board)
+    assert entries and entries[0].name == "file-level change"
 
 
 def test_object_handlers_have_distinct_names_and_own_their_calls() -> None:
@@ -424,7 +421,6 @@ def test_all_live_missing_uses_any_verdict() -> None:
         "No direct test evidence in this map for any live changed production symbol."
     )
     assert facts.test_verdict in render_comment(m)
-    assert facts.test_verdict in build_card_html(m)
 
 
 def test_part_live_missing_uses_some_verdict() -> None:
@@ -435,4 +431,3 @@ def test_part_live_missing_uses_some_verdict() -> None:
         "No direct test evidence in this map for some live changed production symbols."
     )
     assert facts.test_verdict in render_comment(m)
-    assert facts.test_verdict in build_card_html(m)

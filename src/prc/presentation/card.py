@@ -1,29 +1,13 @@
-"""The PR card: a 1200x630 summary page screenshotted at 2x.
-
-Stat definitions live here so EVAL gate 6 can reuse them: files is the number
-of files in the brief, symbols changed counts added/modified/deleted, call
-sites sums `call_sites` over changed symbols, tests touched counts brief files
-of kind `test`, CI is passed/total checks or "no CI", and no-direct-test is a
-changed symbol outside test files with no incoming edge from a test symbol.
-"""
+"""Shared PR summary data helpers for comments, infographics, and review graphics."""
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
-from importlib.resources import files as _files
-from pathlib import Path
 from typing import Any
-from xml.sax.saxutils import escape as _escape
 
-from prc.captions import shown, shown_html
+from prc.captions import shown
 from prc.facts import (
     CHANGED as CHANGED,
-)
-from prc.facts import (
-    TEST_NOTE,
-    compute_facts,
-    test_paths,
 )
 from prc.facts import (
     CardStats as CardStats,
@@ -38,30 +22,14 @@ from prc.facts import (
     compute_stats as compute_stats,
 )
 from prc.facts import (
+    test_paths,
+)
+from prc.facts import (
     untested as untested,
 )
 
-TEMPLATE = _files("prc.presentation") / "assets" / "card.html"
 LOOK_LIMIT = 3
 RISK_LIMIT = 3
-
-_FIT = """() => {
-  const bottom = document.querySelector('.cols').getBoundingClientRect().bottom + 0.5;
-  const over = (list) => [...document.querySelectorAll(list + ' li')]
-    .some((item) => item.getBoundingClientRect().bottom > bottom);
-  const block = document.querySelector('.untested');
-  const footer = document.querySelector('footer').getBoundingClientRect();
-  return {
-    look: over('#look-first'),
-    risky: over('#risky'),
-    evidence: block.scrollHeight > block.clientHeight + 1
-      || block.getBoundingClientRect().bottom > footer.top + 0.5,
-  };
-}"""
-
-
-class CardError(RuntimeError):
-    """A missing tool or a failed capture, worded for the person running the CLI."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -280,173 +248,3 @@ def risky(m: dict[str, Any], brief: Any = None) -> tuple[RiskEntry, ...]:
             if i < len(entries):
                 ordered.append(entries[i])
     return tuple(ordered)
-
-
-def _stat(value: object, label: str, tone: str = "") -> str:
-    return (
-        f'<div class="stat{tone}"><div class="stat-value">{_escape(str(value))}</div>'
-        f'<div class="stat-label">{_escape(label)}</div></div>'
-    )
-
-
-def _label(count: int, one: str, many: str) -> str:
-    return one if count == 1 else many
-
-
-def _breakable(value: str) -> str:
-    return re.sub(r"(::|[./])", r"\1<wbr>", _escape(value))
-
-
-def build_card_html(
-    m: dict[str, Any],
-    brief: Any = None,
-    board: dict[str, Any] | None = None,
-    look_shown: int = LOOK_LIMIT,
-    risk_shown: int = RISK_LIMIT,
-) -> str:
-    facts = compute_facts(m, brief)
-    stats = facts.stats
-    entries = look_first(m, brief, LOOK_LIMIT, board)
-    surfaces = risky(m, brief)
-    missing = facts.no_direct_test
-    repo = str(m.get("pr", ""))
-    sha = str(m.get("head_sha", ""))
-
-    stats_html = "".join(
-        [
-            _stat(stats.files, _label(stats.files, "file", "files")),
-            _stat(
-                stats.symbols_changed,
-                _label(stats.symbols_changed, "parsed symbol changed", "parsed symbols changed"),
-            ),
-            _stat(
-                stats.call_sites,
-                _label(stats.call_sites, "resolved call site", "resolved call sites"),
-            ),
-            _stat(
-                stats.tests_touched,
-                _label(stats.tests_touched, "test file touched", "test files touched"),
-            ),
-            _stat(
-                stats.ci_text,
-                "no CI" if facts.ci_state == "none" else f"CI {facts.ci_state}",
-                {"failed": " bad", "pending": " warn"}.get(facts.ci_state, ""),
-            ),
-            _stat(
-                stats.untested_total,
-                "parsed code without test evidence",
-                "" if stats.untested_total == 0 else " warn",
-            ),
-        ]
-    )
-    look_html = (
-        "".join(
-            f'<li class="st-{_escape(e.status)}"><span class="name">{_breakable(e.name)}</span>'
-            f'<br><span class="path">{_breakable(e.path)}</span></li>'
-            for e in entries[:look_shown]
-        )
-        if entries
-        else '<li><span class="reason">Nothing stands out.</span></li>'
-    )
-    if len(entries) > look_shown:
-        look_html += f'<li><span class="reason">+{len(entries) - look_shown} more</span></li>'
-    risky_html = (
-        "".join(
-            f'<li class="st-modified"><span class="name">{_breakable(r.path)}</span><br>'
-            f'<span class="reason">{_escape(r.reason)}</span></li>'
-            for r in surfaces[:risk_shown]
-        )
-        if surfaces
-        else '<li><span class="reason">None.</span></li>'
-    )
-    if len(surfaces) > risk_shown:
-        shown_reasons = {r.reason for r in surfaces[:risk_shown]}
-        hidden = sorted({r.reason for r in surfaces[risk_shown:] if r.reason not in shown_reasons})
-        suffix = _escape(f": {', '.join(hidden)}") if hidden else ""
-        more = len(surfaces) - risk_shown
-        risky_html += f'<li><span class="reason">+{more} more{suffix}</span></li>'
-    lines = []
-    lead = facts.limits_lead
-    if lead:
-        listed = ", ".join(f"{entry.path} ({entry.reason})" for entry in facts.limits)
-        lines.append(f"<strong>{_escape(lead)}</strong> {_escape(listed)}")
-    lines.append(_escape(facts.test_verdict))
-    if missing:
-        shown = ", ".join(f'<span class="mono">{_escape(u.name)}</span>' for u in missing[:3])
-        rest = f" +{len(missing) - 3} more" if len(missing) > 3 else ""
-        lines.append(f"{shown}{_escape(rest)}")
-    lines.append(_escape(TEST_NOTE))
-    untested_html = "<br>".join(lines)
-
-    page = TEMPLATE.read_text()
-    for token, value in (
-        ("EYEBROW", f"PR card · {repo}"),
-        ("HEADLINE", shown_html(headline(m, board))),
-        ("STATS", stats_html),
-        ("LOOK_FIRST", look_html),
-        ("RISKY", risky_html),
-        ("UNTESTED", untested_html),
-        ("FOOTER", f"computed from the code · {repo} · head {sha[:12]}"),
-    ):
-        page = page.replace(
-            "{{" + token + "}}",
-            _escape(value) if token in ("EYEBROW", "FOOTER") else value,
-        )
-    return page
-
-
-def render_card(
-    m: dict[str, Any],
-    brief: Any,
-    board: dict[str, Any] | None,
-    html_path: Path,
-    out_path: Path,
-) -> Path:
-    CARD_VIEWPORT = {"width": 1200, "height": 630}
-    CARD_SCALE = 2
-
-    try:
-        import playwright.sync_api  # noqa: F401
-    except ImportError as error:
-        raise CardError(
-            "Playwright is not installed. Run `uv sync --extra video` (or "
-            "`pip install 'prc[video]'`), then `playwright install chromium`."
-        ) from error
-    from playwright.sync_api import sync_playwright
-
-    with sync_playwright() as driver:
-        try:
-            browser = driver.chromium.launch()
-        except Exception as error:  # noqa: BLE001
-            raise CardError(
-                f"Chromium cannot launch ({str(error).splitlines()[0]}). "
-                "Run `playwright install chromium`."
-            ) from error
-        try:
-            context = browser.new_context(
-                viewport={"width": CARD_VIEWPORT["width"], "height": CARD_VIEWPORT["height"]},
-                device_scale_factor=CARD_SCALE,
-                color_scheme="dark",
-            )
-            page = context.new_page()
-            look_shown, risk_shown = LOOK_LIMIT, RISK_LIMIT
-            while True:
-                html_path.write_text(build_card_html(m, brief, board, look_shown, risk_shown))
-                page.goto(html_path.resolve().as_uri())
-                page.evaluate("document.fonts.ready.then(() => true)")
-                over = page.evaluate(_FIT)
-                if over["evidence"]:
-                    raise CardError("The PR card cannot fit its test-evidence lines in 1200x630.")
-                if over["look"] and look_shown > 0:
-                    look_shown -= 1
-                elif over["risky"] and risk_shown > 0:
-                    risk_shown -= 1
-                elif over["look"] or over["risky"]:
-                    raise CardError("The PR card cannot fit its lists in 1200x630.")
-                else:
-                    break
-            out_path.parent.mkdir(parents=True, exist_ok=True)
-            out_path.write_bytes(page.screenshot(type="png"))
-        finally:
-            browser.close()
-    return out_path

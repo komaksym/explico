@@ -936,7 +936,7 @@ def test_long_code_lines_wrap_inside_their_reading_fold(tmp_path: Path) -> None:
     board["reading"] = [{"units": [u["id"]], "say": "This part changes."} for u in units(m)]
     facts = verify_board(board, m)
     render(board, m, facts, tmp_path, NoneBackend(), None, keys_only=True)
-    for name in ("dark", "labsheet"):
+    for name in ("dark", "sorting"):
         out = tmp_path / name
         render_page(board, m, out, board["scenes"][-1]["end"], has_video=False, look_name=name)
         with sync_playwright() as driver:

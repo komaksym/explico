@@ -7,8 +7,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from prc.explainer.boards import LOCAL_RENDER, SYSTEM_VIEW
-
 SKILL_NAME = "prc-explain"
 SECTION_START = "<!-- prc-explain:start -->"
 SECTION_END = "<!-- prc-explain:end -->"
@@ -52,36 +50,11 @@ Proceed to step 9 only after both commands exit zero. Include review.json as evi
 
 
 def _canonical_text() -> str:
-    source = skill_source().read_text().split("## 10.", 1)[0]
-    render = f"""## 7. Render the checked board locally
-
-Use the same source and map as in step 1. Set an absolute output path.
-Pass `--git-dir` when you have the pinned Git history for files without captured hunks.
-
-```sh
-{LOCAL_RENDER} --out /absolute/output
-```
-
-PRC draws the overview locally. Require a passing infographic verdict in `run.json`.
-If it fails, inspect `infographic/check.json`, shorten the board labels, and repeat steps 5 to 7.
-"""
-    return (
-        "\n\n".join(
-            (
-                source[: source.index("Shape the story")].rstrip(),
-                SYSTEM_VIEW.strip(),
-                source[source.index("Open on behavior") : source.index("- The diff scene must")]
-                .rstrip()
-                .replace("introduction or diff scene", "introduction"),
-                source[source.index("- Name the rule") : source.index("## 7.")].rstrip(),
-                render.strip(),
-                source[source.index("## 8.") : source.index("## 9.")].strip(),
-                INDEPENDENT_REVIEW,
-                source[source.index("## 9.") :].strip(),
-            )
-        )
-        + "\n"
-    )
+    source = skill_source().read_text().strip()
+    before, sep, after = source.partition("## 9.")
+    if not sep:
+        return source + "\n\n" + INDEPENDENT_REVIEW + "\n"
+    return "\n\n".join((before.rstrip(), INDEPENDENT_REVIEW, sep + after)) + "\n"
 
 
 def codex_body_for(canonical: str) -> str:

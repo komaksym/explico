@@ -77,7 +77,7 @@ def test_render_refuses_a_board_whose_scene_windows_overlap() -> None:
     assert overlapping_scenes(board) == []
 
 
-@pytest.mark.parametrize("look", ["dark", "paper"])
+@pytest.mark.parametrize("look", ["dark", "sorting"])
 def test_page_step_fades_the_old_scene_out_before_the_new_scene_in(
     tmp_path: Path, look: str
 ) -> None:
@@ -116,12 +116,12 @@ def test_page_step_fades_the_old_scene_out_before_the_new_scene_in(
     assert samples[-1]["live"] == 1 and samples[-1]["ghost"] == 0
 
 
-def test_light_look_key_reads_the_light_ink_on_page_and_stage(tmp_path: Path) -> None:
+def test_sorting_look_key_reads_the_sorting_ink_on_page_and_stage(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from prc.tones import LIGHT, TONES
+    from prc.tones import SORTING, TONES
 
-    _rendered(tmp_path, "paper")
+    _rendered(tmp_path, "sorting")
     with sync_playwright() as driver:
         browser = driver.chromium.launch()
         page = browser.new_page(viewport={"width": 1440, "height": 900})
@@ -130,14 +130,12 @@ def test_light_look_key_reads_the_light_ink_on_page_and_stage(tmp_path: Path) ->
         css = "el => getComputedStyle(el).backgroundColor"
         header = [page.locator(".pg-key-i i").nth(k).evaluate(css) for k in range(len(TONES))]
         stage = [page.locator("#scale .ckey i").nth(k).evaluate(css) for k in range(len(TONES))]
-        bg = page.evaluate("getComputedStyle(document.body).backgroundColor")
         browser.close()
 
     def rgb(hex_: str) -> str:
         return "rgb({}, {}, {})".format(*(int(hex_[i : i + 2], 16) for i in (1, 3, 5)))
 
-    assert header == stage == [rgb(LIGHT[t]) for t in TONES]
-    assert bg == rgb("#FBF8F1")
+    assert header == stage == [rgb(SORTING[t]) for t in TONES]
 
 
 def test_a_wrapped_added_row_shows_its_text_only_at_full_height(tmp_path: Path) -> None:
@@ -211,7 +209,7 @@ def test_a_note_bar_leaves_the_line_number_readable(tmp_path: Path) -> None:
     assert min(gaps) >= 12, f"line number starts {min(gaps)} px from the row edge; the bar is 6 px"
 
 
-@pytest.mark.parametrize("look", ["dark", "labsheet"])
+@pytest.mark.parametrize("look", ["dark", "sorting"])
 def test_a_mark_on_a_labelled_box_leaves_the_label_readable(tmp_path: Path, look: str) -> None:
     """2026-10-20 v14 review, nicegui #6380 labsheet video at 21.5 s and 34.5 s: the status
     mark on the CLIENT slot sat on its "BOX POSITION" label, which read "BOX POSITIO"."""
@@ -247,7 +245,7 @@ def test_a_mark_on_a_labelled_box_leaves_the_label_readable(tmp_path: Path, look
     assert overlap is None, f"the mark covers {overlap} px of the box label"
 
 
-@pytest.mark.parametrize("look", ["dark", "labsheet"])
+@pytest.mark.parametrize("look", ["dark", "sorting"])
 def test_a_box_label_never_sits_on_the_box_text(tmp_path: Path, look: str) -> None:
     """2026-10-21 review, nicegui #6380 labsheet frame 02b: the red "BOX POSITION" tag sat on
     the word "box" inside the filled CLIENT box."""
