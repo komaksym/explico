@@ -1,0 +1,41 @@
+name: pin-pr-visuals
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+concurrency:
+  group: pin-pr-visuals-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  pin:
+    name: Pin PR visuals
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write # Patch merged PR body visual URLs to the merge commit SHA.
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          persist-credentials: false
+      - name: Pin PR visual URLs to merge commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PIN_REPO: ${{ github.repository }}
+          PIN_PR_NUMBER: ${{ github.event.pull_request.number }}
+          PIN_MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          PIN_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PIN_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 scripts/pin_pr_visuals.py \
+            --repo "$PIN_REPO" \
+            --pr "$PIN_PR_NUMBER" \
+            --merge-sha "$PIN_MERGE_SHA" \
+            --head-ref "$PIN_HEAD_REF" \
+            --head-sha "$PIN_HEAD_SHA"

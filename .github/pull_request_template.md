@@ -32,3 +32,5 @@ The script runs the hygiene guard, lint, format, strict type checks, tests, buil
 - Prefer Mermaid for a small change.
 - For a generated raster image, run `uv run prc explain --source <PR URL> --board <board.json> --voice none --out "$PWD/artifacts/pr-visual"` and attach its `card.png` to this PR. Use the hosted URL that GitHub returns, and name the board or provenance path.
 - Do not put a local filesystem path in place of a hosted image URL.
+- Commit the PNG to the branch and embed it as `https://github.com/<owner>/<repo>/blob/<branch>/<path>?raw=true`. Prefer immutable URLs: `https://github.com/<owner>/<repo>/blob/<commit-sha>/<path>?raw=true`.
+- On merge, the `pin-pr-visuals` workflow auto-pinned branch/SHA visual URLs to the `merge_commit_sha`, so visuals survive branch deletion.
