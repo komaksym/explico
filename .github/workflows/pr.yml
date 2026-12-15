@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   checks:
-    uses: komaksym/pr-gate/.github/workflows/checks.yml@052c068ec70e911dc1744066b5495990727bf648 # v1.1.0
+    uses: komaksym/pr-gate/.github/workflows/checks.yml@d2ec8c289eb49a3d8952adacfbbd940a1056ff9e # v1.2.0
     with:
       run: ''
     permissions:
