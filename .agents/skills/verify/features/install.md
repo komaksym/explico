@@ -7,10 +7,11 @@ Verify `prc skill install` for `claude` and `codex` into an isolated `--dest` di
 Seed surrounding Codex content first, so preservation is observable:
 
 ```sh
-mkdir -p <TMP>/codex
-printf '# My project\n\nNotes before.\n' > <TMP>/codex/AGENTS.md
-prc skill install claude --dest <TMP>/claude
-prc skill install codex --dest <TMP>/codex
+TMP=$(mktemp -d)
+mkdir -p "$TMP/codex"
+printf '# My project\n\nNotes before.\n' > "$TMP/codex/AGENTS.md"
+prc skill install claude --dest "$TMP/claude"
+prc skill install codex --dest "$TMP/codex"
 ```
 
 Confirm:

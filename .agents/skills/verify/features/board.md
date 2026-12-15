@@ -7,6 +7,7 @@ Verify `prc board` subcommands (`guide`, `show`, `find`, `units`, `coverage`, `c
 ## Runnable example
 
 ```sh
+PREVIEW=$(mktemp -d)
 MAP=tests/data/trustworthiness/swarm-116/map.json
 BOARD=docs/flight-tests/system-view-swarm-deploy-116/board.json
 prc board guide
@@ -15,7 +16,7 @@ prc board find --map "$MAP" Compose
 prc board units --map "$MAP"
 prc board check --map "$MAP" "$BOARD"
 prc board coverage --map "$MAP" "$BOARD"
-prc board preview --map "$MAP" "$BOARD" --look sorting --out <PREVIEW>
+prc board preview --map "$MAP" "$BOARD" --look sorting --out "$PREVIEW"
 ```
 
 Confirm outputs:

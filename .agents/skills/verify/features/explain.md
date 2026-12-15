@@ -7,7 +7,9 @@ Verify `prc explain` end-to-end across `video.mp4`, `page.html`, and `infographi
 Runnable strict example from the repository root:
 
 ```sh
-prc explain --source github:swarm-deploy/swarm-deploy#116 --map tests/data/trustworthiness/swarm-116/map.json --board docs/flight-tests/system-view-swarm-deploy-116/board.json --infographic docs/flight-tests/system-view-swarm-deploy-116/infographic/infographic.png --look sorting --voice kokoro --out <OUT>
+OUT=$(mktemp -d)
+prc explain --source github:swarm-deploy/swarm-deploy#116 --map tests/data/trustworthiness/swarm-116/map.json --board docs/flight-tests/system-view-swarm-deploy-116/board.json --infographic docs/flight-tests/system-view-swarm-deploy-116/infographic/infographic.png --look sorting --voice kokoro --out "$OUT" > "$OUT/result.json"
+BUNDLE=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["out"])' "$OUT/result.json")
 ```
 
 - `--out <OUT>` is the output root. The JSON stdout `out` field is the slug path, `<OUT>/<owner>-<repo>-<number>-<head12>/` (for this example, `swarm-deploy-swarm-deploy-116-<head12>`). Use that JSON `out` value, not bare `<OUT>`, for every check below.
@@ -25,25 +27,27 @@ Use `--infographic local` only when the board qualifies:
 
 1. Provenance at the default strict gate, on the JSON slug path:
    ```sh
-   python scripts/verify_explainer_provenance.py --strict <JSON-OUT>
+   python scripts/verify_explainer_provenance.py --strict "$BUNDLE"
    ```
    Confirm `prc explain`, `sorting`, `kokoro`, System View (`diff_scenes == 0`, `system_view == true`), actual video duration 30–120s (30.0–120.0s), `check_passed: true`, nonempty `video.mp4`/`page.html`/`infographic.png`, and empty `waivers` (`[]`). The board-check silent estimate is a planning number, not this strict duration.
 2. Real audible narration (never hand off `--voice none`):
    ```sh
-   python scripts/verify_video_audio.py <JSON-OUT>/video.mp4
+   python scripts/verify_video_audio.py "$BUNDLE/video.mp4"
    ```
 3. Page inspection, headless and muted only:
    ```sh
-   python scripts/verify_page.py --page <JSON-OUT>/page.html --shots <SHOTS>
-   python scripts/app_states.py <OUT>
-   python scripts/app_states.py <OUT> --capture
+   python scripts/verify_page.py --page "$BUNDLE/page.html" --shots "$OUT/shots"
+   python scripts/app_states.py "$OUT/states"
+   python scripts/app_states.py "$OUT/states" --capture
    ```
-   Run the two `app_states.py` invocations separately: the plain run checks states; `--capture` is the separate screenshot run. Confirm `#priorities` and `#reading` render with syntax highlighting (`span[class^="t-"]` tokens on code excerpts), at least one active `groups` scene on `#stage`, and no unexplained bare-number items.
+   These state checks build their own fixtures. Only `verify_page.py` drives the rendered page. Run the two `app_states.py` invocations separately: the plain run checks states; `--capture` is the separate screenshot run. Confirm `#priorities` and `#reading` render with syntax highlighting (`span[class^="t-"]` tokens on code excerpts), at least one active `groups` scene on `#stage`, and no unexplained bare-number items.
 
 ## Listen
 
+Install a supported recognizer such as `openai-whisper` with its base model first.
+
 ```sh
-prc listen <JSON-OUT>
+prc listen "$BUNDLE"
 ```
 
 Require `passed: true` in the JSON summary (engine, lost, inconclusive) and inspect `<JSON-OUT>/listening.json`. Fix narration for every `lost` code name and rerender; do not hand off on lost tokens.
@@ -52,11 +56,11 @@ Require `passed: true` in the JSON summary (engine, lost, inconclusive) and insp
 
 The explain JSON reports `"independent_review": "pending"` when `review.json` is present. Pending blocks handoff even when `check_passed` is true.
 
-- Start a fresh independent reviewer in a separate session. Give it the output folder and pinned source, including the original diff, without your conclusions. It copies `review.json` outside the folder, sets `reviewer` to its own session ID, preserves `round` and `sha256`, and records claims, omissions, links, graphics, and motion evidence.
+- Start a fresh independent reviewer in a separate session. Give it the output folder and pinned source, including the original diff, without your conclusions. It copies `review.json` outside the folder, sets `reviewer` to its own session ID, preserves `round` and `sha256`, and records claims, omissions, links, graphics, and motion evidence. Set `status` to `passed` with empty `findings` or `changes_requested` with specific findings. A pass requires a changed `file:line` in `claims`, a timestamp in `motion`, and specific observations in all five fields.
 - Submit with your writer session as author, then check:
   ```sh
-  prc audit <JSON-OUT> --submit <response.json> --author <writer-session-id>
-  prc audit <JSON-OUT>
+  prc audit "$BUNDLE" --submit "${RESPONSE:?Set the response path}" --author "${AUTHOR:?Set the writer session ID}"
+  prc audit "$BUNDLE"
   ```
   Require exit 0 / `passed`. The reviewer must differ from the author and from every previous reviewer: no self-approval and no reused verdict. On `changes_requested`, fix the board, rerender the same folder, and send the new round to a different reviewer.
 
@@ -64,7 +68,7 @@ The explain JSON reports `"independent_review": "pending"` when `review.json` is
 
 Before human-facing video handoff:
 
-- Run `/Users/koval/.codex/hooks/vision_review.py shoot <JSON-OUT>/video.mp4` (`vision_review.py shoot`) and inspect the generated contact sheets.
+- Run `/Users/koval/.codex/hooks/vision_review.py shoot <JSON-OUT>/video.mp4` (`vision_review.py shoot`) and inspect the generated contact sheets. Record a note for every transition strip and content frame.
 - Dispatch an independent verifier and a separate human-lens editorial reviewer on the video and stills. Require `verdict: "pass"` covering:
   - visual metaphor variety (zero box-and-arrow slop)
   - concise pacing (around 60 seconds, <= 120s)
