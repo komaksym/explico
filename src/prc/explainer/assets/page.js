@@ -26,8 +26,12 @@
   // space actually left in the viewport; the diff inside then scrolls for real.
   function capPanel() {
     if (panel.hidden) return;
-    var top = panel.getBoundingClientRect().top;
-    panel.style.maxHeight = Math.max(160, window.innerHeight - Math.max(top, 12) - 12) + 'px';
+    var avail = window.innerHeight - Math.max(panel.getBoundingClientRect().top, 12) - 12;
+    if (avail < 160 && typeof panel.scrollIntoView === 'function') {
+      panel.scrollIntoView({ block: 'nearest' });
+      avail = window.innerHeight - Math.max(panel.getBoundingClientRect().top, 12) - 12;
+    }
+    panel.style.maxHeight = Math.max(0, avail) + 'px';
   }
   window.addEventListener('resize', capPanel);
 
