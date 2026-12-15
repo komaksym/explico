@@ -75,7 +75,7 @@ body.pg .rd-name code { color: #56B4E9; }
 .rd-code summary { cursor: pointer; width: fit-content; font-size: 13px; color: #8A93A6; }
 .rd-code summary:hover { color: #ECEFF4; }
 .rd-code table.hk { margin-top: 6px; border: 1px solid #21293A; border-radius: 6px; width: 100%; }
-.rd-code table.hk .hk-t { white-space: pre-wrap; overflow-wrap: anywhere; }
+.rd-code table.hk .hk-t, .pg-panel-diff table.hk .hk-t { white-space: pre-wrap; overflow-wrap: anywhere; }
 .rd-bin { font-size: 13px; color: #6B7488; }
 table.hk .hk-n a { color: inherit; }
 
@@ -135,7 +135,28 @@ table.hk .hk-n a:hover { color: #E69F00; text-decoration: underline; }
   #scale .plabel { font-size: 28px; line-height: 32px; }
   #scale .galabel { font-size: 38px; }
   #scale .gnote { font-size: 40px; }
-  #scale .list .item .c, #scale .rc .cite { font-size: 38px; }
+  #scale .rc .cite { font-size: 38px; }
+  #stage:has(#scale .list) { aspect-ratio: auto; }
+  #scale:has(.list) {
+    position: relative; width: 100%; height: auto; transform: none;
+    display: flex; flex-direction: column; padding: 14px; gap: 10px;
+  }
+  #scale:has(.list) :is(.estage, .scene, .list, .eheader, .ecap, .efoot) {
+    position: static; width: auto; transform: none; overflow-wrap: anywhere;
+  }
+  #scale:has(.list) .eheader { order: -1; font-size: 12px; }
+  #scale:has(.list) .ecap { font-size: 16px; }
+  #scale:has(.list) .efoot { font-size: 13px; }
+  #scale .list .head { gap: 10px; margin-bottom: 12px; }
+  #scale .list .big { font-size: 30px; }
+  #scale .list .lbl { font-size: 20px; }
+  #scale .list .item {
+    display: grid; grid-template-columns: auto 1fr; gap: 3px 8px;
+    font-size: 16px; margin: 12px 0;
+  }
+  #scale .list .item .c { grid-column: 2; margin: 0; white-space: normal; font-size: 14px; }
+  #scale .list .c a { color: #b6c8da; }
+  #scale .list .more { font-size: 14px; }
   #scale .diff .dpath { font-size: 38px; }
   #scale .eheader { font-size: 38px; }
   #scale .efoot { font-size: 34px; }
