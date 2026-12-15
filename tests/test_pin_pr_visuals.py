@@ -6,6 +6,7 @@ import importlib.util
 import re
 import sys
 from pathlib import Path
+from types import ModuleType
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "pin_pr_visuals.py"
@@ -17,7 +18,7 @@ HEAD_SHA = "a" * 40
 MERGE_SHA = "b" * 40
 
 
-def _load():
+def _load() -> ModuleType:
     spec = importlib.util.spec_from_file_location("pin_pr_visuals", SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
@@ -35,7 +36,7 @@ def rewrite(body: str, *, exists: bool = True, seen: list[str] | None = None) ->
             seen.append(path)
         return exists
 
-    return pin.rewrite_body(
+    result: str = pin.rewrite_body(
         body,
         repo=REPO,
         head_ref=HEAD_REF,
@@ -43,6 +44,7 @@ def rewrite(body: str, *, exists: bool = True, seen: list[str] | None = None) ->
         merge_sha=MERGE_SHA,
         path_exists=path_exists,
     )
+    return result
 
 
 def blob(ref: str, path: str = "docs/pr-visuals/page.png") -> str:
