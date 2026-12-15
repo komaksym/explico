@@ -1283,7 +1283,9 @@ def test_open_hunk_selection_stays_in_viewport_on_desktop_and_mobile(tmp_path: P
             )
             page.keyboard.press("Escape")
             assert page.locator("#panel").is_hidden()
-            assert page.locator("#scale .source-dot.pg-hit").first.is_focused()
+            assert page.evaluate(
+                "() => document.activeElement === document.querySelector('#scale .source-dot.pg-hit')"
+            )
             page.close()
         browser.close()
 

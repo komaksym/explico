@@ -723,7 +723,13 @@ def not_covered(board: dict[str, Any], m: dict[str, Any]) -> str:
     )
 
 
-def _header(m: dict[str, Any], has_video: bool, has_info: bool, ink: str = "dark") -> str:
+def _header(
+    m: dict[str, Any],
+    has_video: bool,
+    has_info: bool,
+    ink: str = "dark",
+    page_title: str | None = None,
+) -> str:
     owner_repo = str(m["pr"]).split("#")[0]
     pr = html.escape(str(m["pr"]))
     pr_link = f"<a href='{html.escape(m['url'])}'>{pr}</a>" if m.get("url") else pr
@@ -732,15 +738,24 @@ def _header(m: dict[str, Any], has_video: bool, has_info: bool, ink: str = "dark
     head_link = (
         f" · head <a href='{commit}'><code>{html.escape(head[:7])}</code></a>" if head else ""
     )
+    # An override leads the page; the captured PR title then shows only as labelled metadata.
+    original_title = (
+        f" · Original PR title (metadata): {html.escape(str(m['title']))}" if page_title else ""
+    )
     actions = ""
     if has_info:
         actions += "<button id='info-open' type='button'>Infographic</button>"
     if has_video:
         actions += "<a class='pg-btn' href='video.mp4'>Video file</a>"
+    heading = (
+        html.escape(page_title)
+        if page_title
+        else re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(str(m["title"])))
+    )
     return (
         "<header class='pg-head'><div class='pg-id'>"
-        f"<h1>{re.sub(r'`([^`]+)`', r'<code>\1</code>', html.escape(str(m['title'])))}</h1>"
-        f"<p class='pg-meta'>{pr_link} · {html.escape(str(m['author']))}{head_link}</p>"
+        f"<h1>{heading}</h1>"
+        f"<p class='pg-meta'>{pr_link} · {html.escape(str(m['author']))}{head_link}{original_title}</p>"
         f"{key_html(ink)}</div>"
         f"<div class='pg-actions'>{actions}</div></header>"
     )
@@ -807,6 +822,9 @@ def render_page(
     out_dir.mkdir(parents=True, exist_ok=True)
     copy_shots(board, Path(evidence_dir) if evidence_dir is not None else out_dir, out_dir)
     m = paint_map(m, git_dir)
+    # Optional plain-text lead for the page; the captured map title stays untouched.
+    raw_title = board.get("page_title")
+    page_title = raw_title.strip() if isinstance(raw_title, str) and raw_title.strip() else None
     notice_html = ""
     notice = board.get("notice")
     if isinstance(notice, str) and notice.strip():
@@ -838,7 +856,7 @@ def render_page(
         else ""
     )
     body = (
-        _header(m, has_video, has_info, theme.ink)
+        _header(m, has_video, has_info, theme.ink, page_title)
         + notice_html
         + "<main id='main' class='pg-main'><section class='pg-col'>"
         + "<div id='stage' class='emount pg-stage'><div id='scale' class='escale'></div></div>"
@@ -865,7 +883,7 @@ def render_page(
         "<meta name='viewport' content='width=device-width,initial-scale=1'>"
         f"<meta name='color-scheme' content='{theme.color_scheme}'><meta name='referrer' content='no-referrer'>"
         "<link rel='icon' href='data:,'>"
-        f"<title>{html.escape(str(m['title']).replace('`', ''))}</title><style>"
+        f"<title>{html.escape(page_title or str(m['title']).replace('`', ''))}</title><style>"
         + (ASSETS / "engine.css").read_text()
         + (ASSETS / "page.css").read_text()
         + theme.css()

@@ -278,30 +278,28 @@ def attach_tokens(
                     file=sys.stderr,
                 )
                 cache["warned"] = True
-            if side == "new":
-                sel = [
-                    (line["new"], line["text"])
-                    for h in hunks
-                    for line in h["lines"]
-                    if line["op"] != "-"
-                ]
-            else:
-                sel = [
-                    (line["old"], line["text"])
-                    for h in hunks
-                    for line in h["lines"]
-                    if line["op"] != "+"
-                ]
-            joined = "\n".join(t for _, t in sel)
-            lines = file_runs(path, joined.encode())
-            flat = ["".join(t for t, _ in runs) for runs in lines]
-            if len(lines) == len(sel) and all(f == t for f, (_, t) in zip(flat, sel, strict=True)):
-                by_num = {n: lines[i] for i, (n, _) in enumerate(sel)}
-            else:
-                by_num = {}
-                for n, t in sel:
-                    one = file_runs(path, t.encode())
-                    by_num[n] = one[0] if one else []
+            # Lex each hunk on its own: hunks are disjoint fragments of the file, and
+            # joining them lets a partial construct at one edge (a closing docstring,
+            # an indented block) swallow the colours of every later hunk.
+            by_num = {}
+            for h in hunks:
+                if side == "new":
+                    sel = [(line["new"], line["text"]) for line in h["lines"] if line["op"] != "-"]
+                else:
+                    sel = [(line["old"], line["text"]) for line in h["lines"] if line["op"] != "+"]
+                if not sel:
+                    continue
+                joined = "\n".join(t for _, t in sel)
+                lines = file_runs(path, joined.encode())
+                flat = ["".join(t for t, _ in runs) for runs in lines]
+                if len(lines) == len(sel) and all(
+                    f == t for f, (_, t) in zip(flat, sel, strict=True)
+                ):
+                    by_num.update({n: lines[i] for i, (n, _) in enumerate(sel)})
+                else:
+                    for n, t in sel:
+                        one = file_runs(path, t.encode())
+                        by_num[n] = one[0] if one else []
         cache[side] = by_num
         return by_num
 
