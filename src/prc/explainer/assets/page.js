@@ -22,9 +22,23 @@
   function playing() { return hasAudio && !audio.paused && !audio.ended; }
 
   var opener = null, openerScene = 0;
+  // The panel is absolutely positioned in the page flow, so cap its height to the
+  // space actually left in the viewport; the diff inside then scrolls for real.
+  function capPanel() {
+    if (panel.hidden) return;
+    var avail = window.innerHeight - Math.max(panel.getBoundingClientRect().top, 12) - 12;
+    if (avail < 160 && typeof panel.scrollIntoView === 'function') {
+      panel.scrollIntoView({ block: 'nearest' });
+      avail = window.innerHeight - Math.max(panel.getBoundingClientRect().top, 12) - 12;
+    }
+    panel.style.maxHeight = Math.max(0, avail) + 'px';
+  }
+  window.addEventListener('resize', capPanel);
+
   function closePanel(refocus) {
     var wasOpen = !panel.hidden;
     panel.hidden = true;
+    panel.style.maxHeight = '';
     main.classList.remove('has-panel');
     regions.forEach(function (r) { if (r) r.classList.remove('pg-on'); });
     if (wasOpen && refocus !== false && opener && opener.isConnected) {
@@ -45,6 +59,7 @@
     panel.hidden = false;
     main.classList.add('has-panel');
     el('panel-close').focus();
+    capPanel();
     var hit = panelDiff.querySelector('tr[data-k="' + t.key + '"]');
     if (hit) {
       hit.classList.add('hk-hit');

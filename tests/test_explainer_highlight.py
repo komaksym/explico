@@ -270,6 +270,60 @@ def test_workflow_yaml_tells_keys_values_constants_and_expressions_apart() -> No
     assert cls["# live check"] == "c"
 
 
+def test_hunk_only_partial_hunks_highlight_without_git() -> None:
+    """Disjoint hunks lexed as one text poison each other: a closing docstring
+    line opens a string that swallows later hunks, leaving them colourless.
+    Each hunk is partial source, so it must be lexed on its own."""
+    hunk1 = {
+        "old_start": 10,
+        "new_start": 10,
+        "lines": [
+            {"op": " ", "old": 10, "new": 10, "text": '"""'},
+            {"op": "+", "old": None, "new": 11, "text": "import typing"},
+        ],
+    }
+    hunk2 = {
+        "old_start": 20,
+        "new_start": 21,
+        "lines": [
+            {"op": " ", "old": 20, "new": 21, "text": '    delimiter: str = ","'},
+            {
+                "op": "+",
+                "old": None,
+                "new": 22,
+                "text": "        values = [v or self.empty_value for v in values]",
+            },
+            {"op": " ", "old": 21, "new": 23, "text": "        return values"},
+        ],
+    }
+    m = {
+        "head_sha": "",
+        "base_sha": "",
+        "files": [{"path": "pkg/mod.py", "hunks": [hunk1, hunk2]}],
+    }
+    err = io.StringIO()
+    with contextlib.redirect_stderr(err):
+        painted = H.paint_map(m, None)["files"][0]
+    by_num = {
+        ln["new"]: ln for h in painted["hunks"] for ln in h["lines"] if ln.get("new") is not None
+    }
+    for ln in by_num.values():
+        assert "".join(t["text"] for t in ln["tokens"]) == ln["text"], ln
+
+    def cls_of(num: int, text: str) -> set[str]:
+        return {str(t["cls"]) for t in by_num[num]["tokens"] if t["text"] == text}
+
+    assert cls_of(11, "import") == {"k"}
+    assert cls_of(21, "str") == {"t"}
+    assert cls_of(21, "=") == {"k"}
+    assert cls_of(21, ",") == {"s"}
+    assert cls_of(22, "=") == {"k"}
+    assert cls_of(22, "or") == {"k"}
+    assert cls_of(22, "for") == {"k"}
+    assert cls_of(22, "in") == {"k"}
+    assert cls_of(23, "return") == {"k"}
+
+
 def test_blank_row() -> None:
     assert H.row_tokens([], 3) == []
     assert H.row_tokens([], 0) == []

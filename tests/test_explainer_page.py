@@ -496,6 +496,11 @@ def test_list_scene_cites_open_their_lines_on_github(tmp_path: Path) -> None:
         assert [links.nth(i).inner_text() for i in range(2)] == [
             f"{p.rsplit('/', 1)[-1]}:{n}" for p, n, _ in picks
         ]
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_function("document.querySelector('#stage').clientWidth < 390")
+        for locator in [links.first, page.locator("#scale .list code").first]:
+            box = locator.bounding_box()
+            assert box and box["height"] >= 13 and box["x"] + box["width"] <= 390
         page.screenshot(path=str(tmp_path / "list-cites.png"))
         browser.close()
 
@@ -1199,6 +1204,143 @@ def test_operations_source_chips_carry_visible_non_numeric_labels(tmp_path: Path
         page.set_viewport_size({"width": 720, "height": 900})
         assert page.locator("#hint").is_visible()
         browser.close()
+
+
+def _long_hunk_page(tmp_path: Path) -> Path:
+    """A groups page whose one target sits at the end of a 60-line hunk."""
+    from prc.explainer.page import render_page
+
+    lines: list[dict[str, Any]] = [
+        {"op": " ", "old": n, "new": n, "text": f"value_{n} = {n}"} for n in range(1, 59)
+    ]
+    lines.append({"op": " ", "old": 59, "new": 59, "text": "def check():"})
+    lines.append({"op": "+", "old": None, "new": 60, "text": "    return " + "value_" * 20})
+    m: dict[str, Any] = {
+        "pr": "org/repo#29",
+        "title": "Long hunk page",
+        "author": "alice",
+        "base_sha": "a" * 40,
+        "head_sha": "b" * 40,
+        "files": [
+            {
+                "path": "src/config.py",
+                "kind": "code",
+                "added": 1,
+                "removed": 0,
+                "hunks": [{"old_start": 1, "new_start": 1, "lines": lines}],
+            }
+        ],
+    }
+    board: dict[str, Any] = {
+        "header": "Long hunk page",
+        "scenes": [
+            {
+                "type": "groups",
+                "start": 0.0,
+                "end": 5.0,
+                "fade": [4.5, 5.0],
+                "say": ["Config flows into the validator."],
+                "sentences": [{"t": 0.0, "end": 4.5, "show": "Config flows into the validator."}],
+                "groups": [
+                    {
+                        "id": "src",
+                        "col": 0,
+                        "title": "Loader",
+                        "items": [{"id": "it1", "text": "check", "line": "src/config.py:60"}],
+                    },
+                    {"id": "dst", "col": 1, "title": "Validator", "items": []},
+                    {"id": "out", "col": 2, "title": "Runner", "items": []},
+                ],
+                "cues": [
+                    {"do": "arrow", "from": "src", "to": "dst", "label": "parsed", "t": 1.0},
+                    {"do": "arrow", "from": "dst", "to": "out", "label": "ready", "t": 2.0},
+                ],
+                "cite": [{"line": "src/config.py:60", "match": "return"}],
+            }
+        ],
+    }
+    render_page(board, m, tmp_path, 5.0, has_video=False, look_name="sorting")
+    return tmp_path / "page.html"
+
+
+def test_open_hunk_selection_stays_in_viewport_on_desktop_and_mobile(tmp_path: Path) -> None:
+    from playwright.sync_api import sync_playwright
+
+    page_path = _long_hunk_page(tmp_path)
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(headless=True, args=["--mute-audio"])
+        for width, height in [(1440, 900), (390, 844)]:
+            page = browser.new_page(viewport={"width": width, "height": height})
+            page.goto(page_path.as_uri())
+            page.wait_for_selector("#scale .source-dot.pg-hit")
+            page.locator("#scale .source-dot.pg-hit").press("Enter")
+            assert page.locator("#panel").is_visible()
+            hit = page.locator("#panel-diff .hk-hit")
+            assert hit.locator(".hk-t").text_content() == "    return " + "value_" * 20
+            assert page.locator("#panel-diff").evaluate("p => p.scrollWidth === p.clientWidth")
+            assert hit.locator("span").count() >= 1, "drawer row carries no syntax colours"
+            box = hit.bounding_box()
+            assert box is not None and box["y"] >= 0 and box["y"] + box["height"] <= height
+            panel = page.locator("#panel").bounding_box()
+            assert panel is not None and panel["y"] >= 0
+            assert panel["y"] + panel["height"] <= height + 1
+            assert page.locator("#panel-gh").get_attribute("href") == (
+                "https://github.com/org/repo/blob/" + "b" * 40 + "/src/config.py#L60"
+            )
+            page.keyboard.press("Escape")
+            assert page.locator("#panel").is_hidden()
+            assert page.evaluate(
+                "() => document.activeElement === document.querySelector('#scale .source-dot.pg-hit')"
+            )
+            page.close()
+        browser.close()
+
+
+def test_stage_labels_are_legible_at_mobile_width(tmp_path: Path) -> None:
+    from playwright.sync_api import sync_playwright
+
+    page_path = _long_hunk_page(tmp_path)
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(headless=True, args=["--mute-audio"])
+        page = browser.new_page(viewport={"width": 390, "height": 844})
+        page.goto(page_path.as_uri())
+        page.wait_for_selector("#scale .source-dot.pg-hit")
+        chip = page.locator("#scale .source-dot.pg-hit").first.bounding_box()
+        assert chip is not None and chip["height"] >= 15, chip
+        title = page.locator("#scale svg text", has_text="Loader").first.bounding_box()
+        assert title is not None and title["height"] >= 10, title
+        browser.close()
+
+
+def test_page_title_override_labels_the_pr_title_as_metadata(tmp_path: Path) -> None:
+    from prc.explainer.page import render_page
+
+    m, board, _ = _change()
+    m["title"] = "Add a `thing` parameter"
+    board = {**board, "page_title": "empty_value <b>is</b> a class attribute"}
+    page = render_page(board, m, tmp_path, 0.0, has_video=False)
+    title = re.search(r"<title>(.*?)</title>", page)
+    heading = re.search(r"<h1>(.*?)</h1>", page)
+    assert title and heading
+    assert title.group(1) == "empty_value &lt;b&gt;is&lt;/b&gt; a class attribute"
+    assert heading.group(1) == "empty_value &lt;b&gt;is&lt;/b&gt; a class attribute"
+    assert "<b>is</b>" not in heading.group(1)
+    assert "Original PR title (metadata): Add a `thing` parameter" in page
+    assert m["title"] == "Add a `thing` parameter", "captured map title mutated"
+
+    for blank in (None, "", "   "):
+        fallback_board = dict(board)
+        if blank is None:
+            fallback_board.pop("page_title", None)
+        else:
+            fallback_board["page_title"] = blank
+        page = render_page(fallback_board, m, tmp_path, 0.0, has_video=False)
+        heading = re.search(r"<h1>(.*?)</h1>", page)
+        title = re.search(r"<title>(.*?)</title>", page)
+        assert heading and title
+        assert heading.group(1) == "Add a <code>thing</code> parameter"
+        assert title.group(1) == "Add a thing parameter"
+        assert "(metadata)" not in page.split("</header>")[0]
 
 
 def test_panel_close_button_does_not_wrap_on_mobile() -> None:

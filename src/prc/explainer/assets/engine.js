@@ -746,7 +746,7 @@
       for (const cue of s.cues.filter(c => c.id === g.id || g.items.some(i => i.id === c.id))) {
         const tone = TONE[cue.tone] || color;
         if (cue.do === 'mark') {
-          const mark = S('text',{x:140, y:72, fill:tone, 'font-size':54},layer);
+          const mark = S('text',{x:140, y:72, fill:tone, 'font-size':54, class:'opmark'},layer);
           mark.textContent = cue.text;
           jobs.push(t => mark.setAttribute('opacity',prog(t,cue.t)));
         } else if (cue.do === 'tone') {
@@ -754,9 +754,13 @@
           jobs.push(t => ring.setAttribute('opacity',prog(t,cue.t,.25)*(1-prog(t,cue.t+.5,.8))));
         }
       }
-      const label = S('text', {y:-128, fill:color, 'font-size':46, 'text-anchor':'middle'}, layer);
+      const label = S('text', {y:-128, fill:color, 'font-size':46, 'text-anchor':'middle', class:'oplabel'}, layer);
       label.textContent = g.title;
-      if (label.getComputedTextLength() > 560) label.setAttribute('font-size',46*560/label.getComputedTextLength());
+      const len = label.getComputedTextLength();
+      if (len > 560) {
+        const fs = parseFloat(getComputedStyle(label).fontSize) || 46;
+        label.style.fontSize = (fs * 560 / len) + 'px';
+      }
       jobs.push(t => layer.setAttribute('opacity',prog(t,at,.45)));
       const items = g.items.filter(it => it.line);
       if (window.PRC && items.length) {
@@ -780,10 +784,14 @@
       const path=S('path', {d:'M'+(a.x+132)+' '+a.y+'C'+mid+' '+a.y+' '+mid+' '+b.y+' '+(b.x-132)+' '+b.y,
         fill:'none', stroke:C.blue, 'stroke-width':4}, svg);
       const length=path.getTotalLength();
-      const label=S('text',{x:mid, y:(a.y+b.y)/2-30, fill:C.text, 'font-size':32, 'text-anchor':'middle',
+      const label=S('text',{x:mid, y:(a.y+b.y)/2-30, fill:C.text, 'font-size':32, 'text-anchor':'middle', class:'oalabel',
         stroke:C.bg, 'stroke-width':12, 'paint-order':'stroke'},svg);
       label.textContent=c.label;
-      if(label.getComputedTextLength()>300) label.setAttribute('font-size',32*300/label.getComputedTextLength());
+      const alen = label.getComputedTextLength();
+      if (alen > 300) {
+        const afs = parseFloat(getComputedStyle(label).fontSize) || 32;
+        label.style.fontSize = (afs * 300 / alen) + 'px';
+      }
       jobs.push(t => label.setAttribute('opacity',prog(t,c.t-.3)));
       const duration=Math.max(.35,Math.min(1.7,(s.fade[0]-c.t)*.55));
       jobs.push(t => path.setAttribute('opacity',.55*prog(t,c.t-.3)));
