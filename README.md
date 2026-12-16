@@ -1,10 +1,10 @@
-# prc
+# explico
 
-[![CI](https://img.shields.io/github/actions/workflow/status/komaksym/prc/pr.yml?branch=main&label=CI)](https://github.com/komaksym/prc/actions/workflows/pr.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/komaksym/explico/pr.yml?branch=main&label=CI)](https://github.com/komaksym/explico/actions/workflows/pr.yml)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-`prc` turns a GitHub pull request and an agent-authored storyboard into three local review artifacts: a narrated explainer video, a clickable walkthrough page, and a gated infographic. Code rows, symbols, and counts come from the captured Git diff, while your coding agent writes the story and `prc` checks every citation before rendering. Everything runs locally with no LLM API key required.
+`explico` turns a GitHub pull request and an agent-authored storyboard into three local review artifacts: a narrated explainer video, a clickable walkthrough page, and a gated infographic. Code rows, symbols, and counts come from the captured Git diff, while your coding agent writes the story and `explico` checks every citation before rendering. Everything runs locally with no LLM API key required.
 
 <!-- HERO MEDIA PLACEHOLDER: replace with hero.gif or screenshot showing video.mp4, page.html, and infographic.png -->
 > **Demo preview coming soon:** a hero walkthrough showing all three outputs side by side (`video.mp4`, `page.html`, and `infographic.png`).
@@ -17,36 +17,36 @@
 | Clickable page | `page.html` | Interactive scene-by-scene page: plays narration per scene, opens code hunks on GitHub, and displays the infographic. |
 | Gated infographic | `infographic.png` | High-level diagram verified by OCR and geometric checks against `infographic/brief.json`. |
 
-`prc explain` writes local files only; it never posts comments, uploads videos, or modifies remote repositories.
+`explico explain` writes local files only; it never posts comments, uploads videos, or modifies remote repositories.
 
 ## Installation
 
 Install from GitHub with [`uv`](https://docs.astral.sh/uv/) (with video rendering):
 
 ```sh
-uv tool install "prc[video] @ git+https://github.com/komaksym/prc"
+uv tool install "explico[video] @ git+https://github.com/komaksym/explico"
 ```
 
 On CPU-only Linux, pass `--torch-backend=cpu` when installing the `voice` extra so `uv` does not pull CUDA wheels:
 
 ```sh
-uv tool install --torch-backend=cpu "prc[video,voice] @ git+https://github.com/komaksym/prc"
+uv tool install --torch-backend=cpu "explico[video,voice] @ git+https://github.com/komaksym/explico"
 ```
 
 Or run without a global install:
 
 ```sh
-uvx --from git+https://github.com/komaksym/prc prc --help
+uvx --from git+https://github.com/komaksym/explico explico --help
 ```
 
-> **Note:** Do not install `prc` from PyPI yet — the `prc` name on PyPI belongs to an unrelated package until a final PyPI package name is published.
+> **Note:** `explico` is not published on PyPI yet; install from GitHub.
 
 From a local checkout (with video rendering):
 
 ```sh
 uv sync --extra video
 uv run playwright install chromium
-uv run prc doctor
+uv run explico doctor
 ```
 
 ## Quickstart
@@ -54,13 +54,13 @@ uv run prc doctor
 1. **Check local dependencies:**
 
    ```sh
-   prc doctor
+   explico doctor
    ```
 
 2. **Capture PR evidence (`map.json`) in silent mode:**
 
    ```sh
-   prc explain --source https://github.com/komaksym/linkedin-mdp/pull/12 \
+   explico explain --source https://github.com/komaksym/linkedin-mdp/pull/12 \
      --voice none --out artifacts/explain
    ```
 
@@ -69,15 +69,15 @@ uv run prc doctor
 3. **Install the coding-agent skill** so your agent can author `board.json` (pass `--dest <dir>` in non-interactive shells):
 
    ```sh
-   prc skill install claude --dest ~/.claude/skills
-   prc skill install codex --dest ~/.codex/skills
+   explico skill install claude --dest ~/.claude/skills
+   explico skill install codex --dest ~/.codex/skills
    ```
 
 4. **Check the board and render all three artifacts** (`--infographic local` is the default, so no external PNG is required; pass `--infographic <path>` to use a custom rendered PNG):
 
    ```sh
-   prc board check board.json --map artifacts/explain/<slug>/map.json
-   prc explain --source https://github.com/komaksym/linkedin-mdp/pull/12 \
+   explico board check board.json --map artifacts/explain/<slug>/map.json
+   explico explain --source https://github.com/komaksym/linkedin-mdp/pull/12 \
      --map artifacts/explain/<slug>/map.json --board board.json \
      --infographic local --voice none --out artifacts/explain
    ```
@@ -85,8 +85,8 @@ uv run prc doctor
 5. **Try the offline fixture example** from a local checkout:
 
    ```sh
-   uv run prc board check tests/data/boards/shop.json --source fixture:shop
-   uv run prc explain --source fixture:shop --board tests/data/boards/shop.json \
+   uv run explico board check tests/data/boards/shop.json --source fixture:shop
+   uv run explico explain --source fixture:shop --board tests/data/boards/shop.json \
      --infographic tests/data/infographic/shop-brief.png \
      --voice none --out "$PWD/artifacts/explain"
    ```
@@ -102,7 +102,7 @@ uv run prc doctor
 
 - [Architecture, checker guarantees, and infographic gate](docs/architecture.md)
 - [Evaluation scoreboard and release gates](docs/evaluation.md)
-- [Bundled agent skill (`prc-explain`)](src/prc/skill/SKILL.md)
+- [Bundled agent skill (`explico-explain`)](src/explico/skill/SKILL.md)
 - [System View flight test (`swarm-deploy#116`)](docs/flight-tests/system-view-swarm-deploy-116/README.md)
 
 ## Contributing & License

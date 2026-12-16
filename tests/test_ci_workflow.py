@@ -78,7 +78,7 @@ def test_ci_workflow_supports_media_tests() -> None:
 
 def test_ci_workflow_avoids_duplicated_e2e() -> None:
     text = read_workflow()
-    assert "prc explain" not in text, (
+    assert "explico explain" not in text, (
         "workflow must not duplicate the CLI E2E owned by verify-release.sh"
     )
 
@@ -92,9 +92,16 @@ def test_ci_workflow_has_permissions_timeout_evidence() -> None:
 
 
 def test_ci_runner_supports_zero_skip_ocr_checks() -> None:
-    text = read_workflow()
-    assert "runs-on: macos-latest" in text, "release OCR tests require macOS sips"
-    assert "brew install ffmpeg tesseract" in text, "release tests require OCR tools"
+    ci_job = read_workflow().split("\n  ci:", 1)[1].split("\n  app-states:", 1)[0]
+    assert "runs-on: ubuntu-latest" in ci_job, (
+        "ci uses ubuntu-latest to avoid macOS runner capacity cancellations"
+    )
+    assert (
+        "ffmpeg" in ci_job
+        and "brew install tesseract" in ci_job
+        and "espeak-ng" in ci_job
+        and "fonts-liberation" in ci_job
+    ), "release tests require ffmpeg, Homebrew Tesseract 5.5, espeak-ng, and serif/sans fonts"
 
 
 def test_ci_prepares_locked_wheel_cache_before_offline_verification() -> None:

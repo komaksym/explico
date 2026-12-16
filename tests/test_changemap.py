@@ -2,17 +2,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from prc.brief import build_brief
-from prc.capture import capture_bundle
-from prc.changemap import ChangeMap, Symbol, build_change_map
-from prc.explainer.check import tests_added as count_tests
-from prc.fixture_source import FixtureSource, build_source
-from prc.gitutil import list_paths
-from prc.identity import to_jsonable
-from prc.model import PrRef
-from prc.scenarios import FILE, SCENARIOS
-from prc.snapshot import build_snapshot
-from prc.verification import EligibilityPolicy
+from explico.brief import build_brief
+from explico.capture import capture_bundle
+from explico.changemap import ChangeMap, Symbol, build_change_map
+from explico.explainer.check import tests_added as count_tests
+from explico.fixture_source import FixtureSource, build_source
+from explico.gitutil import list_paths
+from explico.identity import to_jsonable
+from explico.model import PrRef
+from explico.scenarios import FILE, SCENARIOS
+from explico.snapshot import build_snapshot
+from explico.verification import EligibilityPolicy
 
 from conftest import FakeClock
 
@@ -464,8 +464,8 @@ def test_tour_has_one_test_step_with_at_most_six_tests(tmp_path: Path) -> None:
 
 
 def test_object_handler_change_links_imported_test_caller(tmp_path: Path) -> None:
-    from prc.facts import compute_facts
-    from prc.identity import to_jsonable
+    from explico.facts import compute_facts
+    from explico.identity import to_jsonable
 
     base = {"command.ts": b"export const command = { exec() { return 0; } };\n"}
     head = {
@@ -491,8 +491,8 @@ def test_object_handler_change_links_imported_test_caller(tmp_path: Path) -> Non
 def test_quoted_property_change_has_no_nested_test_evidence(tmp_path: Path) -> None:
     import json
 
-    from prc.facts import compute_facts
-    from prc.identity import to_jsonable
+    from explico.facts import compute_facts
+    from explico.identity import to_jsonable
 
     base = {
         "command.ts": (
@@ -528,8 +528,8 @@ def test_quoted_property_change_has_no_nested_test_evidence(tmp_path: Path) -> N
 def test_literal_backslash_key_change_has_no_exact_test_evidence(tmp_path: Path) -> None:
     import json
 
-    from prc.facts import compute_facts
-    from prc.identity import to_jsonable
+    from explico.facts import compute_facts
+    from explico.identity import to_jsonable
 
     base = {
         "command.js": rb'export const command = { "\\u0072un": () => 1 };',
@@ -554,10 +554,10 @@ def test_literal_backslash_key_change_has_no_exact_test_evidence(tmp_path: Path)
 def test_large_text_files_with_small_diffs_preserve_hunks_priorities_highlight_and_infographic(
     tmp_path: Path,
 ) -> None:
-    from prc.explainer.highlight import paint_map
-    from prc.explainer.page import render_page
-    from prc.explainer.review import review
-    from prc.presentation import review_graphic
+    from explico.explainer.highlight import paint_map
+    from explico.explainer.page import render_page
+    from explico.explainer.review import review
+    from explico.presentation import review_graphic
 
     pad_src = "".join(f"CONST_{i} = {i}\n" for i in range(4500))
     pad_test = "".join(f"TEST_CONST_{i} = {i}\n" for i in range(5000))

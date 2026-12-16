@@ -1,17 +1,17 @@
-# Contributing to prc
+# Contributing to explico
 
-Thank you for your interest in contributing to `prc`!
+Thank you for your interest in contributing to `explico`!
 
 ## Development Setup
 
-`prc` uses Python 3.12+ and [`uv`](https://docs.astral.sh/uv/) for dependency management.
+`explico` uses Python 3.12+ and [`uv`](https://docs.astral.sh/uv/) for dependency management.
 
 ```sh
-git clone https://github.com/komaksym/prc.git
-cd prc
+git clone https://github.com/komaksym/explico.git
+cd explico
 uv sync --extra video
 uv run playwright install chromium
-uv run prc doctor
+uv run explico doctor
 ```
 
 Make sure `git`, `ffmpeg`, `ffprobe`, and `tesseract` are installed and available on `PATH` if you work on video rendering or the infographic gate. For optional Kokoro voice development (Python 3.12 only), see [docs/architecture.md](docs/architecture.md#voice-setup-and-downloads).

@@ -44,7 +44,7 @@ def _run_exact_isolated_copy(repo: Path, dest: Path) -> None:
 
 
 def _claude_text() -> str:
-    return (ROOT / "src/prc/skill/SKILL.md").read_text()
+    return (ROOT / "src/explico/skill/SKILL.md").read_text()
 
 
 def test_d14_canonical_lists_three_product_outputs() -> None:
@@ -68,7 +68,7 @@ def test_d14_canonical_checked_scope_is_accurate() -> None:
 
 
 def test_d14_codex_body_reflects_canonical_edits(monkeypatch: pytest.MonkeyPatch) -> None:
-    from prc import skill
+    from explico import skill
 
     sentinel = "SENTINEL_CANONICAL_EDIT_9f3k"
     base = skill._canonical_text()
@@ -78,8 +78,8 @@ def test_d14_codex_body_reflects_canonical_edits(monkeypatch: pytest.MonkeyPatch
 
 
 def test_d14_installed_agents_share_exact_body(tmp_path: Path) -> None:
-    from prc import skill
-    from prc.skill import SECTION_END, SECTION_START
+    from explico import skill
+    from explico.skill import SECTION_END, SECTION_START
 
     claude_file = skill.install_claude(tmp_path / "c")
     codex_file = skill.install_codex(tmp_path / "x")
@@ -90,7 +90,7 @@ def test_d14_installed_agents_share_exact_body(tmp_path: Path) -> None:
 
 
 def test_d14_codex_body_has_no_frontmatter() -> None:
-    from prc import skill
+    from explico import skill
 
     for line in skill.codex_section().splitlines():
         assert line.strip() != "---", "YAML frontmatter leaked into Codex section"
@@ -158,7 +158,7 @@ def test_d16_wheel_install_does_not_hardcode_package_version() -> None:
     import re
 
     script = (ROOT / "scripts/verify-release.sh").read_text()
-    assert not re.search(r"prc-\d+\.\d+[^\s\"']*\.whl", script), (
+    assert not re.search(r"explico-\d+\.\d+[^\s\"']*\.whl", script), (
         "verify-release.sh must resolve the built wheel dynamically instead of hardcoding a version"
     )
-    assert "prc-*-py3-none-any.whl" in script
+    assert "explico-*-py3-none-any.whl" in script

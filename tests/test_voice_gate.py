@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from prc.explainer.voice import available, select
+from explico.explainer.voice import available, select
 
 INSTALL_HINT = "uv sync --extra video --extra voice"
 SHOP_BOARD = Path(__file__).resolve().parent / "data" / "boards" / "shop.json"
@@ -24,7 +24,7 @@ def test_explicit_kokoro_missing_fails_with_hint_and_no_output(
 ) -> None:
     """Defect caught: an explicit --voice kokoro that degrades to another backend and publishes."""
     _hide_kokoro(monkeypatch)
-    from prc.cli import main
+    from explico.cli import main
 
     out = tmp_path / "out"
     with pytest.raises(SystemExit) as exc:

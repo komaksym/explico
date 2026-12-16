@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 1920px;
+    height: 1080px;
+    background: #F5F0E6;
+    font-family: "Marker Felt", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .canvas {
+    width: 1840px;
+    height: 1000px;
+    background: #FFF8F0;
+    border: 6px solid #E2D6C3;
+    border-radius: 36px;
+    box-shadow: 0 18px 40px rgba(30, 41, 59, 0.12);
+    padding: 56px 64px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+  }
+  .title-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    padding-top: 8px;
+  }
+  h1 {
+    font: 800 76px "Marker Felt", "Chalkboard SE", system-ui, sans-serif;
+    color: #1E293B;
+    letter-spacing: -0.5px;
+    text-shadow: 3px 3px 0 #FBE8A6;
+  }
+  .bento {
+    display: grid;
+    grid-template-columns: 1.15fr 1fr 1fr;
+    gap: 40px;
+    height: 700px;
+    align-items: stretch;
+  }
+  .panel {
+    border-radius: 28px;
+    padding: 44px 36px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 8px 12px 0 rgba(30, 41, 59, 0.10), 0 6px 18px rgba(30, 41, 59, 0.08);
+    border: 4px dashed rgba(30, 41, 59, 0.16);
+    position: relative;
+  }
+  .panel-teal { background: #C7EAE0; transform: rotate(-0.6deg); }
+  .panel-peach { background: #FAD6C0; transform: rotate(0.5deg); }
+  .panel-butter { background: #FBE8A6; transform: rotate(-0.4deg); }
+  .panel-label {
+    font: 700 44px "Marker Felt", "Chalkboard SE", system-ui, sans-serif;
+    color: #1E293B;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .panel-label .num {
+    color: #B45309;
+    font-size: 54px;
+  }
+  .illus {
+    width: 340px;
+    height: 340px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="title-row">
+      <svg width="56" height="56" viewBox="0 0 64 64" fill="none">
+        <path d="M32 6L38 24L56 30L38 36L32 54L26 36L8 30L26 24L32 6Z" fill="#F59E0B" stroke="#1E293B" stroke-width="3.5" stroke-linejoin="round"/>
+      </svg>
+      <h1>Explico Everywhere Now</h1>
+      <svg width="56" height="56" viewBox="0 0 64 64" fill="none">
+        <path d="M32 6L38 24L56 30L38 36L32 54L26 36L8 30L26 24L32 6Z" fill="#14B8A6" stroke="#1E293B" stroke-width="3.5" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="bento">
+      <div class="panel panel-teal">
+        <div class="illus">
+          <svg viewBox="0 0 260 260" width="280" height="280" fill="none">
+            <rect x="30" y="50" width="200" height="150" rx="22" fill="#FFF8F0" stroke="#1E293B" stroke-width="6"/>
+            <path d="M30 92H230" stroke="#1E293B" stroke-width="6"/>
+            <circle cx="58" cy="71" r="8" fill="#F87171"/>
+            <circle cx="84" cy="71" r="8" fill="#FBBF24"/>
+            <circle cx="110" cy="71" r="8" fill="#34D399"/>
+            <rect x="56" y="118" width="148" height="24" rx="12" fill="#99F6E4" stroke="#1E293B" stroke-width="4"/>
+            <rect x="56" y="156" width="104" height="20" rx="10" fill="#E2E8F0" stroke="#1E293B" stroke-width="4"/>
+            <circle cx="204" cy="186" r="30" fill="#34D399" stroke="#1E293B" stroke-width="5"/>
+            <path d="M191 186L200 195L218 176" stroke="#1E293B" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="panel-label">GitHub About Updated</div>
+      </div>
+
+      <div class="panel panel-peach">
+        <div class="illus">
+          <svg viewBox="0 0 260 260" width="280" height="280" fill="none">
+            <path d="M34 74C34 62 44 52 56 52H106L126 74H204C216 74 226 84 226 96V188C226 200 216 210 204 210H56C44 210 34 200 34 188V74Z" fill="#FFF8F0" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/>
+            <path d="M84 128H176" stroke="#EA580C" stroke-width="8" stroke-linecap="round"/>
+            <path d="M154 106L178 128L154 150" stroke="#EA580C" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="76" cy="170" r="14" fill="#FDE68A" stroke="#1E293B" stroke-width="4"/>
+            <rect x="104" y="160" width="84" height="20" rx="10" fill="#FED7AA" stroke="#1E293B" stroke-width="4"/>
+          </svg>
+        </div>
+        <div class="panel-label"><span class="num">231</span> Files Renamed</div>
+      </div>
+
+      <div class="panel panel-butter">
+        <div class="illus">
+          <svg viewBox="0 0 260 260" width="280" height="280" fill="none">
+            <path d="M130 34L210 66V128C210 176 174 212 130 228C86 212 50 176 50 128V66L130 34Z" fill="#FFF8F0" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/>
+            <path d="M92 132L118 158L172 102" stroke="#059669" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="panel-label">Checks Stay Green</div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

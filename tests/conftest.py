@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from prc.fixture_source import FIXTURE_EPOCH, FixtureSource
-from prc.model import PrRef
-from prc.scenarios import SCENARIOS
+from explico.fixture_source import FIXTURE_EPOCH, FixtureSource
+from explico.model import PrRef
+from explico.scenarios import SCENARIOS
 
 
 class FakeClock:

@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from prc import cli, pipeline
-from prc.explainer import render as explain_render
-from prc.fixture_source import FixtureSource
-from prc.identity import sha256_hex
-from prc.model import PrRef
-from prc.presentation import infographic as gate
-from prc.verification import EligibilityPolicy
+from explico import cli, pipeline
+from explico.explainer import render as explain_render
+from explico.fixture_source import FixtureSource
+from explico.identity import sha256_hex
+from explico.model import PrRef
+from explico.presentation import infographic as gate
+from explico.verification import EligibilityPolicy
 from test_infographic import blank_png
 
 ROOT = Path(__file__).resolve().parents[1]

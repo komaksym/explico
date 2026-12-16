@@ -23,9 +23,9 @@ The join test stays the gate. Every row's tokens must join to the diff line exac
 
 The user set the goal: the video must be useful to reviewers, and people should want to use it. These decisions follow from that goal. Do not reopen them.
 
-- **Python only, no Node.js, no Shiki.** This is the user's decision. prc is a Python tool.
-- **tree-sitter for `.py .pyi .js .jsx .mjs .cjs .ts .mts .cts .tsx`, and Pygments for the rest.** prc's map branches already depend on tree-sitter. The installed versions are pinned in section 1.
-- **Removed lines stay visible, and changed words are marked.** Reviewers mostly fail on code that is plausible but subtly wrong ("almost right" is the top AI-code complaint in our research, `prc/reports/AI code comprehension pain points.md`). The useful signal is what exactly changed inside a line. A still frame, a muted viewer and a paused video can all see a word-level mark. An animation cannot give that.
+- **Python only, no Node.js, no Shiki.** This is the user's decision. explico is a Python tool.
+- **tree-sitter for `.py .pyi .js .jsx .mjs .cjs .ts .mts .cts .tsx`, and Pygments for the rest.** explico's map branches already depend on tree-sitter. The installed versions are pinned in section 1.
+- **Removed lines stay visible, and changed words are marked.** Reviewers mostly fail on code that is plausible but subtly wrong ("almost right" is the top AI-code complaint in our research, `explico/reports/AI code comprehension pain points.md`). The useful signal is what exactly changed inside a line. A still frame, a muted viewer and a paused video can all see a word-level mark. An animation cannot give that.
 - **No magic-move glide.** An earlier plan gave tokens keys so they could slide from the old line to the new one. Motion carries the same information as the word mark, but only while the viewer is looking at that moment. It also adds the most engine risk. The word mark replaces it. Do not build the glide.
 - **Soft wrap is required, not optional.** It is the only way long-line scenes reach a legible size. Wrapping is visual only. The text of every row is unchanged and still passes the join test.
 - **The font cap is 40 px, bounded by width and height.** For PR 12 the formula gives 38 px before the line-number gutter (Step 5) and 36 px after it, about 15 px at 800 px wide, up from 13.3 px (computed from the formula, not yet rendered).
@@ -34,7 +34,7 @@ The user set the goal: the video must be useful to reviewers, and people should 
 
 ## 1. Where things are
 
-E means `/Users/koval/dev/prc/prototypes/explainer`. It is its own local git repo (branch `main`, baseline commit `371e0be`). The prc repo ignores it. Commit your work in E with Conventional Commit messages, one commit per milestone, and never add a `Co-Authored-By` line. Do not push. In this stage, change nothing outside E except `docs/mvp/LOG.md`.
+E means `/Users/koval/dev/explico/prototypes/explainer`. It is its own local git repo (branch `main`, baseline commit `371e0be`). The explico repo ignores it. Commit your work in E with Conventional Commit messages, one commit per milestone, and never add a `Co-Authored-By` line. Do not push. In this stage, change nothing outside E except `docs/mvp/LOG.md`.
 
 - `E/build.py`. The board and `map.json` go in, and an MP4 comes out. `fill()` (line 149) prepares the diff rows. Lines 185 to 195 do tab expansion, rstrip, and the common-indent `cut`. The page loads at line 258, and `window.lint` warnings print at line 262.
 - `E/check.py`. It validates boards. `diff()` (line 101) builds each diff row as `{ref, op, num, text, step}`. `op` is `+`, `-` or a space. `step` is 0 for context lines.

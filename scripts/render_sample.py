@@ -11,8 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 
+from explico.presentation.render_map import render_map  # noqa: E402
 from map_sample import CHECKOUT, hostile_map, large_map, shop_map  # noqa: E402
-from prc.presentation.render_map import render_map  # noqa: E402
 
 OUT = ROOT / "artifacts" / "dev" / "maps"
 VIEWPORT = {"width": 1440, "height": 900}
@@ -34,7 +34,7 @@ def screenshots(pages: dict[str, Path], scheme: str) -> None:
         for name, path in pages.items():
             page = browser.new_page(viewport=VIEWPORT, color_scheme=scheme, device_scale_factor=2)
             page.goto(path.as_uri())
-            page.wait_for_function("() => window.prcTour !== undefined")
+            page.wait_for_function("() => window.explicoTour !== undefined")
             page.screenshot(path=OUT / f"{name}-overview{suffix}.png")
 
             if name == "shop":
@@ -44,13 +44,13 @@ def screenshots(pages: dict[str, Path], scheme: str) -> None:
                 page.screenshot(path=OUT / f"{name}-drawer{suffix}.png")
                 page.keyboard.press("Escape")
 
-                for step in page.evaluate("window.prcTour.steps"):
+                for step in page.evaluate("window.explicoTour.steps"):
                     at = step["start"] + step["duration"] * 0.6
-                    page.evaluate("t => window.prcTour.seek(t)", at)
+                    page.evaluate("t => window.explicoTour.seek(t)", at)
                     page.screenshot(path=OUT / f"{name}-tour-{step['kind']}-{at:05.1f}{suffix}.png")
             else:
-                duration = page.evaluate("window.prcTour.duration")
-                page.evaluate("t => window.prcTour.seek(t)", duration / 2)
+                duration = page.evaluate("window.explicoTour.duration")
+                page.evaluate("t => window.explicoTour.seek(t)", duration / 2)
                 page.screenshot(path=OUT / f"{name}-tour-mid{suffix}.png")
 
             page.close()

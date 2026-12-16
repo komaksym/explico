@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a bug or unexpected behavior in prc
+description: Report a bug or unexpected behavior in explico
 labels: ["bug"]
 body:
   - type: textarea
@@ -14,9 +14,9 @@ body:
     id: reproduction
     attributes:
       label: Steps to reproduce
-      description: Exact `prc` command and inputs needed to reproduce the issue.
+      description: Exact `explico` command and inputs needed to reproduce the issue.
       placeholder: |
-        1. Run `prc map --source ...`
+        1. Run `explico map --source ...`
         2. Observe ...
     validations:
       required: true
@@ -25,7 +25,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Output of `prc doctor`, Python version, and OS.
+      description: Output of `explico doctor`, Python version, and OS.
       render: shell
     validations:
       required: false

@@ -9,7 +9,7 @@ There is no approved public repository or package link to include yet.
 1. Introduce the candidate with the existing [PR 12 diff frame](../media/explain-pr12-diff.png).
 
 ```text
-prc is a release candidate for explaining pull requests. Your coding agent writes a storyboard. prc renders a local video, written walkthrough, interactive map, PR card, and comment draft. Evaluation and human review still block release.
+explico is a release candidate for explaining pull requests. Your coding agent writes a storyboard. explico renders a local video, written walkthrough, interactive map, PR card, and comment draft. Evaluation and human review still block release.
 ```
 
 2. Explain the source of the story and the evidence.
@@ -21,13 +21,13 @@ The map and code rows come from the captured code. Your agent writes the narrati
 3. Describe the workflow without claiming an automatic explanation.
 
 ```text
-The prc-explain skill guides your coding agent through reading the map, choosing code receipts, writing board.json, checking the board, reporting omissions, and inspecting rendered frames. prc writes files locally. You decide what to publish.
+The explico-explain skill guides your coding agent through reading the map, choosing code receipts, writing board.json, checking the board, reporting omissions, and inspecting rendered frames. explico writes files locally. You decide what to publish.
 ```
 
 4. State the fallback and dependency costs.
 
 ```text
-No board? prc map gives you an interactive map. Video needs Chromium and ffmpeg. Voice is optional: Kokoro adds Python dependencies and model downloads; macOS say uses the system voice; --voice none makes a silent video.
+No board? explico map gives you an interactive map. Video needs Chromium and ffmpeg. Voice is optional: Kokoro adds Python dependencies and model downloads; macOS say uses the system voice; --voice none makes a silent video.
 ```
 
 5. State the current evidence limit.

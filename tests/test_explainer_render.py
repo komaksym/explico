@@ -15,14 +15,14 @@ from typing import Any
 
 import pytest
 
-from prc.explainer import doctor, render, voice
-from prc.explainer.check import find_phrase, spoken
-from prc.explainer.timing import at as cue_at
-from prc.explainer.timing import estimate, predict
-from prc.explainer.voice import KokoroBackend, NoneBackend, available, estimate_seconds, select
-from prc.model import PrRef
-from prc.pipeline import explain_slug
-from prc.tones import key_script
+from explico.explainer import doctor, render, voice
+from explico.explainer.check import find_phrase, spoken
+from explico.explainer.timing import at as cue_at
+from explico.explainer.timing import estimate, predict
+from explico.explainer.voice import KokoroBackend, NoneBackend, available, estimate_seconds, select
+from explico.model import PrRef
+from explico.pipeline import explain_slug
+from explico.tones import key_script
 
 DATA = Path(__file__).resolve().parent / "data" / "explainer"
 
@@ -40,7 +40,7 @@ def test_voice_prediction_counts_measured_sentences_and_pauses() -> None:
 
 def test_diff_notes_stay_clear_of_code_during_row_reveal(tmp_path: Path) -> None:
     playwright = pytest.importorskip("playwright.sync_api")
-    assets = files("prc.explainer") / "assets"
+    assets = files("explico.explainer") / "assets"
     with playwright.sync_playwright() as driver, driver.chromium.launch(headless=True) as browser:
         page = browser.new_page(viewport={"width": 1920, "height": 1080})
         page.set_content('<div id="root"></div>' + key_script())
@@ -51,7 +51,7 @@ def test_diff_notes_stay_clear_of_code_during_row_reveal(tmp_path: Path) -> None
                 ref, num, op, tokens: [{text}], motion: {reveal: [1, 2], enter: [0, 0.1]},
             });
             const note = text => ({do: 'note', line: 'here', t: 0.5, text});
-            window.seek = prcMount(document.getElementById('root'), {
+            window.seek = explicoMount(document.getElementById('root'), {
                 header: 'Diff notes', duration: 6, scenes: [{
                     type: 'diff', file: 'notes.py', start: 0, end: 6, fade: [5, 1],
                     sentences: [], layout: {font: 28, row_height: 44, top: 100},

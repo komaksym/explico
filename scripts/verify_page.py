@@ -31,7 +31,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-from prc.presentation.urlpolicy import github_blob_url
+from explico.presentation.urlpolicy import github_blob_url
 
 ROOT = Path(__file__).resolve().parents[1]
 PROOF = ROOT / "artifacts/v3-proof/pr22"
@@ -73,9 +73,9 @@ def check_coverage(
     items: int,
     links: list[list[str]],
 ) -> None:
-    from prc.explainer.check import shown_files
-    from prc.explainer.page import _refs, files_url
-    from prc.explainer.units import units
+    from explico.explainer.check import shown_files
+    from explico.explainer.page import _refs, files_url
+    from explico.explainer.units import units
 
     reading = board.get("reading")
     if isinstance(reading, list):
@@ -436,9 +436,9 @@ def main() -> int:
     try:
         b.run("set", "viewport", "1440", "900")
         b.run("open", url)
-        b.until("window.prcPage !== undefined", "page script")
-        board = b.js("window.PRC.board")
-        targets = b.js("window.PRC.targets")
+        b.until("window.explicoPage !== undefined", "page script")
+        board = b.js("window.EXPLICO.board")
+        targets = b.js("window.EXPLICO.targets")
         scenes = board["scenes"]
         captured = json.loads((page.parent / "map.json").read_text())
         owner = captured["pr"].split("#")[0]

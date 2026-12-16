@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from prc import pipeline
+from explico import pipeline
 
 
 def test_complete_generation_replaces_old_media(tmp_path: Path) -> None:
