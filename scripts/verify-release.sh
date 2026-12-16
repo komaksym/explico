@@ -61,7 +61,7 @@ uv run ruff format --check . > "$proof/format.log" 2>&1
 uv run mypy > "$proof/typecheck.log" 2>&1
 # The listening E2E transcribes real speech. An offline check must run it; an online check
 # names the gap instead of skipping, because this script fails on a skipped case.
-pytest_args=(-q "--junitxml=$proof/tests.xml")
+pytest_args=(-q -n auto --dist worksteal "--junitxml=$proof/tests.xml")
 if [ "$WITH_WHISPER" = 1 ]; then
   uv pip install --python .venv/bin/python "$WHISPER_REQUIREMENT" > "$proof/whisper-install.log" 2>&1
 fi
@@ -73,8 +73,7 @@ if ! .venv/bin/python -c 'from explico.explainer.listen import find_engine; prin
   echo "verify-release.sh found no speech recognizer; deselecting the listening E2E rather than skipping it." >&2
   pytest_args+=(-m "not needs_recognizer")
 fi
-.venv/bin/python -m coverage run -m pytest "${pytest_args[@]}" > "$proof/tests.log" 2>&1
-.venv/bin/python -m coverage xml -o "$proof/coverage.xml"
+.venv/bin/python -m pytest --cov --cov-report="xml:$proof/coverage.xml" "${pytest_args[@]}" > "$proof/tests.log" 2>&1
 python3 - "$proof/tests.xml" "$WITH_WHISPER" <<'PY'
 import sys
 import xml.etree.ElementTree as ET

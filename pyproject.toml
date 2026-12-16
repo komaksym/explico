@@ -68,6 +68,8 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "playwright>=1.55,<1.63",
+    "pytest-cov>=5",
+    "pytest-xdist>=3",
 ]
 
 [build-system]

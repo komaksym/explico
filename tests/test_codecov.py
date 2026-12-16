@@ -20,6 +20,12 @@ def test_coverage_is_a_development_dependency_with_product_wide_settings() -> No
     assert any(isinstance(item, str) and item.startswith("coverage[toml]") for item in dev), (
         "coverage[toml] must remain development-only"
     )
+    assert any(isinstance(item, str) and item.startswith("pytest-cov") for item in dev), (
+        "pytest-cov must remain development-only"
+    )
+    assert any(isinstance(item, str) and item.startswith("pytest-xdist") for item in dev), (
+        "pytest-xdist must remain development-only"
+    )
     assert project["tool"]["coverage"]["run"] == {
         "source": ["src/explico"],
         "relative_files": True,
@@ -28,15 +34,13 @@ def test_coverage_is_a_development_dependency_with_product_wide_settings() -> No
 
 def test_release_verifier_uses_its_existing_pytest_run_for_one_coverage_report() -> None:
     script = (ROOT / "scripts" / "verify-release.sh").read_text()
-    run = 'coverage run -m pytest "${pytest_args[@]}"'
-    report = 'coverage xml -o "$proof/coverage.xml"'
-    assert script.count("coverage run -m pytest") == 1, "reuse the one full release suite"
-    assert script.count("coverage xml") == 1, "write one report for this isolated run"
+    run = '-m pytest --cov --cov-report="xml:$proof/coverage.xml" "${pytest_args[@]}"'
+    assert script.count(run) == 1, "reuse one full release suite under coverage"
+    assert script.count("--cov-report=") == 1, "write one report for this isolated run"
+    assert 'pytest_args=(-q -n auto --dist worksteal "--junitxml=$proof/tests.xml")' in script
     assert 'pytest_args+=(-m "not needs_recognizer")' in script
     assert " pytest -q " not in script, "run both selections under coverage"
     assert run in script
-    assert report in script
-    assert script.index(run) < script.index(report)
 
 
 def test_codecov_policy_keeps_project_informational_and_patch_at_eighty() -> None:
