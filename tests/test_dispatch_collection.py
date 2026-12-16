@@ -76,3 +76,15 @@ def test_editorial_review_gate_row_is_present() -> None:
         "tests/test_editorial_review_gate.py",
     ):
         assert marker in text, f"AGENTS.md rule table must name {marker}"
+
+
+def test_pr_watch_budget_row_is_present() -> None:
+    """2026-12-16: PR #47 waited >30m on a 25m macOS ci job without a watch cap."""
+    text = _agents_text()
+    for marker in (
+        "600s",
+        "scripts/pr_watch_budget.py",
+        "unwatch_pull_request",
+        "tests/test_pr_watch_budget.py",
+    ):
+        assert marker in text, f"AGENTS.md rule table must name {marker}"
