@@ -11,8 +11,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 
-from map_sample import CHECKOUT, hostile_map, large_map, shop_map  # noqa: E402
 from explico.presentation.render_map import render_map  # noqa: E402
+from map_sample import CHECKOUT, hostile_map, large_map, shop_map  # noqa: E402
 
 OUT = ROOT / "artifacts" / "dev" / "maps"
 VIEWPORT = {"width": 1440, "height": 900}

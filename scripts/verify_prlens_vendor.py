@@ -117,7 +117,9 @@ def test_update_refreshes_bundle_pin(tmp_path: Path) -> None:
     result = _revendor(stage, "--update")
 
     assert result.returncode == 0, result.stderr.decode()
-    lock = json.loads((stage / "src" / "explico" / "presentation" / "map_assets" / LOCK).read_text())
+    lock = json.loads(
+        (stage / "src" / "explico" / "presentation" / "map_assets" / LOCK).read_text()
+    )
     actual_bundle = _asset_sha(stage, BUNDLE)
     assert lock["bundle_sha256"] == actual_bundle
 

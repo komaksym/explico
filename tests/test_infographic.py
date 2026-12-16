@@ -231,7 +231,9 @@ def test_gate_invented_word_fails() -> None:
     brief = tiny_brief()
     reads = (
         read(
-            "Cart totals 2 files watermelon Infographic drawn by AI Words from explico", "psm-3", 90.0
+            "Cart totals 2 files watermelon Infographic drawn by AI Words from explico",
+            "psm-3",
+            90.0,
         ),
         read("Cart totals 2 files Infographic drawn by AI Words from explico", "psm-11"),
     )

@@ -19,7 +19,16 @@ SENTINEL_TOKEN = "ghp_TESTSENTINEL9x8y7z"
 
 def test_installed_skill_reports_the_three_product_outputs(tmp_path: Path) -> None:
     installed = subprocess.run(
-        [sys.executable, "-m", "explico.cli", "skill", "install", "claude", "--dest", str(tmp_path)],
+        [
+            sys.executable,
+            "-m",
+            "explico.cli",
+            "skill",
+            "install",
+            "claude",
+            "--dest",
+            str(tmp_path),
+        ],
         capture_output=True,
         text=True,
         check=False,
