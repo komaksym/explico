@@ -51,7 +51,9 @@ def page_brief(lines: list[str]) -> gate.InfographicBrief:
     )
 
 
-def render_lines_png(lines: list[str], path: Path, font: str = "Georgia,serif") -> Path:
+def render_lines_png(
+    lines: list[str], path: Path, font: str = "Georgia,'Liberation Serif',serif"
+) -> Path:
     from playwright.sync_api import sync_playwright
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -82,7 +84,7 @@ def render_html_png(
 
     path.parent.mkdir(parents=True, exist_ok=True)
     style = (
-        "body{margin:0;background:#fff;color:#111;font:44px Georgia,serif;letter-spacing:2px}"
+        "body{margin:0;background:#fff;color:#111;font:44px Georgia,'Liberation Serif',serif;letter-spacing:2px}"
         ".n{position:absolute;display:flex;align-items:center;justify-content:center}"
         ".b{border:4px solid #1d4ed8;border-radius:12px;background:#eef4ff}"
         ".f{background:#dbeafe}"
