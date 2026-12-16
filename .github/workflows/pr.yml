@@ -24,7 +24,7 @@ jobs:
       pull-requests: read
 
   ci:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
       contents: read
@@ -41,7 +41,9 @@ jobs:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install media, OCR and speech tools
-        run: brew install ffmpeg tesseract espeak-ng
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg tesseract-ocr espeak-ng
       - name: Sync dependencies with video extra
         run: uv sync --frozen --extra video
       - name: Install Playwright Chromium

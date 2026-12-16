@@ -96,10 +96,12 @@ class KokoroBackend(Backend):
         if self._pipe is None:
             from kokoro import KPipeline  # type: ignore
 
-            os.environ.setdefault("ESPEAK_DATA_PATH", "/opt/homebrew/share/espeak-ng-data")
-            os.environ.setdefault(
-                "PHONEMIZER_ESPEAK_LIBRARY", "/opt/homebrew/lib/libespeak-ng.dylib"
-            )
+            if Path("/opt/homebrew/share/espeak-ng-data").exists():
+                os.environ.setdefault("ESPEAK_DATA_PATH", "/opt/homebrew/share/espeak-ng-data")
+            if Path("/opt/homebrew/lib/libespeak-ng.dylib").exists():
+                os.environ.setdefault(
+                    "PHONEMIZER_ESPEAK_LIBRARY", "/opt/homebrew/lib/libespeak-ng.dylib"
+                )
             self._pipe = KPipeline(lang_code=self.voice[0], repo_id="hexgrad/Kokoro-82M")
         return self._pipe
 
