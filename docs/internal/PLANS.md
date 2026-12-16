@@ -33,27 +33,27 @@ before bringing the later explainer and System View changes onto that base.
 - [ ] Reapply the explainer changes after the original trust split. Run the
   installed CLI through System View before promoting the resulting stack.
 
-# Study v3: three PRC artifacts and a study on the operator's own PRs, 2026-10-14
+# Study v3: three Explico artifacts and a study on the operator's own PRs, 2026-10-14
 
 ## Summary
 
 The first v2 reading showed four product defects and one study defect. The walkthrough repeats GitHub's header and once said 5/5 CI where GitHub showed 4/5. The interactive map copies PR Lens, which is the baseline aid. No study build attempted an infographic (run.json: status missing, attempts []), yet the aid still published. The HTML page only replays the video. The questions asked for line-level code detail in unfamiliar repos and languages.
-v3 ships PRC as three artifacts made from one storyboard: the infographic (high level: what changed in the system and why), the narrated video, and a clickable page that steps through the same scenes and opens each file and hunk. The walkthrough and map are removed. A build without a gated infographic fails.
-The study uses the operator's own repos (komaksym), Python only, agent PRs from the last month. The operator reports no PR reading in the last month. Project familiarity can still differ; each reading records prior exposure. Pairs come from one repo with similar size; a coin picks the PRC side. Questions ask what the agent actually did, what could break, and whether to merge. Answer keys cite the pinned source and original diff. The v2 study is archived with its data.
+v3 ships Explico as three artifacts made from one storyboard: the infographic (high level: what changed in the system and why), the narrated video, and a clickable page that steps through the same scenes and opens each file and hunk. The walkthrough and map are removed. A build without a gated infographic fails.
+The study uses the operator's own repos (komaksym), Python only, agent PRs from the last month. The operator reports no PR reading in the last month. Project familiarity can still differ; each reading records prior exposure. Pairs come from one repo with similar size; a coin picks the Explico side. Questions ask what the agent actually did, what could break, and whether to merge. Answer keys cite the pinned source and original diff. The v2 study is archived with its data.
 No push, PR or publication without explicit approval (D21).
 
-- [x] A1. Remove the walkthrough, the map and the card from PRC output, docs and skill (worker A; study-aid kit changes belong to worker B). Done in 44dff6c and 1e42273: `prc map` deleted; `map.html`, `doc.html`, `card.html` and `card.png` no longer written; the comment and infographic brief carry no file-count or CI summary; `PRODUCT_OUTPUTS` is video.mp4, page.html, infographic.png. Release and eval checks follow in 329c67e.
+- [x] A1. Remove the walkthrough, the map and the card from Explico output, docs and skill (worker A; study-aid kit changes belong to worker B). Done in 44dff6c and 1e42273: `explico map` deleted; `map.html`, `doc.html`, `card.html` and `card.png` no longer written; the comment and infographic brief carry no file-count or CI summary; `PRODUCT_OUTPUTS` is video.mp4, page.html, infographic.png. Release and eval checks follow in 329c67e.
 - [x] A2. One storyboard drives the video and the clickable page. Done in ae9f77e: `explainer/page.py` renders `page.html` from the video's board and engine: a 16:9 dark stage with one scene at a time, Play/Pause on the video's own narration, Previous/Next, scene strip, arrow and space keys, auto-advance at scene end, code regions that open a hunk panel with the local diff and a PR files link (`#diff-<sha256(path)>R<line>`), a one-line collapsed Not covered summary, and the infographic one click away. Browser proof (d9040c0, `scripts/verify_page.py`, isolated headless agent-browser over local HTTP): PASS, 10 states, all screenshot hashes differ; play advanced narration 0.37 to 1.59 s; report and screenshots in `artifacts/v3-proof/` proof directory `browser/`.
-- [x] A3. Infographic required: the build fails without a gated, published infographic (11a9309, `InfographicMissingError`). Proven on the v3 proof PR in `artifacts/v3-proof/`: rebuilt through `prc explain --voice kokoro --infographic <candidate>`, exit 0, the baoyu-infographic candidate passed the gate and is published byte-identical; the Parakeet listening gate passed on the rebuilt video with no lost names. Full suite 1002 passed, 0 skipped; ruff, format and mypy clean; `uv build` succeeds. Limit: the brief depends on git sources; with a git cache the brief gains docstring nodes and this candidate fails as invented.
+- [x] A3. Infographic required: the build fails without a gated, published infographic (11a9309, `InfographicMissingError`). Proven on the v3 proof PR in `artifacts/v3-proof/`: rebuilt through `explico explain --voice kokoro --infographic <candidate>`, exit 0, the baoyu-infographic candidate passed the gate and is published byte-identical; the Parakeet listening gate passed on the rebuilt video with no lost names. Full suite 1002 passed, 0 skipped; ruff, format and mypy clean; `uv build` succeeds. Limit: the brief depends on git sources; with a git cache the brief gains docstring nodes and this candidate fails as invented.
 - [x] B1. Candidate pool: komaksym Python agent PRs from the last month with genuine Lens comments at the pinned head; 3 pairs plus 1 practice pair, same repo, similar size.
 - [x] B2. Frozen questions and answer keys, 3 per PR, review level, checked by a second model. GLM reviewed all 24 questions. Its one remaining anchor mismatch was fixed in b9f0709. Current captured original diffs match the candidate revisions.
 - [x] A4. Bind high-level infographics to cited storyboard flow, including test-only changes. Two candidate designs and independent review fixes are recorded in .audit/study-v3-storyflow.md. Four endpoint/label defects now fail before drawing. Final normalization review passed all 14 regression cases.
-- [x] B3. V2 is preserved with file hashes. Eight matching-revision Lens CI captures and PRC sets are built. Three scored pairs and one separate practice pair are sealed. Rebuilding the outro kept the original questions and assignment seeds. Hosted Lens interactive maps require separate sign-in; captured Lens CI diagrams work locally. GitHub comments and original PR visuals can expose other aids; these limits are disclosed in the seal.
+- [x] B3. V2 is preserved with file hashes. Eight matching-revision Lens CI captures and Explico sets are built. Three scored pairs and one separate practice pair are sealed. Rebuilding the outro kept the original questions and assignment seeds. Hosted Lens interactive maps require separate sign-in; captured Lens CI diagrams work locally. GitHub comments and original PR visuals can expose other aids; these limits are disclosed in the seal.
 - [ ] B4. Button-level end-to-end pass on a copy of the sealed study, supervised handoff of the live hub, browser screenshots.
 
 Throughput checkpoint:
 - Blocking first steps: A3 and B1 are independent; B3 waits for A1 to A3.
-- Independent workstreams: worker A owns src/prc/presentation, src/prc/explainer, pipeline.py, evaluation/assets.py and the PRC skill; worker B owns study selection, questions, kit and session code and artifacts/paired-study.
+- Independent workstreams: worker A owns src/explico/presentation, src/explico/explainer, pipeline.py, evaluation/assets.py and the Explico skill; worker B owns study selection, questions, kit and session code and artifacts/paired-study.
 - Shared mutable state: separate worktrees and branches; the parent merges A into B before B3.
 - Smallest safe decomposition: A1, A2, A3 as one branch; B1, B2 first, then B3, B4 after the merge.
 
@@ -63,14 +63,14 @@ Throughput checkpoint:
 
 The published step 1 infographics are stacks of text boxes. Baoyu drew real diagrams, but the OCR gate rejected them. Icon shapes read as letters ("Q", "J", "EN"), one of four reads saw "42" where the image says "12", and the page-level read order mixed wrapped lines from neighboring columns. My prompts then banned icons, arrows and columns, and SKILL.md told agents to "use simple panels".
 This step gives the artist real structure to draw and makes the gate judge position-aware evidence.
-Measured on the 10 existing candidates: pixel measures of "is this a diagram" (edge density, saturation, thin strokes, connected objects) did not separate text cards from diagrams. A connector between two named boxes did: text cards scored 0 to 0.03. So the diagram check tests arrows between related brief lines, which PRC knows from the code.
+Measured on the 10 existing candidates: pixel measures of "is this a diagram" (edge density, saturation, thin strokes, connected objects) did not separate text cards from diagrams. A connector between two named boxes did: text cards scored 0 to 0.03. So the diagram check tests arrows between related brief lines, which Explico knows from the code.
 No push, PR or publication without explicit approval (D21).
 
 - [x] M1. Structure brief. `infobrief` adds node lines and relations. Calls come from map.json edges added or removed by the PR (production source to target, plus a "N new tests" node). Go call-to-error mappings require the complete pinned head source, with comments and strings excluded. Changed Python docstring summaries parsed from complete pinned base/head files give a before/after pair explicitly labeled as documentation. Board text cannot create relationships. Chips shrink to make room inside MAX_WORDS. brief.json records relations and layout rules. Done: the Look rows go before the headline is cut, and a brief that mixes calls with other arrows uses the legend "Arrows into code names show new calls".
-- [x] M2. Gate geometry. OcrWord keeps its box. Brief lines may be covered inside one spatial region (words grouped into text lines, text lines into stacked blocks), as well as in the page stream. An unknown token is a misread when most other reads see an allowed token at the same place. Unknown non-digit tokens of one or two characters need three reads at one place. Unplaced or digit tokens stay strict. Done: on the 10 old candidates the gate now passes the 8 that are drawn correctly and fails the 2 real misspellings ("pnc" for "prc", "onCComplete"). One letter alone on its line, or much taller than its neighbors, counts as an icon. Words every read sees at one place still fail. 3 of the 5 stored session images pass; the other 2 miss lines that no read finds.
-- [x] M3. Diagram check. For each relation, PRC finds both line boxes and needs a continuous drawn line across the gap between them, with plain canvas on both sides. A brief with relations fails as "flat" when no relation is drawn. Thresholds are calibrated on rendered test images and on new candidates. Done: pixels come from ffmpeg. Ink is dark or strongly colored pixels outside confident words, with gaps up to about 8 px closed. A relation is drawn when one ink component touches both node boxes and either runs at least 1.5 text heights across the gap along the joining axis, or crosses the center segment twice. This proves visible connecting ink only. It does not prove arrow direction, arrowheads, or correct endpoints; a crossed-path reviewer probe passed. Human image inspection remains required. Calibration: 9 rendered scenes (straight, vertical, elbow, bare text pass; one panel, no arrow, flat panels, touching border, bordered rows fail), the shop diagram and its flat twin, and 19 real pairs from the old candidates all give the expected answer. Border bands measure 4 to 16 px; real connectors measure 108 px or more, or cross twice. Pairs that join only through a central picture do not count.
+- [x] M2. Gate geometry. OcrWord keeps its box. Brief lines may be covered inside one spatial region (words grouped into text lines, text lines into stacked blocks), as well as in the page stream. An unknown token is a misread when most other reads see an allowed token at the same place. Unknown non-digit tokens of one or two characters need three reads at one place. Unplaced or digit tokens stay strict. Done: on the 10 old candidates the gate now passes the 8 that are drawn correctly and fails the 2 real misspellings ("pnc" for "explico", "onCComplete"). One letter alone on its line, or much taller than its neighbors, counts as an icon. Words every read sees at one place still fail. 3 of the 5 stored session images pass; the other 2 miss lines that no read finds.
+- [x] M3. Diagram check. For each relation, Explico finds both line boxes and needs a continuous drawn line across the gap between them, with plain canvas on both sides. A brief with relations fails as "flat" when no relation is drawn. Thresholds are calibrated on rendered test images and on new candidates. Done: pixels come from ffmpeg. Ink is dark or strongly colored pixels outside confident words, with gaps up to about 8 px closed. A relation is drawn when one ink component touches both node boxes and either runs at least 1.5 text heights across the gap along the joining axis, or crosses the center segment twice. This proves visible connecting ink only. It does not prove arrow direction, arrowheads, or correct endpoints; a crossed-path reviewer probe passed. Human image inspection remains required. Calibration: 9 rendered scenes (straight, vertical, elbow, bare text pass; one panel, no arrow, flat panels, touching border, bordered rows fail), the shop diagram and its flat twin, and 19 real pairs from the old candidates all give the expected answer. Border bands measure 4 to 16 px; real connectors measure 108 px or more, or cross twice. Pairs that join only through a central picture do not count.
 - [x] M4. Prompt rules and SKILL.md. Remove the "simple panels" fallback. Ask for nodes in separate boxes joined by straight arrows, icons allowed without letters or digits.
-- [x] M5. Regenerate the three acceptance infographics with baoyu-infographic, gate them through prc explain, and view every candidate. Seven saved-prompt candidates were generated and viewed directly. The final installed wheel publishes librarysync-98 candidate-03, em-5756 candidate-02 and swarm-116 candidate-02 from acceptance/infographic-final-v3. Their exact phrase, numeric and connecting-ink checks pass. The librarysync before/after pair quotes documentation. Icons remain allowed globally; these candidates use labels and solid arrows. Arrow directions and endpoints were inspected directly.
+- [x] M5. Regenerate the three acceptance infographics with baoyu-infographic, gate them through explico explain, and view every candidate. Seven saved-prompt candidates were generated and viewed directly. The final installed wheel publishes librarysync-98 candidate-03, em-5756 candidate-02 and swarm-116 candidate-02 from acceptance/infographic-final-v3. Their exact phrase, numeric and connecting-ink checks pass. The librarysync before/after pair quotes documentation. Icons remain allowed globally; these candidates use labels and solid arrows. Arrow directions and endpoints were inspected directly.
 - [x] M6. Rebuild the acceptance outputs and verify the current hub, walkthroughs, local comment previews and videos in a real browser with screenshots. run-RY6ccP verifies fb4d2c5: lint, format, typecheck, 989 tests with zero skips, wheel/sdist build and installed-wheel smoke passed. The package cache started empty; Chromium and Kokoro weights were reused. All three packets use that wheel, preserve their original revisions and pass infographic and calibrated Parakeet listening gates. Current output hashes match browser-check.json; acceptance/verification.json verifies Git lines, briefs, published image bytes and outputs. Agent-browser hub evidence is acceptance/hub-browser-fb4d2c5. Comments were previewed locally; nothing was posted to GitHub. See .audit/step1b-completion.md for scope and limits.
 
 # Step 1: Kokoro voice, gated infographic and PR Lens map, 2026-10-10
@@ -79,8 +79,8 @@ No push, PR or publication without explicit approval (D21).
 
 Make the acceptance explanations sound and look like the intended product before any study seal.
 Kokoro narrates every video, and release checks fail without it.
-Each PR gets one AI-drawn infographic. PRC writes its words, and an OCR gate decides whether it is published.
-The map is rebuilt on the MIT PR Lens renderer. PRC keeps its player, drawer and hooks.
+Each PR gets one AI-drawn infographic. Explico writes its words, and an OCR gate decides whether it is published.
+The map is rebuilt on the MIT PR Lens renderer. Explico keeps its player, drawer and hooks.
 The three acceptance PRs are rebuilt, checked in a real browser and checked by listening to each video.
 Design: .audit/step1-design.md. Push, PR, license, package name and publication stay unapproved.
 
@@ -102,12 +102,12 @@ Design: .audit/step1-design.md. Push, PR, license, package name and publication 
   - [x] Machine listening replaces direct listening, per the user on 2026-10-11. S9 closed it: all three rebuilt videos pass the Parakeet gate, and Whisper base agrees. Evidence: acceptance/listening/results.md.
 - [x] S8. Docs, decisions, trail and local commits. Human acceptance stays with the user. .audit/step1-requirement-audit.md keeps direct listening open.
 - [x] S9. Spoken-text normalization with a pronunciation gate. Added to the goal by the user on 2026-10-11.
-  - [x] Before Kokoro runs, PRC rewrites code tokens into speakable words. Examples: s2e3 becomes "S 2 E 3", ErrNotExist becomes "error not exist", next_episode.py becomes "next episode dot P Y", and camelCase and snake_case split into words. Captions keep the code. Commits 6736af2 and ea3d1da.
-  - [x] `prc listen` transcribes the narration and checks that every code token is heard as many times as it is said. It writes listening.json with the engine, model and version.
+  - [x] Before Kokoro runs, Explico rewrites code tokens into speakable words. Examples: s2e3 becomes "S 2 E 3", ErrNotExist becomes "error not exist", next_episode.py becomes "next episode dot P Y", and camelCase and snake_case split into words. Captions keep the code. Commits 6736af2 and ea3d1da.
+  - [x] `explico listen` transcribes the narration and checks that every code token is heard as many times as it is said. It writes listening.json with the engine, model and version.
   - [x] The gate checks itself on each run. Planted good and bad versions of the same tokens, in the same voice, must pass and fail.
   - [x] Use the best recognizer available. Parakeet through Muesli's muesli-cli comes first, at the user's preference. Whisper base is the fallback. Clips are resampled to 16 kHz mono for Parakeet (a864203).
   - [x] verify-release.sh fails when any code token is lost or the controls fail (012649e). Run artifacts/release/verify/run-Zi9CUJ passed from an empty cache: 878 tests, 0 skipped, Parakeet listening passed.
-  - [x] Rebuild the three acceptance videos and pass the gate. The first rebuild lost find_next_episode ("fine next episode") and ReadComposeError ("red compose error"). dae9737 pauses after the first word of a code name and respells read as "reed"; the gate still expects the written words. run-Bkni85 at dae9737 passed verify-release.sh from an empty cache: 884 tests, 0 skipped. Its wheel rebuilt all three videos, and each passed `prc listen` with Parakeet (16 of 16 code-name mentions, controls passed). Whisper base also heard all 16.
+  - [x] Rebuild the three acceptance videos and pass the gate. The first rebuild lost find_next_episode ("fine next episode") and ReadComposeError ("red compose error"). dae9737 pauses after the first word of a code name and respells read as "reed"; the gate still expects the written words. run-Bkni85 at dae9737 passed verify-release.sh from an empty cache: 884 tests, 0 skipped. Its wheel rebuilt all three videos, and each passed `explico listen` with Parakeet (16 of 16 code-name mentions, controls passed). Whisper base also heard all 16.
   - [x] Update acceptance.md, index.html, listening/results.md and verification.json with the gate verdicts. agent-browser rechecked the hub, inline infographics, video playback, walkthroughs, map drawers and tours: acceptance/hub-browser-dae9737. Only audio and timings changed; map, card, comment and infographic files are byte-identical to the be2e7fa build.
   - Known limit: the E2E listening test skips without Muesli or openai-whisper, and the release run rejects skips. A release machine therefore needs Muesli (or openai-whisper) installed.
 
@@ -132,7 +132,7 @@ Human acceptance remains pending. The final record closes the machine work in T7
 - [x] T4. Prove clean-cache installation and verification; run full lint, typecheck, tests and build.
   Evidence: artifacts/release/verify/run-uVHho9 at 548d8ab. 812 tests passed with 0 failures, errors or skips from an empty uv cache.
   Ruff, formatting, mypy and build passed. The installed wheel produced all five outputs outside source with no browser errors.
-- [x] T5. Preserve three original PR diffs and PRC outputs at matching base and head commits for acceptance.
+- [x] T5. Preserve three original PR diffs and Explico outputs at matching base and head commits for acceptance.
   Evidence: artifacts/trustworthiness/2026-10-09/acceptance, rebuilt with the 548d8ab wheel and checked in Chromium.
   Each original diff matches its pinned revisions. All five outputs and actual MP4 playback passed.
   Vercel agent-browser clicked all 35 local links and saved screenshots. All 35 passed.
@@ -159,7 +159,7 @@ Done predicate. Each assessment defect has a passing regression result or a test
 All output formats must use consistent facts and explicit coverage limits.
 Board checks must reject render-invalid input before encoding. Browser and video checks must save screenshots.
 An installed wheel must produce the offline example outside the source checkout with a fresh package cache.
-Each acceptance case binds its original diff and PRC output to the same base and head commits.
+Each acceptance case binds its original diff and Explico output to the same base and head commits.
 Human acceptance remains open until the user supplies it. The milestone does not authorize publication.
 
 Throughput checkpoint. The parent owns contracts, shared facts, integration, live captures and acceptance artifacts.
@@ -175,7 +175,7 @@ The rendering worker owns D7 and D9 to D13. The packaging worker owns D14 and D1
 ## Summary
 
 Build a usable solo evaluation. Each test has two similar distinct unseen PRs.
-One PR uses GitHub plus genuine Coldtea PR Lens CI output. The other uses GitHub plus PRC.
+One PR uses GitHub plus genuine Coldtea PR Lens CI output. The other uses GitHub plus Explico.
 Each PR is read once. Default to three pairs, six PRs, with three frozen questions per PR.
 This is an exploratory pilot, not proof of general review speed or accuracy.
 Prebuild both tools; record preparation separately from the 20-minute reading deadline.
@@ -201,7 +201,7 @@ Throughput checkpoint:
 
 ## Summary
 
-Recover all PRC work into one verified local baseline. Preserve experiments and unique branch evidence. Determine GitHub identity from facts. Publish an honest product and verification status.
+Recover all Explico work into one verified local baseline. Preserve experiments and unique branch evidence. Determine GitHub identity from facts. Publish an honest product and verification status.
 
 - [x] Q1. Snapshot refs and pending work; classify branches, worktrees, and release changes.
 - [x] Q2. Reconcile retained changes and archive unrelated experiments without deletion.
@@ -217,7 +217,7 @@ The shared map is `.scratch/reconciliation/map.md`. Remote discovery does not bl
 
 ## Summary
 
-Create a Codex project skill at `.agents/skills/verify`. Drive PRC through the real CLI and generated browser pages. Reuse the existing fixture and Playwright dependency. Preserve all earlier release work.
+Create a Codex project skill at `.agents/skills/verify`. Drive Explico through the real CLI and generated browser pages. Reuse the existing fixture and Playwright dependency. Preserve all earlier release work.
 
 - [x] V1. Inspect commands, fixtures, browser controls, isolation, and repository sync rules.
 - [x] V2. Create the skill, five feature recipes, and an executable map driver.
@@ -232,12 +232,12 @@ Throughput checkpoint. Parent owns the skill and driver. One independent reviewe
 
 ### Summary
 
-Finish the automatic evidence and independent source review. Prepare three captured PRs for the user's final review. Compare the plain diff, PRC, and genuine available third-party review material. Record exact revisions, tool availability, time, answers, and familiarity. Repeated exposure is a learning effect; the comparison measures usefulness and incremental findings, not an unbiased speed ranking.
+Finish the automatic evidence and independent source review. Prepare three captured PRs for the user's final review. Compare the plain diff, Explico, and genuine available third-party review material. Record exact revisions, tool availability, time, answers, and familiarity. Repeated exposure is a learning effect; the comparison measures usefulness and incremental findings, not an unbiased speed ranking.
 
 - [x] J1. Recover durable readers and measurements; replace the missing reviewer.
 - [ ] J2. Finish fresh single-packet readers, grading, and current grounding audits.
 - [ ] J3. Fix confirmed defects and run final package checks.
-- [x] J4. Prepare PR12, PR16, and PR19 with fixed-revision plain diffs, PRC outputs, and authentic available comparison material.
+- [x] J4. Prepare PR12, PR16, and PR19 with fixed-revision plain diffs, Explico outputs, and authentic available comparison material.
 - [ ] J5. Verify the comparison artifacts and give the user the final human review.
 
 Confirmed blank-scene defect. Eight boards omit statistics and outro reveal cues. The engine correctly keeps uncued elements invisible, but the checker accepted them. Add rejection tests before changing validation. Preserve this scored run. Render corrected boards into a separate run and repeat affected C3/C4 reads.
@@ -274,7 +274,7 @@ Recheck the existing release candidate through its installed CLI. Audit acceptan
 
 Throughput checkpoint. The parent owns installed-package verification and integration. Two independent readers assess acceptance and distribution. Readers do not edit shared files. Further work follows their concrete findings. Audit evidence goes to `.audit/release-full-out.tsv`.
 
-The supplied handoff adds unfinished packet generation to the scope. Its earlier design chose self-contained reader inputs. The worker implements that design in `/private/tmp/prc-packet-work-20261007`, then the parent reviews and integrates it. New payloads exclude answer keys, raw HTML, maps, and videos. Frozen evaluation files remain unchanged.
+The supplied handoff adds unfinished packet generation to the scope. Its earlier design chose self-contained reader inputs. The worker implements that design in `/private/tmp/explico-packet-work-20261007`, then the parent reviews and integrates it. New payloads exclude answer keys, raw HTML, maps, and videos. Frozen evaluation files remain unchanged.
 
 The current verifier passed 495 tests, then failed while copying E2E files over read-only objects from an earlier attempt. A regression reproduces overwritten run logs. Each invocation now gets a fresh proof directory. `latest-success.txt` is written only after installed-wheel verification succeeds.
 
@@ -282,7 +282,7 @@ The deterministic grade replay records 275 disagreements across 410 non-free-tex
 
 ## Summary
 
-Prepare a reproducible release candidate for `prc explain`. Preserve existing product fixes and unrelated local experiments. Public publishing remains gated by D21 and the human evaluation in `docs/mvp/EVAL.md`.
+Prepare a reproducible release candidate for `explico explain`. Preserve existing product fixes and unrelated local experiments. Public publishing remains gated by D21 and the human evaluation in `docs/mvp/EVAL.md`.
 
 ## Release predicate
 
@@ -299,7 +299,7 @@ The release source archive contains only the package, build metadata, and public
 
 ## Baseline and throughput checkpoint
 
-Measured at HEAD `e2477d2` with existing dirty product fixes. The root verification command fails on untracked `jobqueue/`, `tests/test_jobqueue.py`, `analyzer.py`, and `cli.py`. These files are outside the prc package. The built source archive includes those experiments and `.claude/worktrees/`. Keep unrelated files unchanged. Verify the release in an isolated tracked-file copy and check the archive boundary explicitly.
+Measured at HEAD `e2477d2` with existing dirty product fixes. The root verification command fails on untracked `jobqueue/`, `tests/test_jobqueue.py`, `analyzer.py`, and `cli.py`. These files are outside the explico package. The built source archive includes those experiments and `.claude/worktrees/`. Keep unrelated files unchanged. Verify the release in an isolated tracked-file copy and check the archive boundary explicitly.
 
 Parent owns packaging tests, build configuration, and runtime checks. Parallel read-only agents own evaluation evidence and CLI architecture. After those findings, delegate documentation or evidence completion only across disjoint file sets. Historical records show repeated product fixes but do not prove three consecutive scored fix rounds. Preserve targets. Reconcile grades before any further tuning. Rigor is high because archive publication exposes files and the product makes code-grounding claims.
 
@@ -335,7 +335,7 @@ Run date: 2026-10-04. Authority: `CONTEXT.md`, `docs/design/architecture-checkpo
 
 ### Summary
 
-`prc map <PR>` turns one pull request into an interactive page and a 30-second video that show what the change does to the code's wiring. It works on any public GitHub PR, with no API key and no model calls. Every box and arrow comes from parsing the base and head code, and every one links to the diff lines behind it. The pitch is one sentence: "Your agent wrote 800 lines. Here's what it actually rewired, in 30 seconds, and no AI drew a single arrow."
+`explico map <PR>` turns one pull request into an interactive page and a 30-second video that show what the change does to the code's wiring. It works on any public GitHub PR, with no API key and no model calls. Every box and arrow comes from parsing the base and head code, and every one links to the diff lines behind it. The pitch is one sentence: "Your agent wrote 800 lines. Here's what it actually rewired, in 30 seconds, and no AI drew a single arrow."
 
 Why this replaces the text brief as the product:
 
@@ -347,7 +347,7 @@ The brief survives as overlay facts on the map: CI on the head commit, risky sur
 
 ### What one run produces
 
-`prc map --source <github:owner/repo#N | GitHub PR URL | fixture:name> --out artifacts/maps [--video]` writes `<out>/<snapshot short id>/` with these files:
+`explico map --source <github:owner/repo#N | GitHub PR URL | fixture:name> --out artifacts/maps [--video]` writes `<out>/<snapshot short id>/` with these files:
 
 - `map.json`, the `ChangeMap` below;
 - `index.html`, one self-contained offline page with no CDN and no network;
@@ -363,10 +363,10 @@ It prints JSON with the paths and the counts.
 - **Edges.** Edges are curves. An added call is green with a flowing dash. A removed call is red and dashed. A kept call is thin grey. A call matched only by name is dotted, and the legend says so.
 - **Interaction.** Click a node to open a drawer with that symbol's diff, its callers, its callees and the tests that reference it. Hover dims everything but the node's neighbors. Pan and zoom work.
 - **Tour.** "Play" walks the computed steps. The camera eases between nodes, everything else dims under a spotlight, and a caption sits in the lower third. Arrow keys and space step through it.
-- **Video hook.** `window.prcTour = {duration, seek(t)}` renders the exact frame at time `t`. Normal playback calls `seek` from `requestAnimationFrame`. Video export steps `seek` frame by frame, so no frame is dropped.
+- **Video hook.** `window.explicoTour = {duration, seek(t)}` renders the exact frame at time `t`. Normal playback calls `seek` from `requestAnimationFrame`. Video export steps `seek` frame by frame, so no frame is dropped.
 - **Brand line.** The footer of every screenshot says "PR map · computed from the code, no AI drew this".
 
-### Data shape (`src/prc/changemap.py`)
+### Data shape (`src/explico/changemap.py`)
 
 `ChangeMap(pr, url, title, author, base_sha, head_sha, brief, files, symbols, edges, tour)`:
 
@@ -425,8 +425,8 @@ It prints JSON with the paths and the counts.
 ### Milestones
 
 - **M0 (blocking, lead).** This plan, `changemap.py` types, the `shop` fixture (a Python and TSX shop with an added function, a modified caller, a deleted function, a removed call, a new test, and a CI workflow edit the body does not mention), and `tests/test_e2e_map.py`, written first. The E2E test fails until M1 and M2 land.
-- **M1 (domain, delegate A, `map-domain`).** Owns `src/prc/codegraph.py` (registry, parse, definitions, calls, imports, resolution), the `build_change_map` logic in `src/prc/changemap.py`, their unit tests, and the tree-sitter dependencies in `pyproject.toml`. Check: unit tests on the fixture repo and on hostile and edge inputs.
-- **M2 (presentation, delegate B, `map-view`).** Owns `src/prc/presentation/map_layout.py`, `src/prc/presentation/render_map.py` (page, inline CSS and JS, CSP hash, data block), `pipeline.run_map`, `prc map` in `cli.py` (including GitHub PR URLs), and their tests against a hand-built `ChangeMap`. Check: unit tests, plus screenshots of the sample page reviewed by the lead.
+- **M1 (domain, delegate A, `map-domain`).** Owns `src/explico/codegraph.py` (registry, parse, definitions, calls, imports, resolution), the `build_change_map` logic in `src/explico/changemap.py`, their unit tests, and the tree-sitter dependencies in `pyproject.toml`. Check: unit tests on the fixture repo and on hostile and edge inputs.
+- **M2 (presentation, delegate B, `map-view`).** Owns `src/explico/presentation/map_layout.py`, `src/explico/presentation/render_map.py` (page, inline CSS and JS, CSP hash, data block), `pipeline.run_map`, `explico map` in `cli.py` (including GitHub PR URLs), and their tests against a hand-built `ChangeMap`. Check: unit tests, plus screenshots of the sample page reviewed by the lead.
 - **M3 (lead).** Merge M1 and M2. The E2E passes. Run on real PRs from the corpus (Python and TS), check every drawn edge by hand on 5 PRs, and fix.
 - **M4 (video, delegate C).** `--video` through Playwright (an optional `video` extra) with frame-stepped `seek` capture and ffmpeg to `tour.mp4`, plus `card.png`. Check: an E2E that asserts duration, size and codec with ffprobe, run when the extra is installed.
 - **M5 (lead).** README "Try it in 10 seconds", a demo page and video from a real public agent PR, and draft tweet copy. Nothing is posted without the user.
@@ -441,7 +441,7 @@ Throughput checkpoint:
 
 ### M3 results (2026-10-04)
 
-M1 and M2 merged into `visual-map` (42d0320, 439a68f). The E2E passes, and the 6 browser tests pass outside the sandbox. Then `prc map` ran on the 19 corpus PRs that change Python, JS or TS. All 19 finished in 3 to 9 s each, GitHub fetch included, and every page loads with no console error.
+M1 and M2 merged into `visual-map` (42d0320, 439a68f). The E2E passes, and the 6 browser tests pass outside the sandbox. Then `explico map` ran on the 19 corpus PRs that change Python, JS or TS. All 19 finished in 3 to 9 s each, GitHub fetch included, and every page loads with no console error.
 
 - **Exact edges.** 820 drawn. 816 have a call of the target's name on a line of the source span. The other 4 are generic calls `f<T>(...)` (3) and one call through a re-export alias, all correct on inspection.
 - **Name edges.** 114 drawn, mostly false. Examples are `"".join(...)` to a repo method `join`, `db.execute(...)` to `_ScratchProof.execute`, `res.json()` to a top-level `json` in another file, and `fs.writeFile` (a CommonJS `require`) to a test helper. The true ones had a receiver named after its class or module (`cli_runner.invoke` to `EnvCliRunner.invoke`, `download.prepare` to `pushbutton_download.prepare`). Rule 4.4 now encodes that.
@@ -453,7 +453,7 @@ Next milestones, in parallel from `visual-map`:
 
 - **M3b domain (delegate D, `map-domain2`).** Rules 4, 6, 8 and 14 in `codegraph.py`, `changemap.py` and `gitutil.py`. The shop E2E keeps its counts, because `CartView -> total` is touched.
 - **M3c page (lead, `visual-map`).** Rules 7, 11, 12 and 13 in the layout, page script and styles, checked on screenshots of real PRs.
-- **M4 (delegate F, `map-video`).** As above. The video module injects its capture styles itself and reads only `window.prcTour` and stable element ids, so it does not edit the page assets.
+- **M4 (delegate F, `map-video`).** As above. The video module injects its capture styles itself and reads only `window.explicoTour` and stable element ids, so it does not edit the page assets.
 
 ### M3b, M3c and M4 results (2026-10-04)
 
@@ -462,7 +462,7 @@ All three landed on `visual-map` (merges 5371d38 and 6a671a7, page commits 316ce
 - **Name edges.** The 19-PR corpus now draws 100 name edges, against 114 before. Every receiver names its target's class or module (`serving.as_of_date` to `ServingDB`, `cli_runner.invoke` to `EnvCliRunner`, `config.*_rules` to `PolicyConfig`). The false matches from M3 are gone. Exact edges are 782 of 785 with a call line, and the 3 left are the known generic and re-export cases.
 - **Size.** Tours run 9 to 53 s, against 60 to 226 s before. Maps over 30 symbols use grouped rows and draw edges on hover only. The page opens at a legible zoom on the changed lane.
 - **Routing.** A test samples every route of four maps and fails if any point enters a card. Planted bugs (no passages, a channel through a test card) fail it.
-- **Video.** `prc map --video` on SFHacks2026#21 writes a 34 s 1920x1080 H.264 tour in about 85 s, at roughly 70 ms per frame. `card.png` is the page's opening view.
+- **Video.** `explico map --video` on SFHacks2026#21 writes a 34 s 1920x1080 H.264 tour in about 85 s, at roughly 70 ms per frame. `card.png` is the page's opening view.
 - **Open.** When a context lane splits into two columns (moonproject#216 has 20 callees), the edges to the second column bundle through the gaps of the first. They stay correct but look busy. The fix is a layout choice: allow taller context columns, or shrink context cards to one line.
 - **Prior art checked.** [code-review-graph](https://github.com/tirth8205/code-review-graph) (MIT, about 32k stars) builds a tree-sitter call graph of 30+ languages for MCP context, with a force-directed D3 view. It is a candidate language backend but brings MCP, fastmcp and watchdog as hard dependencies, and it graphs a working tree, not base against head. ELK's layered algorithm routes long edges through dummy nodes, as our router does. Inlining elkjs would move layout into the browser and add about 1.4 MB (unmeasured) for little gain at our graph sizes. Existing PR video tools narrate with an LLM over code slides. None computes the call wiring.
 
@@ -470,7 +470,7 @@ All three landed on `visual-map` (merges 5371d38 and 6a671a7, page commits 316ce
 
 ### Summary
 
-`prc brief` turns one pull request into one GitHub comment. Everything in it is computed from the diff, the PR description and the CI results, so it makes no model calls. It tells a reviewer of an agent-written PR four things in seconds:
+`explico brief` turns one pull request into one GitHub comment. Everything in it is computed from the diff, the PR description and the CI results, so it makes no model calls. It tells a reviewer of an agent-written PR four things in seconds:
 
 - how big the real change is once lockfiles and generated files are set aside;
 - whether CI passed on this exact commit;
@@ -488,9 +488,9 @@ Why this comes first (evidence in `reports/AI code comprehension last three mont
 
 ### Milestones
 
-- **B1.** `prc brief` on a fixture through the CLI, with the E2E test written first. Check: `artifacts/e2e/briefs/<id>/brief.md` is byte-identical on rerun, and verify passes.
+- **B1.** `explico brief` on a fixture through the CLI, with the E2E test written first. Check: `artifacts/e2e/briefs/<id>/brief.md` is byte-identical on rerun, and verify passes.
 - **B2.** Run it read-only on at least 20 public agent PRs (Copilot coding agent, Devin, Claude Code, Codex). Hand-check every flagged item to get precision per check type. Tighten or delete any check below 80% precision. Check: `artifacts/corpus/` holds the briefs and the precision table.
-- **B3.** A GitHub Action runs `prc brief` on `pull_request` and creates or updates one comment, found by its marker. It is built and tested locally. Installing it on any repository needs the user's go-ahead.
+- **B3.** A GitHub Action runs `explico brief` on `pull_request` and creates or updates one comment, found by its marker. It is built and tested locally. Installing it on any repository needs the user's go-ahead.
 - **B4.** Install it on the user's own repos, then offer it to maintainers. The signals are installs that stay, and comments saying it caught something. Every external message needs authorization.
 
 Deferred until B4 shows people want it:
@@ -501,7 +501,7 @@ Deferred until B4 shows people want it:
 
 ### B1 spec
 
-Data shape. The domain lives in `src/prc/brief.py`. It is pure and reads only `Acquisition`.
+Data shape. The domain lives in `src/explico/brief.py`. It is pure and reads only `Acquisition`.
 
 - `Brief(pr, title, head_sha, files, checks, mismatches, look_first)`
 - `FileChange(path, kind, added, removed, named, sensitive)`
@@ -509,7 +509,7 @@ Data shape. The domain lives in `src/prc/brief.py`. It is pure and reads only `A
 - `Mismatch(kind, quote, fact, subjects)`, where kind is `changed_claim_not_in_diff`, `symbol_claim_not_found`, `test_claim_vs_ci` or `tests_claim_no_test_files`. `fact` is our fixed sentence. Anything taken from the PR goes in `subjects`.
 - `Pointer(path, reason, lines)`
 
-File kinds and sensitive surfaces are ordered rule tables, not if-chains. The renderer is `src/prc/presentation/render_brief.py`. It sends every untrusted string (path, quote, title, check name) through one code-span helper, so PR content can never produce a mention, link, image or HTML. Output starts with the marker `<!-- prc-brief -->`. `pipeline.run_brief` and `prc brief --source … --out artifacts/briefs` write `<out>/<snapshot short id>/brief.md` and `brief.json`, then print JSON.
+File kinds and sensitive surfaces are ordered rule tables, not if-chains. The renderer is `src/explico/presentation/render_brief.py`. It sends every untrusted string (path, quote, title, check name) through one code-span helper, so PR content can never produce a mention, link, image or HTML. Output starts with the marker `<!-- explico-brief -->`. `pipeline.run_brief` and `explico brief --source … --out artifacts/briefs` write `<out>/<snapshot short id>/brief.md` and `brief.json`, then print JSON.
 
 Rules:
 
@@ -583,7 +583,7 @@ Premise finding: these agents did not misstate which files they changed. The bri
 
 ## TLDR
 
-1. Build the full MVP as a Python 3.12 package `prc` (stdlib + numpy for the protocol's PCG64) with one real entry point, the `prc` CLI, that turns a GitHub PR source into a published, hash-identified review view (overview, required infographic, evidence-adjacent claims, selected table/flow/prose artifacts) plus recorded reviewer decisions.
+1. Build the full MVP as a Python 3.12 package `explico` (stdlib + numpy for the protocol's PCG64) with one real entry point, the `explico` CLI, that turns a GitHub PR source into a published, hash-identified review view (overview, required infographic, evidence-adjacent claims, selected table/flow/prose artifacts) plus recorded reviewer decisions.
 2. Contracts implemented in code: Code Comparison Identity separate from per-check Verification Evidence Identity; Source Basis / Snapshot identities; Git-tree Change Surface Inventory (real `git`); Semantic Input Manifest; bounded 3-attempt timed capture with unknown-consistency; Claim Validation with mechanical vs model-assessed basis; many-to-many Coverage Ledger with closure falsification; inert presentation with URL/output checks; PublishedViewIdentity; atomic canonical publication; freshness reconciliation + local CAS decisions; solo evaluation protocol engine.
 3. Live GitHub: a real REST/`git` adapter implementing the same `PullRequestSource` contract is included but **unverified live** (no credentials were exercised). All development and E2E use clearly labelled deterministic local fixtures (real local git repos, fixture provider data, fixture model). Fixture behaviour is never reported as live verification.
 4. Models: the comprehension and validator model clients are protocol-typed. Only deterministic **fixture models** ship; they are labelled `fixture` in every artifact. No real LLM adapter is wired (deferred).
@@ -593,7 +593,7 @@ Premise finding: these agents did not misstate which files they changed. The bri
 ## High-Level Flow
 
 ```text
-prc review --source fixture:<name> | github:<owner/repo#N>
+explico review --source fixture:<name> | github:<owner/repo#N>
   │
   ▼ acquisition/  PullRequestSource.observe()  ──► capture.capture_bundle (≤3 attempts, drift check)
   │                                               └─ ObservationBundle {resources, interval, consistency}
@@ -623,7 +623,7 @@ evaluation/  protocol.py (assignment, roster seal) → scoring.py → analysis.p
 - [x] M5 Presentation: typed document, inert HTML/SVG/table/prose renderers, URL policy, output validator, infographic always; hostile markup/URL tests per renderer; relation direction + epistemic-state preservation.
 - [x] M6 Publication + reviewer state + freshness: PublishedViewIdentity, sqlite atomic canonical key, freshness reconcile (match/stale/unknown + deadline), CAS decisions.
 - [x] M7 Evaluation engine: assignment, three-item instrument scoring, fallback, PCG64 bootstrap, adverse/favorable scenarios, decision rule. Acceptance examples from the protocol as tests. (Delegated to a subagent; reviewed by me.)
-- [x] M8 CLI + E2E: `prc review|decide|status|eval-analyze`; E2E test through CLI ending in `artifacts/e2e/` repeatable artifact.
+- [x] M8 CLI + E2E: `explico review|decide|status|eval-analyze`; E2E test through CLI ending in `artifacts/e2e/` repeatable artifact.
 - [x] M9 Independent validation by a fresh-context agent (finite: one pass, fix confirmed defects), docs (README), final verify: ruff, mypy --strict, pytest, build.
 
 ## Review hub methods, 2026-10-11
@@ -714,17 +714,17 @@ Collect coverage from the existing isolated release test run. Upload its XML rep
 ## Throughput checkpoint
 
 - Blocking first steps. Inspect current workflows, the existing music-saver coverage PR, and rulesets before edits.
-- Independent workstreams. PRC reporting and shared ruleset support use separate writing worktrees. The parent investigates music-saver and owns live ruleset writes.
+- Independent workstreams. Explico reporting and shared ruleset support use separate writing worktrees. The parent investigates music-saver and owns live ruleset writes.
 - Shared mutable state. Each writer owns one checkout. The parent applies remote settings after integration.
-- Smallest safe decomposition. Reuse PRC's existing release test run. Do not add a second full test suite.
+- Smallest safe decomposition. Reuse Explico's existing release test run. Do not add a second full test suite.
 
 ---
 
-# PRC output v5, 2026-10-15
+# Explico output v5, 2026-10-15
 
 ## Summary
 
-Rebuild the PRC output after the operator's v4 review of linkedin-mdp #33. One five-color key for infographic, video and page. Every page reference links to its GitHub line. The page explains every changed unit, including CI steps and tests. Videos stay at 150 s or less. Opus 5.5 authors three PRs (linkedin-mdp #5, linkedin-automation #22, leads-discovery #43); a judge labels every claim; the notes hub serves the result with per-PR cost. Report: `artifacts/output-v5/REPORT.md` (local, gitignored).
+Rebuild the Explico output after the operator's v4 review of linkedin-mdp #33. One five-color key for infographic, video and page. Every page reference links to its GitHub line. The page explains every changed unit, including CI steps and tests. Videos stay at 150 s or less. Opus 5.5 authors three PRs (linkedin-mdp #5, linkedin-automation #22, leads-discovery #43); a judge labels every claim; the notes hub serves the result with per-PR cost. Report: `artifacts/output-v5/REPORT.md` (local, gitignored).
 
 ## Milestones
 

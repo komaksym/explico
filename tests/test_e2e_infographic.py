@@ -12,8 +12,8 @@ from typing import Any
 
 import pytest
 
-from prc.presentation import infographic as gate
-from prc.tones import TONES
+from explico.presentation import infographic as gate
+from explico.tones import TONES
 
 ROOT = Path(__file__).resolve().parents[1]
 PROOF = ROOT / "artifacts" / "e2e" / "infographic"
@@ -28,7 +28,7 @@ LINES = [
     "Risky surfaces",
     "cart.py: external calls",
     "Direct test evidence found",
-    "Infographic drawn by AI. Words from PRC.",
+    "Infographic drawn by AI. Words from Explico.",
 ]
 
 ROLES: list[gate.Role] = [
@@ -365,7 +365,7 @@ def run_cli(cwd: Path, *argv: str) -> dict[str, Any]:
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
     done = subprocess.run(
-        [sys.executable, "-m", "prc.cli", *argv],
+        [sys.executable, "-m", "explico.cli", *argv],
         capture_output=True,
         text=True,
         cwd=cwd,
@@ -425,7 +425,7 @@ def brief_without_infographic(cwd: Path, board: Path = BOARD) -> Path:
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
     done = subprocess.run(
-        [sys.executable, "-m", "prc.cli", "explain", "--source", "fixture:shop",
+        [sys.executable, "-m", "explico.cli", "explain", "--source", "fixture:shop",
          "--board", str(board), "--voice", "none",
          "--store", str(cwd / "store"), "--out", str(cwd / "out")],
         capture_output=True,
@@ -583,7 +583,7 @@ def test_explain_publishes_first_passing_candidate(tmp_path: Path) -> None:
     assert checks[0]["sha256"] == hashlib.sha256(bad.read_bytes()).hexdigest()
 
     comment = (out / "comment.md").read_text()
-    assert "![Infographic drawn by AI. Words from PRC.](infographic.png)" in comment
+    assert "![Infographic drawn by AI. Words from Explico.](infographic.png)" in comment
     assert "![PR card](card.png)" not in comment
 
     doc = (out / "page.html").read_text()
@@ -597,11 +597,11 @@ def test_explain_publishes_first_passing_candidate(tmp_path: Path) -> None:
 def test_explain_without_infographic_fails_loudly(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from prc import pipeline
-    from prc.explainer import render as explain_render
-    from prc.fixture_source import FixtureSource
-    from prc.model import PrRef
-    from prc.verification import EligibilityPolicy
+    from explico import pipeline
+    from explico.explainer import render as explain_render
+    from explico.fixture_source import FixtureSource
+    from explico.model import PrRef
+    from explico.verification import EligibilityPolicy
 
     data = ROOT / "tests/data/explainer/maps/pr12.json"
     board = tmp_path / "board.json"
@@ -640,8 +640,8 @@ def test_explain_without_infographic_fails_loudly(
 def test_explain_cli_keeps_published_board_on_failed_rerun(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from prc.cli import main
-    from prc.explainer import render as explain_render
+    from explico.cli import main
+    from explico.explainer import render as explain_render
 
     monkeypatch.setattr(
         explain_render, "render", lambda *a, **kw: explain_render.Rendered(1, 1, [], [])
@@ -675,8 +675,8 @@ def test_explain_cli_keeps_published_board_on_failed_rerun(
 def test_explain_cli_publishes_grounded_board_without_relations(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from prc.cli import main
-    from prc.explainer import render as explain_render
+    from explico.cli import main
+    from explico.explainer import render as explain_render
 
     monkeypatch.setattr(
         explain_render, "render", lambda *a, **kw: explain_render.Rendered(1, 1, [], [])
@@ -712,7 +712,7 @@ def test_explain_rejects_bad_infographic_flag(tmp_path: Path) -> None:
     base = [
         sys.executable,
         "-m",
-        "prc.cli",
+        "explico.cli",
         "explain",
         "--source",
         "fixture:shop",

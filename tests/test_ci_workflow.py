@@ -78,7 +78,7 @@ def test_ci_workflow_supports_media_tests() -> None:
 
 def test_ci_workflow_avoids_duplicated_e2e() -> None:
     text = read_workflow()
-    assert "prc explain" not in text, (
+    assert "explico explain" not in text, (
         "workflow must not duplicate the CLI E2E owned by verify-release.sh"
     )
 

@@ -21,7 +21,7 @@ def test_coverage_is_a_development_dependency_with_product_wide_settings() -> No
         "coverage[toml] must remain development-only"
     )
     assert project["tool"]["coverage"]["run"] == {
-        "source": ["src/prc"],
+        "source": ["src/explico"],
         "relative_files": True,
     }, "coverage must include unimported product modules and emit relative paths"
 

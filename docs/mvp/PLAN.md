@@ -1,16 +1,16 @@
-# Build plan: the prc MVP, end to end
+# Build plan: the explico MVP, end to end
 
 ## Summary
 
-prc will turn one pull request into five outputs: a map, a narrated video, a written walkthrough, a PR card and a PR comment with a diagram. The user's own coding agent writes the story, and prc checks cited code and computed facts in it. The stages below take the working prototypes to an installable tool. Each stage ends in a check that you run and an output file that you look at. The last stage scores the tool on the 12 open `komaksym/linkedin-mdp` PRs with the evaluation in `EVAL.md`.
+explico will turn one pull request into five outputs: a map, a narrated video, a written walkthrough, a PR card and a PR comment with a diagram. The user's own coding agent writes the story, and explico checks cited code and computed facts in it. The stages below take the working prototypes to an installable tool. Each stage ends in a check that you run and an output file that you look at. The last stage scores the tool on the 12 open `komaksym/linkedin-mdp` PRs with the evaluation in `EVAL.md`.
 
 Read `docs/internal/START-HERE.md` and `DECISIONS.md` first. This plan does not repeat their reasons.
 
 ## What exists today (measured 2026-10-06)
 
-- **The `prc` package.** `main` is at `c54b960`. The verify command passes: ruff, format, mypy, 320 tests and build, in 2 min 44 s. Commands are `map`, `brief`, `review`, `status`, `decide` and `eval-analyze`.
-  - `prc map` parses base and head with tree-sitter. It writes `map.html` and `map.json`. With `--video`, it also writes a 30 s silent tour and `card.png`.
-  - `prc map` ran live on open PR 19 in 14 s and produced 311 changed symbols and 639 calls.
+- **The `explico` package.** `main` is at `c54b960`. The verify command passes: ruff, format, mypy, 320 tests and build, in 2 min 44 s. Commands are `map`, `brief`, `review`, `status`, `decide` and `eval-analyze`.
+  - `explico map` parses base and head with tree-sitter. It writes `map.html` and `map.json`. With `--video`, it also writes a 30 s silent tour and `card.png`.
+  - `explico map` ran live on open PR 19 in 14 s and produced 311 changed symbols and 639 calls.
 - **The explainer prototype** (`prototypes/explainer/`, its own git repo).
   - `check.py` validates a board against `map.json`.
   - `build.py` renders the board with Kokoro, Chromium and ffmpeg.
@@ -22,28 +22,28 @@ Read `docs/internal/START-HERE.md` and `DECISIONS.md` first. This plan does not 
 ## The target shape
 
 ```
-prc explain --source <PR URL | github:owner/repo#N | fixture:name>
+explico explain --source <PR URL | github:owner/repo#N | fixture:name>
             [--map map.json] [--board board.json] [--out artifacts/explain] [--voice kokoro|say|none]
   → <out>/<owner>-<repo>-<N>-<head12>/
       map.json  map.html  card.png  comment.md          (always)
       board.json  video.mp4  doc.html                   (with --board, after the check passes)
       run.json                                          (paths, counts, timings, versions)
 
-prc board guide                 prints BOARD.md
-prc board show  --source X [path ...]     the diff, with the ref a board uses on each line
-prc board find  --source X "needle" ...   refs of lines that contain the needle
-prc board check board.json --source X     exit 0 pass, exit 2 with one line per error
-prc board coverage board.json --source X  what the board covers and what it leaves out
-prc doctor                      checks ffmpeg, Chromium, the voice backend, espeak-ng, and whether a token is set (never its value)
-prc skill install claude|codex --dest <dir>   installs the board-writer skill for the user's agent
+explico board guide                 prints BOARD.md
+explico board show  --source X [path ...]     the diff, with the ref a board uses on each line
+explico board find  --source X "needle" ...   refs of lines that contain the needle
+explico board check board.json --source X     exit 0 pass, exit 2 with one line per error
+explico board coverage board.json --source X  what the board covers and what it leaves out
+explico doctor                      checks ffmpeg, Chromium, the voice backend, espeak-ng, and whether a token is set (never its value)
+explico skill install claude|codex --dest <dir>   installs the board-writer skill for the user's agent
 ```
 
-`--map` skips acquisition and uses a stored `map.json`. Use it when a board was written against an older head. `prc map` writes `index.html` today. `prc explain` copies the map page to `map.html` in its own folder and leaves `prc map` unchanged.
+`--map` skips acquisition and uses a stored `map.json`. Use it when a board was written against an older head. `explico map` writes `index.html` today. `explico explain` copies the map page to `map.html` in its own folder and leaves `explico map` unchanged.
 
 Package layout:
 
 ```
-src/prc/explainer/
+src/explico/explainer/
   check.py      from prototypes/explainer/check.py
   highlight.py  from spike/tokens.py and spike/keys.py split()
   diffrows.py   from spike/pairs.py and spike/wrap.py
@@ -52,9 +52,9 @@ src/prc/explainer/
   render.py     Chromium seek and ffmpeg, from build.py
   doc.py        doc.html
   assets/       engine.js, engine.css, doc.css, BOARD.md
-src/prc/presentation/card.py      the PR card
-src/prc/presentation/comment.py   comment.md and the Mermaid block
-src/prc/skill/SKILL.md            the board-writer skill
+src/explico/presentation/card.py      the PR card
+src/explico/presentation/comment.py   comment.md and the Mermaid block
+src/explico/skill/SKILL.md            the board-writer skill
 ```
 
 The names `presentation/build.py`, `presentation/check.py` and `presentation/doc.py` already exist for the older `review` command. Keep the explainer in its own `explainer/` package so that the names do not collide.
@@ -75,7 +75,7 @@ Stage 0 start ─┬─ Stage 1 questions (eval)  ──────────
 
 Stages 1 and 2 can run at the same time. Stages 4, 5, 6 and 7 can run at the same time in separate git worktrees after Stage 3 merges. Each parallel agent owns its own files. Merge one stage at a time and run the verify command after each merge.
 
-`prototypes/` is ignored by git, so a worktree does not contain it. In a worktree, call prototype tools by absolute path (`/Users/koval/dev/prc/prototypes/...`). No test under `tests/` may read `prototypes/`. Copy what a test needs into `tests/data/` and commit it first.
+`prototypes/` is ignored by git, so a worktree does not contain it. In a worktree, call prototype tools by absolute path (`/Users/koval/dev/explico/prototypes/...`). No test under `tests/` may read `prototypes/`. Copy what a test needs into `tests/data/` and commit it first.
 
 ---
 
@@ -110,9 +110,9 @@ Follow `docs/mvp/diff-scene.md` exactly. It works only inside `prototypes/explai
 
 ## Stage 3. Move the explainer into the package
 
-Goal: `prc explain --source fixture:shop --board tests/data/boards/shop.json --voice none` writes a video, and the verify command runs it.
+Goal: `explico explain --source fixture:shop --board tests/data/boards/shop.json --voice none` writes a video, and the verify command runs it.
 
-1. **Write the E2E test first.** `tests/test_e2e_explain.py` drives the `prc` entry point on `fixture:shop`.
+1. **Write the E2E test first.** `tests/test_e2e_explain.py` drives the `explico` entry point on `fixture:shop`.
    - First write `tests/data/boards/shop.json` by hand from the shop fixture, following `BOARD.md`. Use one scene of each type: title, groups, diff, list, stats and outro. A fixture's `map.json` has `url: null`. Today the outro crashes on it (`build.py` line 184, `m["url"].removeprefix`). The outro and the doc links must show `pr` when `url` is null.
    - The test asserts these things:
      - the exit code is 0;
@@ -121,29 +121,29 @@ Goal: `prc explain --source fixture:shop --board tests/data/boards/shop.json --v
      - `run.json` lists the board check as passed.
    - It copies the output to `artifacts/e2e/explain/`. It skips when ffmpeg or Playwright is missing, like `tests/test_map_video.py`.
    - **Test data.** Copy into `tests/data/explainer/` and commit: the PR 12 and PR 17 `map.json` files (paths in `eval/corpus/linkedin_mdp_open.json`), the prototype boards that the tests use, and the base and head blobs of each file that the highlighter tests read (export them with `git --git-dir <cache> show <sha>:<path>`). Rewrite `jointest.py`'s default map path (line 22) to an argument.
-2. **Port the checker.** Port `check.py` to `prc.explainer.check`. Turn `plant.py`'s 10 planted mistakes into pytest cases. Each planted board must fail with its message, and the clean board must pass.
+2. **Port the checker.** Port `check.py` to `explico.explainer.check`. Turn `plant.py`'s 10 planted mistakes into pytest cases. Each planted board must fail with its message, and the clean board must pass.
 3. **Port the highlighter and the diff rows.** Port them with the tests from Stage 2. Turn the join test fixtures (`bakeoff/shared/test_jointest.py`, 25 cases) into pytest cases.
 4. **Port the engine and render.** Copy `engine.js` and `engine.css` into `assets/`. Port `build.py`'s render loop to `render.py`. Port its cue timing to `timing.py`. Keep frame-by-frame seek. Never record in real time.
 5. **Voice.**
-   - `kokoro` imports lazily and comes from a new optional extra: `voice = ["kokoro==0.9.4; python_version < '3.13'", "soundfile==0.14.0"]`. Kokoro 0.9.4 requires Python below 3.13 (its metadata says `<3.13,>=3.10`). The prc `.venv` runs 3.13.5 today (measured). Pin the dev venv to 3.12 with `uv python pin 3.12` (3.12 is already in `~/.local/share/uv/python`), re-run `uv sync`, and re-run the verify command before you continue. Record the result in `LOG.md`.
+   - `kokoro` imports lazily and comes from a new optional extra: `voice = ["kokoro==0.9.4; python_version < '3.13'", "soundfile==0.14.0"]`. Kokoro 0.9.4 requires Python below 3.13 (its metadata says `<3.13,>=3.10`). The explico `.venv` runs 3.13.5 today (measured). Pin the dev venv to 3.12 with `uv python pin 3.12` (3.12 is already in `~/.local/share/uv/python`), re-run `uv sync`, and re-run the verify command before you continue. Record the result in `LOG.md`.
    - Installing the voice extra into any new venv downloads PyTorch, spaCy, the spaCy model `en_core_web_sm` 3.8.0, and the Kokoro weights from Hugging Face on first use. misaki calls `spacy.cli.download` by itself when the model is missing. Ask the user before the first install in any new venv. Give the names and sizes. The prototype's `.kvenv` already has all of them.
    - `say` runs `/usr/bin/say` on macOS. It needs the sandbox off.
    - `none` estimates each sentence's length from its character count. Measure the rate from the PR 12 Kokoro timings in `prototypes/explainer/out/mdp12-baseline/` (`player.html` and `phrases.json`). Write the constant in a comment, with where you measured it.
    - Phrase cues. Today `build.py` times a phrase cue by synthesizing the words before it (line 108 and lines 88 to 97). With `kokoro`, keep that. With `say`, synthesize the prefix with `say`. With `none`, use the character share (`--timing share`), so `none` never imports Kokoro. A test runs `--voice none` with Kokoro import blocked.
    - The default is the first backend that works, in the order above.
-6. **Board tools.** Port `show.py`, `find.py` and `coverage.py` to `prc board show|find|coverage`. Add `prc board check` and `prc board guide`.
+6. **Board tools.** Port `show.py`, `find.py` and `coverage.py` to `explico board show|find|coverage`. Add `explico board check` and `explico board guide`.
 7. **Dependencies.** Add `pygments==2.21.0` to the main dependencies. Reason for the report: it colours code in languages that tree-sitter does not cover here. Pin `tree-sitter` and its grammars to the versions measured in `.kvenv` (section 1 of `diff-scene.md`). Install nothing else without asking the user.
-8. **Real PR check.** Build mdp12 and mdp17b through `prc explain` with `--voice kokoro`. Use the boards from the prototype, and the sources `github:komaksym/linkedin-mdp#12` and `#17`. The boards were written against the stored maps. First compare the live `head_sha` with the stored map's `head_sha`. If they differ, pass `--map <stored map.json>` and record the change in `LOG.md`. Compare the frames with the prototype's frames at the same times. They must match apart from colour.
+8. **Real PR check.** Build mdp12 and mdp17b through `explico explain` with `--voice kokoro`. Use the boards from the prototype, and the sources `github:komaksym/linkedin-mdp#12` and `#17`. The boards were written against the stored maps. First compare the live `head_sha` with the stored map's `head_sha`. If they differ, pass `--map <stored map.json>` and record the change in `LOG.md`. Compare the frames with the prototype's frames at the same times. They must match apart from colour.
 
 Failure modes, each one a test:
 
 - The board check passes in the prototype but fails in the package, or the reverse. Run both on the 6 boards that have maps (mdp12, mdp14, mdp17b, mdp4, mdp4high and mdp4zoom, maps in `diff-scene.md` section 1) and compare.
 - A cue phrase resolves to a different time with `none` than its order with `kokoro`. The test checks the order only.
-- A missing ffmpeg or Chromium gives a stack trace. It must give one line that says what to install. `prc doctor` must say the same.
+- A missing ffmpeg or Chromium gives a stack trace. It must give one line that says what to install. `explico doctor` must say the same.
 - The output folder for one PR holds files from an older head. Each head gets its own folder (`<head12>`).
 - PR text breaks the page: a `</script>` or a quote in a title, label or code line. Reuse the escaping tests from `render_map`.
 
-Done when: the verify command passes with the new E2E test, `artifacts/e2e/explain/video.mp4` plays, and you looked at 4 of its frames. The mdp12 and mdp17b videos from `prc explain` match the prototype. Copy the frames you compared into `docs/mvp/evidence/stage3/`. After that, freeze the prototype: no more changes to `prototypes/explainer/`.
+Done when: the verify command passes with the new E2E test, `artifacts/e2e/explain/video.mp4` plays, and you looked at 4 of its frames. The mdp12 and mdp17b videos from `explico explain` match the prototype. Copy the frames you compared into `docs/mvp/evidence/stage3/`. After that, freeze the prototype: no more changes to `prototypes/explainer/`.
 
 ## Stage 4. The walkthrough, `doc.html`
 
@@ -157,7 +157,7 @@ Goal: a reviewer who reads instead of watching gets the same story, and can sear
   - its receipts as links to `https://github.com/<repo>/blob/<sha>/<path>#L<n>`.
 - **Engine change.** `engine.js` is one function bound to `#stage`, `#header` and `window.BOARD`, with absolute 1920x1080 coordinates (`engine.js` lines 593 to 595). Refactor it to `mount(root, board, sceneIndex)`. Each mount draws a 1920x1080 stage, scaled by CSS `transform: scale(var(--k))` to its container's width. Freeze a scene with `update(scene.end - 0.5)`. The video uses the same `mount` with the whole board. Keep one inline script allowed by a CSP hash. The Stage 3 video E2E must still pass after the refactor.
 - Diff scenes are real text, not images, with the same colours, word marks, wrap and line numbers as the video.
-- A "Not covered" section at the end lists every changed file and symbol that the board does not show. Use the same rule as `prc board coverage`.
+- A "Not covered" section at the end lists every changed file and symbol that the board does not show. Use the same rule as `explico board coverage`.
 - If `video.mp4` exists beside it, a link at the top says "Watch the 60 s video".
 
 Failure modes, each one a test:
@@ -197,9 +197,9 @@ Stat definitions. Write these in the card code and use the same code in gate 6 o
 2. the card image placeholder `![PR card](card.png)` with a note that the user uploads it;
 3. a Mermaid `flowchart LR` of the core change;
 4. look-first;
-5. risky surfaces and mismatches between the description and the diff, from the existing `brief` domain (`prc.brief`);
+5. risky surfaces and mismatches between the description and the diff, from the existing `brief` domain (`explico.brief`);
 6. "Not covered by tests";
-7. a one-line footer naming prc and the head sha.
+7. a one-line footer naming explico and the head sha.
 
 Every PR-controlled string in the Markdown text goes through the existing code-span helper (`render_brief.span()`). Strings inside the Mermaid block never go through `span()`. They follow the Mermaid rules below.
 
@@ -235,9 +235,9 @@ Done when: `card.png` and `comment.md` exist for PRs 11, 12, 17 and 19, the test
 
 Measured problem: open PR 19 (62 files, 311 changed symbols) gives a map of about 300 tiny cards with no visible arrows. The screenshot is at `docs/mvp/evidence/pr19-map-before.png`.
 
-1. **Map overview.** When a PR changes more than 40 symbols, the map opens grouped. There is one card per folder, or per file when a folder has fewer than 3 files. Each card shows its counts: symbols added, modified and deleted, and tests. Edges between groups are summed, and an edge's width shows its call count. A click expands a group in place, and Escape collapses it. The tour visits groups first. Keep `window.prcTour` working.
-2. **Board budget.** `prc board coverage` prints which files and symbols the board covers. The skill tells the writer to cover the largest behaviour change and to name what it leaves out. The video's outro and the doc's "Not covered" section show "covers X of Y changed files".
-3. **Speed.** Record the map time and the render times for PR 19 in `results.json`. Stop and report if `prc explain` on PR 19 takes more than 5 minutes, not counting board writing.
+1. **Map overview.** When a PR changes more than 40 symbols, the map opens grouped. There is one card per folder, or per file when a folder has fewer than 3 files. Each card shows its counts: symbols added, modified and deleted, and tests. Edges between groups are summed, and an edge's width shows its call count. A click expands a group in place, and Escape collapses it. The tour visits groups first. Keep `window.explicoTour` working.
+2. **Board budget.** `explico board coverage` prints which files and symbols the board covers. The skill tells the writer to cover the largest behaviour change and to name what it leaves out. The video's outro and the doc's "Not covered" section show "covers X of Y changed files".
+3. **Speed.** Record the map time and the render times for PR 19 in `results.json`. Stop and report if `explico explain` on PR 19 takes more than 5 minutes, not counting board writing.
 
 Failure modes, each one a test:
 
@@ -250,23 +250,23 @@ Done when: the PR 19 first screen shows at most about 25 readable group cards wi
 
 ## Stage 7. The skill, doctor and install
 
-1. **The skill.** Write `src/prc/skill/SKILL.md`, the board-writer skill. Its steps:
-   1. Run `prc explain --source X` for the deterministic outputs and `map.json`.
-   2. Run `prc board guide` and follow it.
-   3. Use `prc board show` and `find` to pick lines.
+1. **The skill.** Write `src/explico/skill/SKILL.md`, the board-writer skill. Its steps:
+   1. Run `explico explain --source X` for the deterministic outputs and `map.json`.
+   2. Run `explico board guide` and follow it.
+   3. Use `explico board show` and `find` to pick lines.
    4. Write `board.json`.
-   5. Run `prc board check` until it passes.
-   6. Run `prc board coverage`, and say what is left out.
-   7. Run `prc explain --source X --board board.json`.
+   5. Run `explico board check` until it passes.
+   6. Run `explico board coverage`, and say what is left out.
+   7. Run `explico explain --source X --board board.json`.
    8. Review your own frames. Extract the scene-end frames at 800 px and look at them. Fix any text that is unreadable or wrong.
-   9. Tell the user where the 5 files are, and that prc posted nothing.
+   9. Tell the user where the 5 files are, and that explico posted nothing.
 
-   Base it on how the 2026-10-05 writers worked (the prompts and results in `prototypes/explainer/reviews/` and `prototypes/scratch-2026-10-05/todo.md`). `prc skill install claude` copies it to `<dest>/prc-explain/SKILL.md`, where `--dest` defaults to `~/.claude/skills`. `prc skill install codex` writes an `AGENTS.md` section to `--dest`. Both print the path they wrote. Tests use `tmp_path`. Never install into the user's real `~/.claude` without asking. That folder is the user's own configuration.
-2. **`prc doctor`.** It prints one line per dependency with ok or missing and the install command: Python, ffmpeg, Playwright Chromium, the voice backend (Kokoro import, espeak-ng library, or `say`), and whether `GITHUB_TOKEN` is set. It never prints the value.
-3. **Install.** Test a clean install from the wheel. Use a new folder and a new `uv venv -p 3.12`. Run `uv pip install "$(ls dist/prc-*.whl)[video]"`, then `prc doctor`, then `prc explain --source https://github.com/komaksym/linkedin-mdp/pull/12 --map <stored PR 12 map.json> --board <PR 12 board> --voice say`. Reuse the Chromium already in `~/Library/Caches/ms-playwright`. Ask the user before any `playwright install`. Record each command and its result.
-4. **E2E through the skill.** A fresh agent with only the skill text (installed with `--dest` into a temporary folder, and no repo access) explains PR 11 from a clean folder. Record its wall time and whether `prc board check` passed on the first, second or a later try.
+   Base it on how the 2026-10-05 writers worked (the prompts and results in `prototypes/explainer/reviews/` and `prototypes/scratch-2026-10-05/todo.md`). `explico skill install claude` copies it to `<dest>/explico-explain/SKILL.md`, where `--dest` defaults to `~/.claude/skills`. `explico skill install codex` writes an `AGENTS.md` section to `--dest`. Both print the path they wrote. Tests use `tmp_path`. Never install into the user's real `~/.claude` without asking. That folder is the user's own configuration.
+2. **`explico doctor`.** It prints one line per dependency with ok or missing and the install command: Python, ffmpeg, Playwright Chromium, the voice backend (Kokoro import, espeak-ng library, or `say`), and whether `GITHUB_TOKEN` is set. It never prints the value.
+3. **Install.** Test a clean install from the wheel. Use a new folder and a new `uv venv -p 3.12`. Run `uv pip install "$(ls dist/explico-*.whl)[video]"`, then `explico doctor`, then `explico explain --source https://github.com/komaksym/linkedin-mdp/pull/12 --map <stored PR 12 map.json> --board <PR 12 board> --voice say`. Reuse the Chromium already in `~/Library/Caches/ms-playwright`. Ask the user before any `playwright install`. Record each command and its result.
+4. **E2E through the skill.** A fresh agent with only the skill text (installed with `--dest` into a temporary folder, and no repo access) explains PR 11 from a clean folder. Record its wall time and whether `explico board check` passed on the first, second or a later try.
 
-Done when: the clean install works, `prc doctor` passes, and the skill-driven E2E gives the 5 outputs for PR 11. Save the transcript summary in `docs/mvp/evidence/stage7/`.
+Done when: the clean install works, `explico doctor` passes, and the skill-driven E2E gives the 5 outputs for PR 11. Save the transcript summary in `docs/mvp/evidence/stage7/`.
 
 ## Stage 8. Full evaluation and the fix loop
 
@@ -285,7 +285,7 @@ If a target fails three fix rounds in a row, stop. Write down what you tried, wi
 ## Stage 9. Human session, README, launch drafts
 
 1. Prepare `eval/human/<date>.md` from `EVAL.md` part E, with every path filled in, and tell the user it is ready. Record their answers in the same file. Update the scoreboard.
-2. Rewrite `README.md` around `prc explain`. Cover these parts:
+2. Rewrite `README.md` around `explico explain`. Cover these parts:
    - one sentence on what it does;
    - a GIF or frame from a real linkedin-mdp video;
    - install;
@@ -295,7 +295,7 @@ If a target fails three fix rounds in a row, stop. Write down what you tried, wi
    - the evaluation numbers, with a link to the scoreboard.
 3. Write the launch drafts in `docs/launch/`:
    - a tweet thread draft;
-   - a 30 to 45 s promo video cut from a real explainer, rendered by prc itself;
+   - a 30 to 45 s promo video cut from a real explainer, rendered by explico itself;
    - a checklist for publishing the repo, with these items:
      - check for private content: `reports/`, `prototypes/`, `eval/runs/` and the git history;
      - add a license (the user chooses);

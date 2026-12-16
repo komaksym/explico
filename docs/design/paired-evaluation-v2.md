@@ -3,7 +3,7 @@
 ## Summary
 
 Each test compares two similar, distinct PRs. Read each PR once with its assigned aid.
-One PR uses GitHub plus genuine Coldtea PR Lens CI. The other uses GitHub plus PRC.
+One PR uses GitHub plus genuine Coldtea PR Lens CI. The other uses GitHub plus Explico.
 The planned pilot has three pairs, six readings, and three questions per reading.
 This is an exploratory usefulness study. It cannot establish release readiness or remove every source of bias.
 
@@ -17,12 +17,12 @@ Record language, change kind, changed lines, changed files, and the matching rat
 Reject pairs where one PR teaches the other PR's answers.
 Record remaining differences, including shared history, authorship, merge status, and size differences.
 The question author and adjudicator inspect pinned source independently of the explanation tools.
-Freeze questions, keys, evidence, and scoring anchors before generating PRC explanations or assigning conditions.
+Freeze questions, keys, evidence, and scoring anchors before generating Explico explanations or assigning conditions.
 
 Both aids must exist at the same pinned revisions before assignment.
 Lens evidence requires an authentic successful app check, its captured bot comment, and content-addressed SVG files.
 The rendered Lens page is pinned by `lens.page_sha256`, so a rebuilt or edited page cannot enter unnoticed.
-PRC evidence requires its actual map to match the snapshot base and head, plus a hashed review page.
+Explico evidence requires its actual map to match the snapshot base and head, plus a hashed review page.
 Keep all artifact directories inside the manifest directory. Symlinks and escaping paths are refused.
 
 All source identities and answer keys stay in the private preparation directory.
@@ -43,7 +43,7 @@ Each reading has a 20-minute server clock that continues across page refreshes a
 
 ## Reading
 
-1. Launch `prc eval-session study/ --port 0` and open its loopback URL.
+1. Launch `explico eval-session study/ --port 0` and open its loopback URL.
 2. Select **Prepare next reading**. Report prior familiarity and prior explanation exposure.
 3. Start the timed reading only if the PR and its explanations are unfamiliar.
 4. Use the GitHub PR's normal review interface and the assigned aid. Read the PR once.
@@ -63,7 +63,7 @@ GitHub opens at **Files changed**, but other GitHub review surfaces remain avail
 The live page remains mutable even when a head SHA is recorded.
 Before each real reading, the server verifies the live head, comparison merge base, and captured Lens comment.
 A changed revision or failed verification refuses the reading.
-External GitHub can expose Lens on a PRC reading. The local service cannot prevent that exposure.
+External GitHub can expose Lens on a Explico reading. The local service cannot prevent that exposure.
 Exposure reports survive grading and appear with the analysis.
 For a timed-out reading, the results field `cross_exposure_submit` uses the last saved exposure draft.
 The blinded grading sheet omits exposure reports.
@@ -85,7 +85,7 @@ The CLI export and grading commands remain available for an external scoring wor
 Export after closure:
 
 ```sh
-prc eval-export study/ --out grading.json
+explico eval-export study/ --out grading.json
 ```
 
 The sheet includes opaque trial IDs, submitted answers, keys, required elements, and rubric anchors.
@@ -106,18 +106,18 @@ Do not include unknown readings. Copy the actual digest from the grading sheet.
 ```
 
 ```sh
-prc eval-grade study/ scores.json --out results.json
-prc eval-analyze results.json
+explico eval-grade study/ scores.json --out results.json
+explico eval-analyze results.json
 ```
 
 The result retains every sealed pair, unknown outcomes, exposure reports, and the study digest.
 Compare comprehension first. Report elapsed reading time and confidence separately.
-Do not treat a three-pair estimate or a threshold verdict as proof that PRC is ready for release.
+Do not treat a three-pair estimate or a threshold verdict as proof that Explico is ready for release.
 Results without an explicit protocol retain compatibility with the original 12-pair analyzer.
 
 ## Manifest contract
 
-The executable contract is `src/prc/evaluation/kit.py`.
+The executable contract is `src/explico/evaluation/kit.py`.
 `tests/paired_builder.py` supplies a complete runnable demonstration manifest.
 Its fixture aids are demonstration material and cannot substitute for real study packets.
 
@@ -129,7 +129,7 @@ The manifest contains these fields:
 | `study_mode` | `real` for human evaluation; `fixture` for engine checks |
 | `seed` | Recorded non-negative assignment seed |
 | `protocol` | Pair count, session count, and session days covering the roster |
-| `product_treatment_id` | `github+prc` |
+| `product_treatment_id` | `github+explico` |
 | `baseline_treatment_id` | `github+lens-ci` |
 | `packet_policy` | `use_assigned_tool_only` |
 | `evaluator_versions` | Question author, adjudicator, and scorer version records |
@@ -138,7 +138,7 @@ The manifest contains these fields:
 
 Each snapshot records its safe opaque ID, PR identity, base/head SHAs, title, change kind, size,
 measured or explicitly unknown preparation times, contamination, and three artifact directories.
-It also contains the authentic Lens record, PRC page hash and pins, and the frozen questions.
+It also contains the authentic Lens record, Explico page hash and pins, and the frozen questions.
 The size limits are 500 changed lines and 10 changed files per PR.
 
 ## Verification and limits

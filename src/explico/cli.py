@@ -1,0 +1,442 @@
+"""`explico` entry point. Thin: parse arguments, call the pipeline, print identities."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import time
+from pathlib import Path
+
+from explico.explainer.themes import DEFAULT_LOOK, LOOKS
+from explico.fixture_source import FIXTURE_EPOCH
+from explico.github_source import GitHubSource
+from explico.model import PrRef
+from explico.pipeline import ExplainCheckError, InfographicMissingError, run_explain
+from explico.presentation import infographic
+from explico.scenarios import SCENARIOS, load_fixture
+from explico.source import PullRequestSource, SourceError
+from explico.verification import EligibilityPolicy
+
+_GITHUB = re.compile(r"^github:([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)#(\d+)$")
+_PR_URL = re.compile(
+    r"^https?://(?:www\.)?github\.com/([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)/pull/(\d+)(?:[/?#].*)?$"
+)
+
+
+class FixtureClock:
+    """Deterministic clock: fixture runs reproduce byte-identical artifacts."""
+
+    def __init__(self, offset: float = 0.0) -> None:
+        self.now = FIXTURE_EPOCH + offset
+
+    def __call__(self) -> float:
+        self.now += 1.0
+
+        return self.now
+
+
+def _resolve(spec: str, store_dir: Path) -> tuple[PullRequestSource, PrRef]:
+    if spec.startswith("fixture:"):
+        name = spec.split(":", 1)[1]
+
+        if name not in SCENARIOS:
+            raise SystemExit(f"unknown fixture {name!r}; choose from {sorted(SCENARIOS)}")
+
+        source, ref = load_fixture(name, store_dir / "fixtures")
+
+        return source, ref
+
+    match = _GITHUB.match(spec) or _PR_URL.match(spec)
+
+    if match is None:
+        raise SystemExit(
+            "source must be fixture:<name>, github:<owner>/<repo>#<number> "
+            "or https://github.com/<owner>/<repo>/pull/<number>"
+        )
+
+    return GitHubSource(store_dir / "git-cache"), PrRef(match[1], match[2], int(match[3]))
+
+
+def _clock(spec: str, offset: float):  # type: ignore[no-untyped-def]
+    return FixtureClock(offset) if spec.startswith("fixture:") else time.time
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="explico",
+        description="Generate local PR walkthrough videos, interactive HTML pages, and infographics.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    explain = sub.add_parser("explain", help="render a narrated explainer video for a PR")
+    explain.add_argument("--source", required=True)
+    explain.add_argument("--store", type=Path, default=Path("artifacts/store"))
+    explain.add_argument("--clock-offset", type=float, default=0.0, help="fixture clock only")
+    explain.add_argument("--map", type=Path, default=None, help="stored map.json to render from")
+    explain.add_argument("--board", type=Path, default=None, help="checked board.json to render")
+    explain.add_argument(
+        "--git-dir",
+        type=Path,
+        default=None,
+        help="bare git cache for highlighting when rendering from --map offline",
+    )
+    explain.add_argument(
+        "--voice",
+        default=None,
+        choices=["auto", "kokoro", "say", "none"],
+        help="board narration defaults to kokoro; auto selects the first available backend",
+    )
+    explain.add_argument(
+        "--look",
+        default=DEFAULT_LOOK,
+        choices=tuple(LOOKS),
+        help=f"visual look for the video and page (default: {DEFAULT_LOOK})",
+    )
+    explain.add_argument("--out", type=Path, default=Path("artifacts/explain"))
+    explain.add_argument(
+        "--infographic",
+        type=Path,
+        action="append",
+        default=[],
+        help="draw locally for narrated boards, or supply PNGs to gate (repeatable)",
+    )
+
+    board = sub.add_parser("board", help="board tools for the story a video tells")
+    board_sub = board.add_subparsers(dest="board_command", required=True)
+    board_sub.add_parser("guide", help="print the board-writing guide")
+    board_cmds = {}
+    for name in ("show", "find", "units", "coverage", "check", "preview"):
+        cmd = board_sub.add_parser(name)
+        cmd.add_argument("--source", default=None)
+        cmd.add_argument("--map", type=Path, default=None)
+        cmd.add_argument("--store", type=Path, default=Path("artifacts/store"))
+        cmd.add_argument("--clock-offset", type=float, default=0.0, help="fixture clock only")
+        board_cmds[name] = cmd
+
+    board_cmds["show"].add_argument(
+        "paths", nargs="*", help="only files with one of these in the path"
+    )
+    board_cmds["find"].add_argument("needles", nargs="+")
+    board_cmds["find"].add_argument("--path", default=None, help="only files with this in the path")
+    board_cmds["coverage"].add_argument("board", type=Path)
+    board_cmds["check"].add_argument("board", type=Path)
+    board_cmds["preview"].add_argument("board", type=Path)
+    board_cmds["preview"].add_argument(
+        "--out", type=Path, default=Path("artifacts/preview"), help="stills output folder"
+    )
+    board_cmds["preview"].add_argument(
+        "--git-dir",
+        type=Path,
+        default=None,
+        help="git dir for exact highlight colors (default: from --source, else hunk text)",
+    )
+    board_cmds["preview"].add_argument(
+        "--look",
+        default=DEFAULT_LOOK,
+        choices=tuple(LOOKS),
+        help=f"visual look for the preview stills (default: {DEFAULT_LOOK})",
+    )
+
+    skill = sub.add_parser("skill", help="install the board-writer skill for your agent")
+    skill_sub = skill.add_subparsers(dest="skill_command", required=True)
+    install = skill_sub.add_parser("install", help="install the explico-explain skill")
+    install.add_argument("agent", choices=["claude", "codex"])
+    install.add_argument(
+        "--dest",
+        type=Path,
+        default=None,
+        help="folder to install into (default ~/.claude/skills for claude, "
+        "the current folder's AGENTS.md for codex; asks before touching it)",
+    )
+
+    audit = sub.add_parser("audit", help="submit or check an independent explainer review")
+    audit.add_argument("folder", type=Path)
+    audit.add_argument("--submit", type=Path, help="reviewer's completed copy of review.json")
+    audit.add_argument("--author", help="board writer's session ID, required for submission")
+
+    sub.add_parser("doctor", help="check the tools explain needs")
+
+    hear = sub.add_parser(
+        "listen", help="check that a speech recognizer hears every code name in a video"
+    )
+    hear.add_argument("folder", type=Path, help="an explain output folder")
+    hear.add_argument("--engine", default="auto", choices=["auto", "parakeet", "whisper"])
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    try:
+        return _main(argv)
+    except SourceError as error:
+        print(f"explico: {error}", file=sys.stderr)
+
+        return 1
+
+
+def _main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    policy = EligibilityPolicy()
+
+    if args.command == "audit":
+        from explico.explainer.independent import audit
+
+        folder = args.folder.resolve()
+        lock = folder.parent / f".{folder.name}.lock"
+        try:
+            lock.mkdir()
+            try:
+                verdict = audit(folder, args.submit, args.author)
+            finally:
+                lock.rmdir()
+        except (OSError, ValueError) as error:
+            print(f"explico audit: {error}", file=sys.stderr)
+            return 2
+        print(json.dumps({"status": verdict.status, "findings": verdict.findings}))
+        return 0 if verdict.status == "passed" else 2
+
+    if args.command == "listen":
+        from explico.explainer.listen import ListenError, listen
+
+        try:
+            checked = listen(args.folder, args.engine)
+        except ListenError as error:
+            print(f"explico: {error}", file=sys.stderr)
+            return 2
+        if not checked["calibration"]["passed"]:
+            print("explico: the recognizer failed its planted controls", file=sys.stderr)
+        for token in checked["lost"]:
+            print(f"explico: the narration loses {token}", file=sys.stderr)
+        for token in checked["inconclusive"]:
+            print(
+                f"explico: the listening check could not resolve overlapping matches for {token}",
+                file=sys.stderr,
+            )
+        summary = {k: checked[k] for k in ("engine", "lost", "inconclusive", "passed")}
+        print(json.dumps(summary | {"report": str(args.folder / "listening.json")}, indent=2))
+
+        return 0 if checked["passed"] else 1
+
+    has_source = getattr(args, "source", None)
+    if has_source is not None and not has_source.startswith("fixture:"):
+        policy = EligibilityPolicy(required_names=())
+
+    if args.command == "explain":
+        from explico.explainer.render import RenderError
+        from explico.explainer.voice import VoiceError
+
+        source, ref = _resolve(args.source, args.store)
+        cands: list[Path] = []
+        if args.board and args.voice != "none" and not args.infographic:
+            args.infographic = [Path("local")]
+        local = Path("local") in args.infographic
+        if local and (len(args.infographic) != 1 or not args.board):
+            raise SystemExit("explico explain: --infographic local needs --board and no other PNG")
+        for cand in [] if local else args.infographic:
+            if not cand.is_file():
+                raise SystemExit(f"explico explain: no such --infographic file: {cand}")
+            try:
+                infographic.read_png(cand)
+            except ValueError as error:
+                raise SystemExit(f"explico explain: --{error}") from error
+            cands.append(cand)
+
+        try:
+            explained = run_explain(
+                source,
+                ref,
+                _clock(args.source, args.clock_offset),
+                policy,
+                args.out,
+                board_path=args.board,
+                map_path=args.map,
+                voice=args.voice or ("kokoro" if args.board else "auto"),
+                git_dir=str(args.git_dir) if args.git_dir else None,
+                infographics=cands,
+                local_infographic=local,
+                look_name=args.look,
+            )
+        except ExplainCheckError as error:
+            print(str(error), file=sys.stderr)
+
+            return 2
+        except InfographicMissingError as error:
+            print(str(error), file=sys.stderr)
+
+            return 2
+        except (RenderError, VoiceError) as error:
+            raise SystemExit(f"explico explain: {error}") from error
+
+        print(
+            json.dumps(
+                {
+                    "source": source.label,
+                    "out": str(explained.out_dir),
+                    "map": str(explained.map_json),
+                    "board": str(explained.board_json) if explained.board_json else None,
+                    "video": str(explained.video) if explained.video else None,
+                    "page": str(explained.page_html) if explained.page_html else None,
+                    "comment": str(explained.comment_md),
+                    "infographic": (str(explained.infographic) if explained.infographic else None),
+                    "duration": explained.duration,
+                    "estimate": explained.estimate,
+                    "check_passed": explained.check_passed,
+                    "independent_review": "pending"
+                    if (explained.out_dir / "review.json").is_file()
+                    else None,
+                },
+                indent=2,
+            )
+        )
+
+        return 0
+
+    if args.command == "board":
+        from explico.explainer import boards
+        from explico.pipeline import load_map_dict
+
+        if args.board_command == "guide":
+            print(boards.guide(), end="")
+
+            return 0
+
+        repo: Path | None = None
+        if args.map is not None:
+            used = json.loads(args.map.read_text())
+        elif args.source:
+            source, ref = _resolve(args.source, args.store)
+            used, _, _, repo = load_map_dict(
+                source, ref, _clock(args.source, args.clock_offset), policy, None
+            )
+        else:
+            raise SystemExit(f"explico board {args.board_command} needs --source or --map")
+
+        if args.board_command == "show":
+            print(boards.show(used, args.paths), end="")
+
+            return 0
+
+        if args.board_command == "find":
+            print(boards.find(used, args.needles, args.path), end="")
+
+            return 0
+
+        if args.board_command == "units":
+            from explico.explainer.units import listing
+
+            print(listing(used), end="")
+
+            return 0
+
+        board_doc = json.loads(args.board.read_text())
+
+        if args.board_command == "coverage":
+            print(boards.coverage(board_doc, used), end="")
+
+            return 0
+
+        from explico.explainer.check import verify_board
+        from explico.explainer.evidence import load_beside
+
+        try:
+            facts = verify_board(board_doc, used, load_beside(args.map))
+        except SystemExit as error:
+            print(str(error), file=sys.stderr)
+
+            return 2
+        if "infographic" in board_doc:
+            from explico.presentation.infographic import infobrief
+
+            try:
+                infobrief(used, used.get("brief"), board_doc)
+            except ValueError as error:
+                print(f"infographic: {error}", file=sys.stderr)
+
+                return 2
+
+        print(f"{facts['receipts']} receipts verified")
+
+        print(
+            f"~{facts['estimate_none_seconds']:.1f} s silent (voice none); guide target is 45-75 s"
+        )
+        print(facts["coverage_summary"])
+        if "reading" in board_doc:
+            from explico.explainer.units import units
+
+            print(
+                f"reading: {len(board_doc['reading'])} entries explain all "
+                f"{len(units(used))} changed units"
+            )
+        for risk in facts["note_risks"]:
+            print(f"warning: {risk}")
+
+        if args.board_command == "preview":
+            from explico.explainer import render as explain_render
+            from explico.explainer.voice import NoneBackend
+
+            out_dir = args.out / args.board.stem
+            git_dir: str | None
+            if args.git_dir is not None:
+                git_dir = str(args.git_dir)
+            else:
+                git_dir = str(repo) if repo is not None and repo.exists() else None
+            try:
+                rendered = explain_render.render(
+                    board_doc,
+                    used,
+                    facts,
+                    out_dir,
+                    NoneBackend(),
+                    git_dir,
+                    keys_only=True,
+                    look_name=args.look,
+                )
+            except explain_render.RenderError as error:
+                raise SystemExit(f"explico board preview: {error}") from error
+            print(f"{len(board_doc['scenes']) * 2} stills in {out_dir / 'keys'}")
+            for warning in rendered.layout_warnings:
+                print(f"warning: {warning}")
+
+        return 0
+
+    if args.command == "doctor":
+        from explico.explainer import doctor
+
+        print(doctor.report(), end="")
+
+        return 0
+
+    if args.command == "skill":
+        from explico import skill as skill_pkg
+
+        if args.skill_command == "install":
+            dest = args.dest
+            if dest is None:
+                dest = skill_pkg.default_dest(args.agent)
+                print(
+                    f"explico skill install {args.agent} defaults to {dest}. "
+                    "That is your own configuration.",
+                    file=sys.stderr,
+                )
+                try:
+                    answer = input(f"Install into {dest} anyway? [y/N] ")
+                except EOFError:
+                    answer = "no"
+                if answer.strip().lower() not in ("y", "yes"):
+                    print("aborted: nothing written. Re-run with --dest DIR.", file=sys.stderr)
+
+                    return 2
+            written = skill_pkg.install(args.agent, dest)
+            print(str(written))
+
+            return 0
+
+        raise SystemExit(f"unknown skill command {args.skill_command!r}")
+
+    raise SystemExit(f"unknown command {args.command!r}")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from prc.presentation.infographic import (
+from explico.presentation.infographic import (
     DISCLOSURE,
     LAYOUT_REGISTRY,
     MAX_WORDS,
@@ -18,7 +18,7 @@ from prc.presentation.infographic import (
     infobrief,
     tokenize,
 )
-from prc.presentation.infographic import (
+from explico.presentation.infographic import (
     prompt as infographic_prompt,
 )
 

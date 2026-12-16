@@ -6,12 +6,12 @@ from typing import Any
 
 import pytest
 
-from prc.brief import Delta, kind_of, sensitive_rule
-from prc.codegraph import parse_file
-from prc.facts import compute_facts
-from prc.identity import to_jsonable
-from prc.presentation.card import look_first, untested
-from prc.presentation.comment import render_comment
+from explico.brief import Delta, kind_of, sensitive_rule
+from explico.codegraph import parse_file
+from explico.facts import compute_facts
+from explico.identity import to_jsonable
+from explico.presentation.card import look_first, untested
+from explico.presentation.comment import render_comment
 from test_changemap import by_id, custom_map
 
 

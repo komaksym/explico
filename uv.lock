@@ -447,6 +447,66 @@ wheels = [
 ]
 
 [[package]]
+name = "explico"
+version = "0.2.0"
+source = { editable = "." }
+dependencies = [
+    { name = "numpy" },
+    { name = "pygments" },
+    { name = "tree-sitter" },
+    { name = "tree-sitter-javascript" },
+    { name = "tree-sitter-python" },
+    { name = "tree-sitter-typescript" },
+]
+
+[package.optional-dependencies]
+video = [
+    { name = "playwright" },
+]
+voice = [
+    { name = "kokoro" },
+    { name = "soundfile" },
+    { name = "transformers" },
+]
+
+[package.dev-dependencies]
+dev = [
+    { name = "coverage" },
+    { name = "mypy" },
+    { name = "playwright" },
+    { name = "pytest" },
+    { name = "ruff" },
+]
+voice-model = [
+    { name = "en-core-web-sm" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "kokoro", marker = "python_full_version < '3.13' and extra == 'voice'", specifier = "==0.9.4" },
+    { name = "numpy", specifier = ">=1.26" },
+    { name = "playwright", marker = "extra == 'video'", specifier = ">=1.55,<1.63" },
+    { name = "pygments", specifier = "==2.21.0" },
+    { name = "soundfile", marker = "python_full_version < '3.13' and extra == 'voice'", specifier = "==0.14.0" },
+    { name = "transformers", marker = "python_full_version < '3.13' and extra == 'voice'", specifier = ">=4.40,<5" },
+    { name = "tree-sitter", specifier = "==0.26.0" },
+    { name = "tree-sitter-javascript", specifier = "==0.25.0" },
+    { name = "tree-sitter-python", specifier = "==0.25.0" },
+    { name = "tree-sitter-typescript", specifier = "==0.23.2" },
+]
+provides-extras = ["video", "voice"]
+
+[package.metadata.requires-dev]
+dev = [
+    { name = "coverage", extras = ["toml"], specifier = ">=7" },
+    { name = "mypy", specifier = ">=1.11" },
+    { name = "playwright", specifier = ">=1.55,<1.63" },
+    { name = "pytest", specifier = ">=8" },
+    { name = "ruff", specifier = ">=0.6" },
+]
+voice-model = [{ name = "en-core-web-sm", marker = "python_full_version < '3.13'", url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }]
+
+[[package]]
 name = "filelock"
 version = "4.0.12"
 source = { registry = "https://pypi.org/simple" }
@@ -1069,66 +1129,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/f9/e2/3e91f31a7d2b083fe
 wheels = [
     { url = "https://files.pythonhosted.org/packages/54/20/4d324d65cc6d9205fabedc306948156824eb9f0ee1633355a8f7ec5c66bf/pluggy-1.6.0-py3-none-any.whl", hash = "sha256:e920276dd6813095e9377c0bc5566d94c932c33b27a3e3945d8389c374dd4746", size = 20538, upload-time = "2025-05-15T12:30:06.134Z" },
 ]
-
-[[package]]
-name = "prc"
-version = "0.2.0"
-source = { editable = "." }
-dependencies = [
-    { name = "numpy" },
-    { name = "pygments" },
-    { name = "tree-sitter" },
-    { name = "tree-sitter-javascript" },
-    { name = "tree-sitter-python" },
-    { name = "tree-sitter-typescript" },
-]
-
-[package.optional-dependencies]
-video = [
-    { name = "playwright" },
-]
-voice = [
-    { name = "kokoro" },
-    { name = "soundfile" },
-    { name = "transformers" },
-]
-
-[package.dev-dependencies]
-dev = [
-    { name = "coverage" },
-    { name = "mypy" },
-    { name = "playwright" },
-    { name = "pytest" },
-    { name = "ruff" },
-]
-voice-model = [
-    { name = "en-core-web-sm" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "kokoro", marker = "python_full_version < '3.13' and extra == 'voice'", specifier = "==0.9.4" },
-    { name = "numpy", specifier = ">=1.26" },
-    { name = "playwright", marker = "extra == 'video'", specifier = ">=1.55,<1.63" },
-    { name = "pygments", specifier = "==2.21.0" },
-    { name = "soundfile", marker = "python_full_version < '3.13' and extra == 'voice'", specifier = "==0.14.0" },
-    { name = "transformers", marker = "python_full_version < '3.13' and extra == 'voice'", specifier = ">=4.40,<5" },
-    { name = "tree-sitter", specifier = "==0.26.0" },
-    { name = "tree-sitter-javascript", specifier = "==0.25.0" },
-    { name = "tree-sitter-python", specifier = "==0.25.0" },
-    { name = "tree-sitter-typescript", specifier = "==0.23.2" },
-]
-provides-extras = ["video", "voice"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "coverage", extras = ["toml"], specifier = ">=7" },
-    { name = "mypy", specifier = ">=1.11" },
-    { name = "playwright", specifier = ">=1.55,<1.63" },
-    { name = "pytest", specifier = ">=8" },
-    { name = "ruff", specifier = ">=0.6" },
-]
-voice-model = [{ name = "en-core-web-sm", marker = "python_full_version < '3.13'", url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }]
 
 [[package]]
 name = "preshed"

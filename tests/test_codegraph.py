@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from prc.codegraph import MAX_PARSE_BYTES, Index, ParsedFile, language_of, parse_file
+from explico.codegraph import MAX_PARSE_BYTES, Index, ParsedFile, language_of, parse_file
 
 
 def parse(path: str, text: str | bytes) -> ParsedFile:

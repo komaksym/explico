@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from prc.brief import Brief, Check, Delta, Mismatch, brief_of, path_tokens, units_of
-from prc.gitutil import list_paths
-from prc.presentation.render_brief import MARKER, render_brief, span
+from explico.brief import Brief, Check, Delta, Mismatch, brief_of, path_tokens, units_of
+from explico.gitutil import list_paths
+from explico.presentation.render_brief import MARKER, render_brief, span
 
 
 def delta(path: str, diff: str = "", head: str = "", added: int = 1, removed: int = 0) -> Delta:

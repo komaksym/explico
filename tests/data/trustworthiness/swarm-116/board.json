@@ -15,7 +15,7 @@
       "meta": "<span class=\"add\">+313</span> <span class=\"del\">\u221216</span> \u00b7 7 files \u00b7 swarm-deploy/swarm-deploy#116",
       "say": [
         "This pull request separates Compose read, syntax, and validation failures.",
-        "PRC can quote this Go diff, but cannot build its symbol or call graph."
+        "Explico can quote this Go diff, but cannot build its symbol or call graph."
       ],
       "sentences": [
         {
@@ -30,7 +30,7 @@
           "off": 4.36,
           "on": 0.3,
           "start": 5.875,
-          "text": "PRC can quote this Go diff, but cannot build its symbol or call graph."
+          "text": "Explico can quote this Go diff, but cannot build its symbol or call graph."
         }
       ],
       "start": 0.0,

@@ -1,4 +1,4 @@
-"""Regression tests requiring PR explainers to come from `prc explain` itself."""
+"""Regression tests requiring PR explainers to come from `explico explain` itself."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def _make_explainer(
     out.mkdir(parents=True, exist_ok=True)
     (out / "video.mp4").write_bytes(b"fake-video-bytes")
     (out / "page.html").write_text(
-        f"<style>:root{{--prc-look: {page_look};}}</style>", encoding="utf-8"
+        f"<style>:root{{--explico-look: {page_look};}}</style>", encoding="utf-8"
     )
     (out / "infographic.png").write_bytes(b"\x89PNG\r\n\x1a\nfake")
     (out / "board.json").write_text(
@@ -202,8 +202,8 @@ def test_duration_limit_and_override(tmp_path: Path) -> None:
     assert _receipt(waived)["waivers"] == ["--max-seconds"]
 
 
-def test_valid_prc_explain_output_passes(tmp_path: Path) -> None:
-    """A `prc explain --look sorting --voice kokoro` System View folder passes."""
+def test_valid_explico_explain_output_passes(tmp_path: Path) -> None:
+    """A `explico explain --look sorting --voice kokoro` System View folder passes."""
     out = _make_explainer(tmp_path / "out")
 
     result = _run_verifier(str(out))
@@ -231,7 +231,7 @@ def test_out_flag_form_passes(tmp_path: Path) -> None:
 
 
 def test_missing_run_json_rejects_standalone_skia_drift(tmp_path: Path) -> None:
-    """2026-12-12: a standalone Skia script wrote artifacts with no `prc explain` run.json."""
+    """2026-12-12: a standalone Skia script wrote artifacts with no `explico explain` run.json."""
     out = _make_explainer(tmp_path / "out", page_look="paper")
     (out / "run.json").unlink()
 
@@ -284,7 +284,7 @@ def test_diff_scene_rejects_non_system_view_board(tmp_path: Path) -> None:
     """2026-12-12: a raw `diff` scene must not pass under System View mode."""
     out = _make_explainer(
         tmp_path / "out",
-        scenes=[{"type": "groups"}, {"type": "diff", "file": "src/prc/pipeline.py"}],
+        scenes=[{"type": "groups"}, {"type": "diff", "file": "src/explico/pipeline.py"}],
     )
 
     result = _run_verifier(str(out))
@@ -298,7 +298,7 @@ def test_diff_scene_rejects_non_system_view_board(tmp_path: Path) -> None:
 def test_allow_code_scenes_is_the_explicit_opt_out(tmp_path: Path) -> None:
     out = _make_explainer(
         tmp_path / "out",
-        scenes=[{"type": "groups"}, {"type": "diff", "file": "src/prc/pipeline.py"}],
+        scenes=[{"type": "groups"}, {"type": "diff", "file": "src/explico/pipeline.py"}],
     )
 
     result = _run_verifier(str(out), "--allow-code-scenes", "--waiver-reason", "code board fixture")
@@ -329,7 +329,7 @@ def test_waiver_without_reason_fails_and_is_recorded(tmp_path: Path) -> None:
     """2026-12-12: a waived run must never look identical to a clean PASS."""
     out = _make_explainer(
         tmp_path / "out",
-        scenes=[{"type": "groups"}, {"type": "diff", "file": "src/prc/pipeline.py"}],
+        scenes=[{"type": "groups"}, {"type": "diff", "file": "src/explico/pipeline.py"}],
     )
 
     result = _run_verifier(str(out), "--allow-code-scenes")
@@ -342,7 +342,7 @@ def test_waiver_without_reason_fails_and_is_recorded(tmp_path: Path) -> None:
 def test_strict_rejects_waiver_even_with_reason(tmp_path: Path) -> None:
     out = _make_explainer(
         tmp_path / "out",
-        scenes=[{"type": "groups"}, {"type": "diff", "file": "src/prc/pipeline.py"}],
+        scenes=[{"type": "groups"}, {"type": "diff", "file": "src/explico/pipeline.py"}],
     )
 
     result = _run_verifier(
@@ -440,7 +440,7 @@ def test_docs_require_provenance_verifier_and_pipeline_rule() -> None:
         lower = text.lower()
         for marker in (
             "scripts/verify_explainer_provenance.py",
-            "prc explain",
+            "explico explain",
             "sorting",
             "kokoro",
             "system view",

@@ -8,8 +8,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from prc.explainer.review import review
-from prc.presentation import review_graphic
+from explico.explainer.review import review
+from explico.presentation import review_graphic
 
 
 def test_leading_test_input_finds_adapter_instead_of_incidental_alias(tmp_path: Path) -> None:
@@ -144,7 +144,7 @@ def test_overview_follows_cues_and_reports_uncited_sensitive_files() -> None:
 
 
 def test_overview_shows_the_grounded_input_literal(tmp_path: Path) -> None:
-    from prc.presentation.infographic import gate
+    from explico.presentation.infographic import gate
 
     scene = {
         "type": "groups",
@@ -172,7 +172,7 @@ def test_local_evidence_path_reads_whole_in_many_ocr_modes(tmp_path: Path) -> No
     # on a confidence-0 psm-11 read, which newer Tesseract drops.
     import pytest
 
-    from prc.presentation.infographic import (
+    from explico.presentation.infographic import (
         CONF_FLOOR,
         BriefLine,
         InfographicBrief,
@@ -194,7 +194,7 @@ def test_local_evidence_path_reads_whole_in_many_ocr_modes(tmp_path: Path) -> No
             BriefLine("panel", "Verify apply_discount"),
             BriefLine("row", "cart.py:14  with  test_cart.py:9"),
             BriefLine("footer", "Partial coverage · Scenes cite 7 of 8 changed files"),
-            BriefLine("note", "Generated locally by PRC"),
+            BriefLine("note", "Generated locally by Explico"),
         ),
         mode="review",
     )
@@ -301,7 +301,7 @@ def test_related_test_requires_a_matching_call_and_uses_the_changed_line() -> No
 
 
 def test_input_source_handles_empty_refs_without_index_error() -> None:
-    from prc.explainer.review import _input_source
+    from explico.explainer.review import _input_source
 
     board: dict[str, object] = {"reading": [], "scenes": []}
     source: dict[str, object] = {"files": []}
@@ -314,7 +314,7 @@ def test_input_source_handles_empty_refs_without_index_error() -> None:
 
 
 def test_opaque_file_excerpt_carries_syntax_tokens_in_rendered_page(tmp_path: Path) -> None:
-    from prc.explainer.page import render_page
+    from explico.explainer.page import render_page
 
     repo = tmp_path / "repo"
     repo.mkdir()
@@ -388,7 +388,7 @@ def test_local_review_bundle(tmp_path: Path) -> None:
     command = [
         sys.executable,
         "-m",
-        "prc.cli",
+        "explico.cli",
         "explain",
         "--source",
         "fixture:shop",

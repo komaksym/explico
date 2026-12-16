@@ -23,7 +23,7 @@ These exposed packets are excluded from the unseen study pool.
 ## Prepare the matched PR evaluation
 
 Use two similar, distinct PRs that the reviewer has not seen.
-Assign one to GitHub plus genuine Coldtea PR Lens CI output and the other to GitHub plus PRC.
+Assign one to GitHub plus genuine Coldtea PR Lens CI output and the other to GitHub plus Explico.
 Randomize condition assignment and reading order. Review each PR once in its assigned condition.
 Freeze equivalent questions and the answer key before either reading.
 Grade against the frozen key. Compare question scores within each pair, then summarize pair differences.

@@ -1,18 +1,18 @@
 # Explainer
 
-Verify `prc explain` end-to-end across `video.mp4`, `page.html`, and `infographic.png`.
+Verify `explico explain` end-to-end across `video.mp4`, `page.html`, and `infographic.png`.
 
 ## Drive the real entry point
 
 1. Render through the real CLI (never a standalone script):
    ```sh
-   prc explain --source <SPEC> --board <BOARD> --look sorting --voice kokoro --infographic local --out <OUT>
+   explico explain --source <SPEC> --board <BOARD> --look sorting --voice kokoro --infographic local --out <OUT>
    ```
 2. Run provenance verification at default strict gate:
    ```sh
    uv run python scripts/verify_explainer_provenance.py --strict <OUT>
    ```
-   Confirm `prc explain`, `sorting`, `kokoro`, System View (`diff_scenes == 0`), duration <= 120s, and empty `waivers`.
+   Confirm `explico explain`, `sorting`, `kokoro`, System View (`diff_scenes == 0`), duration <= 120s, and empty `waivers`.
 3. Verify real audible narration (never hand off `--voice none`):
    ```sh
    uv run python scripts/verify_video_audio.py <OUT>/video.mp4

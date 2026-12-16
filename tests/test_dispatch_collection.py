@@ -28,10 +28,10 @@ def test_transition_row_is_present() -> None:
 
 
 def test_explainer_provenance_row_is_present() -> None:
-    """2026-12-12: a standalone Skia script bypassed `prc explain` entirely."""
+    """2026-12-12: a standalone Skia script bypassed `explico explain` entirely."""
     text = _agents_text()
     for marker in (
-        "prc explain --look sorting --voice kokoro",
+        "explico explain --look sorting --voice kokoro",
         "System View",
         "scripts/verify_explainer_provenance.py",
         "tests/test_verify_explainer_provenance.py",

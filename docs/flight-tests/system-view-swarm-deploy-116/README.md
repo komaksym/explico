@@ -16,8 +16,8 @@ PNG="$FLIGHT/infographic/infographic.png"
 OUT=artifacts/system-view-swarm-deploy-116
 
 uv run --locked python "$FLIGHT/board.py"
-uv run --locked prc board check "$BOARD" --map "$MAP"
-uv run --locked prc explain --source 'github:swarm-deploy/swarm-deploy#116' \
+uv run --locked explico board check "$BOARD" --map "$MAP"
+uv run --locked explico explain --source 'github:swarm-deploy/swarm-deploy#116' \
   --map "$MAP" --board "$BOARD" --voice none --infographic "$PNG" --out "$OUT"
 ```
 
