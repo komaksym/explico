@@ -39,7 +39,7 @@ Or run without a global install:
 uvx --from git+https://github.com/komaksym/explico explico --help
 ```
 
-> **Note:** Do not install `explico` from PyPI yet — the `explico` name on PyPI belongs to an unrelated package until a final PyPI package name is published.
+> **Note:** `explico` is not published on PyPI yet; install from GitHub.
 
 From a local checkout (with video rendering):
 

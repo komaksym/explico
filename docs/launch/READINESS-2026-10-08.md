@@ -170,7 +170,7 @@ START-HERE.md makes "any target in `EVAL.md` that fails three fix rounds in a ro
 ## Legal and distribution
 
 - **No license.** The repository has no LICENSE file, and GitHub's community profile reports none. Without a license, "no one may reproduce, distribute, or create derivative works from your work" ([GitHub Docs](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)).
-- **Package name.** On PyPI, `explico` is "Explico 1.0.0", a Python Remote Console. On 2026-10-08, `explico-explain`, `pr-explain`, `prcard` and `explico-map` returned 404 on PyPI. The `explico` command can keep its name, because a console script name does not depend on the distribution name.
+- **Package name.** On PyPI, `prc` is "PRC 1.0.0", a Python Remote Console. On 2026-10-08, `prc-explain`, `pr-explain`, `prcard` and `prc-map` returned 404 on PyPI. The `prc` command can keep its name, because a console script name does not depend on the distribution name.
 - **No CI.** The repository has no `.github/workflows`. GitHub's community health score is 28%.
 - **Private paths.** `git grep -o` finds the author's home folder path 305 times in 44 tracked files. Of these files, 31 are under `eval/`, 8 under `docs/` and 4 under `.audit/`, and one is `START-HERE.md`. PUBLISH.md says that a history scan found no private path names. So that scan does not cover these paths (inferred).
 - **Published before its own checklist.** The repository went public on 2026-10-08. PUBLISH.md step 1 says to keep `reports/` out or review each file first. Step 2 says to add a license. `reports/` is public, and `docs/` has no record of the review.

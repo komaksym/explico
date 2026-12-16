@@ -40,6 +40,48 @@ def test_slow_ci_within_budget_waits() -> None:
     assert decision.action == "WAIT"
 
 
+def test_empty_checks_waits_instead_of_ready() -> None:
+    decision = evaluate_pr_watch([], elapsed_seconds=10)
+    assert decision.action == "WAIT"
+
+
+def test_empty_checks_past_budget_times_out() -> None:
+    decision = evaluate_pr_watch([], elapsed_seconds=DEFAULT_MAX_WATCH_SECONDS)
+    assert decision.action == "TIMEOUT_UNWATCH_HANDBACK"
+
+
+def test_cancelled_check_returns_rerun_or_handback_immediately() -> None:
+    checks = [
+        CheckStatus("checks / title", "pass", run_id=2),
+        CheckStatus("app-states", "pass", run_id=2),
+        CheckStatus("ci", "cancelled", run_id=2),
+    ]
+    decision = evaluate_pr_watch(checks, elapsed_seconds=60)
+    assert decision.action == "RERUN_OR_HANDBACK"
+    assert decision.cancelled_checks == ("ci",)
+
+
+def test_superseded_run_does_not_poison_newer_passing_run() -> None:
+    """PR #47 rollup had a superseded synchronize run alongside a newer edited run."""
+    checks = [
+        CheckStatus("gate", "fail", run_id=49800152774),
+        CheckStatus("ci", "cancelled", run_id=49800152774),
+        CheckStatus("checks / title", "cancelled", run_id=49800152774),
+        CheckStatus("checks / title", "pass", run_id=49800153299),
+        CheckStatus("ci", "pass", run_id=49800153299),
+        CheckStatus("gate", "pass", run_id=49800153299),
+    ]
+    decision = evaluate_pr_watch(checks, elapsed_seconds=120)
+    assert decision.action == "READY"
+
+
+def test_fast_check_name_without_spaces_matches_fast_budget() -> None:
+    checks = [CheckStatus("checks/title", "pending")]
+    decision = evaluate_pr_watch(checks, elapsed_seconds=400)
+    assert decision.action == "TIMEOUT_UNWATCH_HANDBACK"
+    assert decision.pending_checks == ("checks/title",)
+
+
 def test_failed_check_requires_fix_even_after_timeout() -> None:
     checks = [
         CheckStatus("checks / infographic", "fail"),
@@ -61,11 +103,21 @@ def test_all_passed_is_ready() -> None:
     assert decision.action == "READY"
 
 
-def test_cli_exits_3_on_timeout() -> None:
-    proc = subprocess.run(
+def test_cli_exit_codes_are_distinct() -> None:
+    script = str(REPO / "scripts" / "pr_watch_budget.py")
+    wait_proc = subprocess.run(
+        [sys.executable, script, "--elapsed", "30", "--check", "ci=pending"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert wait_proc.returncode == 1
+    assert wait_proc.stdout.startswith("WAIT:")
+
+    timeout_proc = subprocess.run(
         [
             sys.executable,
-            str(REPO / "scripts" / "pr_watch_budget.py"),
+            script,
             "--elapsed",
             "601",
             "--check",
@@ -77,5 +129,14 @@ def test_cli_exits_3_on_timeout() -> None:
         text=True,
         check=False,
     )
-    assert proc.returncode == 3
-    assert proc.stdout.startswith("TIMEOUT_UNWATCH_HANDBACK:")
+    assert timeout_proc.returncode == 3
+    assert timeout_proc.stdout.startswith("TIMEOUT_UNWATCH_HANDBACK:")
+
+    cancel_proc = subprocess.run(
+        [sys.executable, script, "--elapsed", "30", "--check", "ci=cancelled"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert cancel_proc.returncode == 4
+    assert cancel_proc.stdout.startswith("RERUN_OR_HANDBACK:")
