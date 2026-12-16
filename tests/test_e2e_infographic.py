@@ -153,7 +153,7 @@ def render_brief_png(payload: dict[str, Any], path: Path) -> Path:
         + f"{place[s][0] + width + 8},{place[s][1] + tall // 2} "
         + f"{place[t][0] - 6},{place[t][1] + tall // 2}"
         + "' fill='none' stroke='#1d4ed8' stroke-width='4' marker-end='url(#a)'"
-        + (" stroke-dasharray='12 7'" if kind == "removed call" else "")
+        + (" stroke-dasharray='12 4'" if kind == "removed call" else "")
         + "/>"
         for s, t, kind in links
     )
