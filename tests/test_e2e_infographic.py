@@ -374,7 +374,11 @@ def run_cli(cwd: Path, *argv: str) -> dict[str, Any]:
         check=False,
         env=env,
     )
-    assert done.returncode == 0, done.stderr
+    if done.returncode != 0:
+        detail = done.stderr
+        for check_path in sorted(cwd.glob("**/infographic/check.json")):
+            detail += f"\n--- {check_path} ---\n{check_path.read_text()}"
+        raise AssertionError(detail)
     payload: dict[str, Any] = json.loads(done.stdout)
     return payload
 
