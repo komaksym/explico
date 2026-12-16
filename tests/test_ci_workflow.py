@@ -93,11 +93,11 @@ def test_ci_workflow_has_permissions_timeout_evidence() -> None:
 
 def test_ci_runner_supports_zero_skip_ocr_checks() -> None:
     ci_job = read_workflow().split("\n  ci:", 1)[1].split("\n  app-states:", 1)[0]
-    assert "runs-on: ubuntu-latest" in ci_job, (
-        "ci runs on ubuntu-latest to avoid macOS runner queues"
+    assert "runs-on: macos-14" in ci_job, (
+        "ci uses macos-14 for Tesseract 5.5 + macOS fonts without macos-latest queue exhaustion"
     )
-    assert "ffmpeg" in ci_job and "tesseract-ocr" in ci_job and "espeak-ng" in ci_job, (
-        "release tests require ffmpeg, tesseract-ocr, and espeak-ng"
+    assert "brew install ffmpeg tesseract espeak-ng" in ci_job, (
+        "release tests require ffmpeg, tesseract, and espeak-ng"
     )
 
 

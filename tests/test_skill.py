@@ -172,6 +172,7 @@ def test_doctor_reports_each_dependency_with_ok_or_missing() -> None:
 def test_doctor_missing_tools_name_the_install_command(monkeypatch: pytest.MonkeyPatch) -> None:
     import shutil
 
+    monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(shutil, "which", lambda _name: None)
     assert "brew install ffmpeg" in doctor._ffmpeg()
 
