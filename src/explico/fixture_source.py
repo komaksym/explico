@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -84,7 +85,9 @@ def commit_tree(repo: Path, files: dict[str, Entry], parents: list[str]) -> str:
 
         index_lines.append(f"{mode} {oid}\t{path}\n".encode())
 
-    index_file = repo / "fixture.index"
+    # Parallel workers may build the same fixture repo at once; each commit needs its own
+    # temporary index file or they delete each other's index mid-command.
+    index_file = repo / f"fixture.{os.getpid()}.{uuid.uuid4().hex}.index"
     index_file.unlink(missing_ok=True)
     env = {"GIT_INDEX_FILE": str(index_file)}
 

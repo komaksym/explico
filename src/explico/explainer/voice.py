@@ -107,7 +107,8 @@ def _bound_torch_threads() -> None:
     if os.environ.get("PYTEST_XDIST_WORKER"):
         torch: Any = sys.modules.get("torch")
         if torch is not None:
-            torch.set_num_threads(2)
+            count = int(os.environ.get("EXPLICO_TORCH_THREADS") or min(8, os.cpu_count() or 2))
+            torch.set_num_threads(max(1, count))
 
 
 def loudness(wav: Path) -> list[bool]:

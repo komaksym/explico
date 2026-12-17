@@ -5,12 +5,18 @@ from __future__ import annotations
 import asyncio
 import base64
 import contextlib
+import hashlib
 import json
 import math
 import os
+import queue
 import re
 import shutil
 import subprocess
+import tempfile
+import threading
+import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -38,6 +44,40 @@ PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>{css}{look}</s
 <body class="video"><div id="app" class="emount"><div class="escale" id="scale"></div></div>
 <script>window.BOARD = {board};</script>{key}<script>{js}
 explicoMount(document.getElementById('scale'), window.BOARD, null);</script></body></html>"""
+
+# The progress bar ticks every frame while the stage holds still between cues. A run of
+# frames with the same DOM state except the bar shares one Chromium capture; only its
+# 6 px bar strip is painted per frame. Any transition, cue, or continuous look motion
+# changes the stage DOM, so those frames always capture fresh pixels from Chromium.
+STATIC_RUNS_JS = """([total, fps]) => {
+  const scale = document.getElementById('scale');
+  const kids = [...scale.children];
+  const bar = kids[kids.length - 1];
+  const pre = kids.slice(0, -1);
+  const read = () => pre.map(e => e.outerHTML).join('');
+  const widths = new Array(total);
+  const runs = [];
+  let prev = null, start = 0;
+  for (let n = 0; n < total; n++) {
+    window.seek(n / fps);
+    widths[n] = Math.round(bar.getBoundingClientRect().width);
+    const sig = read();
+    if (sig !== prev) {
+      if (n > 0) runs.push([start, n - 1]);
+      start = n;
+      prev = sig;
+    }
+  }
+  runs.push([start, total - 1]);
+  return {runs, widths};
+}"""
+
+BAR_GEOMETRY_JS = """() => {
+  const bar = document.querySelector('.ebar');
+  const r = bar.getBoundingClientRect();
+  return {color: getComputedStyle(bar).backgroundColor, y: Math.round(r.top),
+          h: Math.round(r.height), w: window.innerWidth, duration: window.explicoTour.duration};
+}"""
 
 
 class RenderError(RuntimeError):
@@ -354,6 +394,41 @@ def _render_workers(total_frames: int) -> int:
     return max(1, min(count, total_frames))
 
 
+@contextlib.contextmanager
+def _render_slot() -> Iterator[None]:
+    """Cap concurrent video renders under xdist to avoid Chromium/ffmpeg thrash."""
+    if not os.environ.get("PYTEST_XDIST_WORKER"):
+        yield
+        return
+    try:
+        import fcntl
+    except ImportError:  # pragma: no cover - Windows has no fcntl; tests skip video.
+        yield
+        return
+    slots = max(1, int(os.environ.get("EXPLICO_RENDER_SLOTS") or "2"))
+    handles: list[Any] = []
+    try:
+        while not handles:
+            for slot in range(slots):
+                lock = Path(tempfile.gettempdir()) / f"explico-render-{slot}.lock"
+                handle = lock.open("a")
+                try:
+                    fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    handle.close()
+                    continue
+                handles.append(handle)
+                break
+            if not handles:
+                time.sleep(0.05)
+        yield
+    finally:
+        for handle in handles:
+            with contextlib.suppress(OSError):
+                fcntl.flock(handle, fcntl.LOCK_UN)
+            handle.close()
+
+
 async def _record_async(
     board: dict[str, Any],
     out: Path,
@@ -456,6 +531,26 @@ async def _record_async(
             if not keys_only:
                 total = int(round(duration * FPS)) + 1
                 workers = _render_workers(total)
+                meta = await page.evaluate(BAR_GEOMETRY_JS)
+                width = int(meta["w"])
+                bar_y, bar_h = int(meta["y"]), int(meta["h"])
+                match = re.match(r"rgba?\((\d+),\s*(\d+),\s*(\d+)", str(meta["color"]))
+                if match is None:
+                    raise RenderError(f"unexpected progress bar color: {meta['color']!r}")
+                pixel = bytes([int(match.group(i)) for i in (1, 2, 3)] + [255])
+                det = await page.evaluate(STATIC_RUNS_JS, [total, FPS])
+                runs = [(int(a), int(b)) for a, b in det["runs"]]
+                widths = det["widths"]
+                bar_strip = pixel * width
+                overlay = bytearray(total * width * 4)
+                for a, b in runs:
+                    if b <= a:
+                        continue
+                    for n in range(a, b + 1):
+                        w_px = min(max(int(widths[n]), 0), width)
+                        if w_px:
+                            off = n * width * 4
+                            overlay[off : off + w_px * 4] = bar_strip[: w_px * 4]
                 # One Chromium GPU process caps capture near 105 fps; two browser processes
                 # let the frame pool keep every worker busy without multiplying memory badly.
                 for _ in range(min(workers, 2) - 1):
@@ -474,39 +569,83 @@ async def _record_async(
                         )
                     ),
                 ]
-                mp4 = out / "video.mp4"
-                ffmpeg = subprocess.Popen(
-                    ["ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-framerate", str(FPS),
-                     "-c:v", "mjpeg", "-i", "-", "-i", str(narration),
-                     "-vf", "scale=out_range=tv,format=yuv420p",
-                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "160k",
-                     "-shortest", "-movflags", "+faststart", str(mp4)],
-                    stdin=subprocess.PIPE,
-                )  # fmt: skip
-                assert ffmpeg.stdin is not None
-
                 sessions = [await p.context.new_cdp_session(p) for p in pages]
-
-                async def _grab(p: Any, cdp: Any, frame: int) -> bytes:
-                    await p.evaluate(f"seek({frame / FPS})")
-                    shot = await cdp.send(
-                        "Page.captureScreenshot",
-                        {"format": "jpeg", "quality": 92, "optimizeForSpeed": True},
-                    )
-                    return base64.b64decode(shot["data"])
-
+                ov_fd, ov_path = tempfile.mkstemp(suffix=".raw")
                 try:
-                    for base in range(0, total, workers):
-                        batch = range(base, min(base + workers, total))
-                        frames = await asyncio.gather(
-                            *(_grab(pages[i], sessions[i], n) for i, n in enumerate(batch))
+                    with os.fdopen(ov_fd, "wb") as handle:
+                        handle.write(overlay)
+                    mp4 = out / "video.mp4"
+                    ffmpeg = subprocess.Popen(
+                        ["ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-framerate", str(FPS),
+                         "-c:v", "mjpeg", "-i", "-",
+                         "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{width}x1",
+                         "-r", str(FPS), "-i", ov_path, "-i", str(narration),
+                         "-filter_complex",
+                         f"[0:v]scale=out_range=tv,format=yuv420p[b];"
+                         f"[1:v]scale={width}:{bar_h}:flags=neighbor,format=rgba[o];"
+                         f"[b][o]overlay=0:{bar_y}:format=yuv420[v]",
+                         "-map", "[v]", "-map", "2:a",
+                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+                         "-c:a", "aac", "-b:a", "160k",
+                         "-shortest", "-movflags", "+faststart", str(mp4)],
+                        stdin=subprocess.PIPE,
+                    )  # fmt: skip
+                    assert ffmpeg.stdin is not None
+                    ffmpeg_in = ffmpeg.stdin
+                    frames_q: queue.Queue[tuple[bytes, int] | None] = queue.Queue(maxsize=64)
+                    write_error: list[BaseException] = []
+
+                    def _write_frames() -> None:
+                        while True:
+                            item = frames_q.get()
+                            if item is None:
+                                return
+                            if write_error:
+                                continue
+                            jpg, count = item
+                            try:
+                                for _ in range(count):
+                                    ffmpeg_in.write(jpg)
+                            except BaseException as error:
+                                write_error.append(error)
+
+                    writer = threading.Thread(target=_write_frames, daemon=True)
+                    writer.start()
+
+                    async def _grab(p: Any, cdp: Any, frame: int, hide_bar: bool) -> bytes:
+                        script = f"seek({frame / FPS})"
+                        if hide_bar:
+                            script += ";document.querySelector('.ebar').style.width = '0%'"
+                        await p.evaluate(script)
+                        shot = await cdp.send(
+                            "Page.captureScreenshot",
+                            {"format": "jpeg", "quality": 92, "optimizeForSpeed": True},
                         )
-                        for jpg in frames:
-                            ffmpeg.stdin.write(jpg)
+                        return base64.b64decode(shot["data"])
+
+                    try:
+                        for base in range(0, len(runs), workers):
+                            batch = runs[base : base + workers]
+                            frames = await asyncio.gather(
+                                *(
+                                    _grab(pages[i], sessions[i], a, b > a)
+                                    for i, (a, b) in enumerate(batch)
+                                )
+                            )
+                            for (a, b), jpg in zip(batch, frames, strict=True):
+                                frames_q.put((jpg, b - a + 1))
+                    finally:
+                        frames_q.put(None)
+                        writer.join()
+                        with contextlib.suppress(OSError):
+                            ffmpeg_in.close()
+                    if ffmpeg.wait() != 0:
+                        raise RenderError("ffmpeg failed while encoding video.mp4")
+                    if write_error:
+                        raise RenderError(f"ffmpeg input failed: {write_error[0]}")
                 finally:
-                    ffmpeg.stdin.close()
-                if ffmpeg.wait() != 0:
-                    raise RenderError("ffmpeg failed while encoding video.mp4")
+                    with contextlib.suppress(OSError):
+                        os.unlink(ov_path)
 
             if errors:
                 raise RenderError("page errors: " + " | ".join(errors))
@@ -514,6 +653,58 @@ async def _record_async(
         finally:
             for target in browsers:
                 await target.close()
+
+
+def _render_cache_root() -> Path | None:
+    uid = os.environ.get("PYTEST_XDIST_TESTRUNUID")
+    if not uid:
+        return None
+    root = Path(tempfile.gettempdir()) / f"explico-render-cache-{uid}"
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+@contextlib.contextmanager
+def _cache_lock(path: Path) -> Iterator[None]:
+    try:
+        import fcntl
+    except ImportError:  # pragma: no cover - Windows has no fcntl; tests skip video.
+        yield
+        return
+    with path.open("a") as handle:
+        fcntl.flock(handle, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def _restore_cached(entry: Path, out: Path) -> list[str] | None:
+    meta_path = entry / "meta.json"
+    video = entry / "video.mp4"
+    if not meta_path.is_file() or not video.is_file():
+        return None
+    metadata = json.loads(meta_path.read_text())
+    warnings = [str(w) for w in metadata.get("warnings", [])]
+    shutil.copyfile(video, out / "video.mp4")
+    cached_keys = entry / "keys"
+    if cached_keys.is_dir():
+        keys = out / "keys"
+        keys.mkdir(exist_ok=True)
+        for png in cached_keys.glob("*.png"):
+            shutil.copyfile(png, keys / png.name)
+    return warnings
+
+
+def _store_cached(entry: Path, out: Path, warnings: list[str]) -> None:
+    tmp = entry.with_name(f"{entry.name}.tmp.{os.getpid()}")
+    shutil.rmtree(tmp, ignore_errors=True)
+    tmp.mkdir(parents=True)
+    shutil.copyfile(out / "video.mp4", tmp / "video.mp4")
+    if (out / "keys").is_dir():
+        shutil.copytree(out / "keys", tmp / "keys")
+    (tmp / "meta.json").write_text(json.dumps({"warnings": warnings}))
+    os.replace(tmp, entry)
 
 
 def record(
@@ -538,9 +729,32 @@ def record(
             js=(ASSETS / "engine.js").read_text(),
         )
     )
-    return asyncio.run(
-        _record_async(board, out, narration, duration, player.resolve().as_uri(), keys_only)
-    )
+    if keys_only:
+        return asyncio.run(
+            _record_async(board, out, narration, duration, player.resolve().as_uri(), keys_only)
+        )
+    cache = _render_cache_root()
+    if cache is None:
+        with _render_slot():
+            return asyncio.run(
+                _record_async(board, out, narration, duration, player.resolve().as_uri(), keys_only)
+            )
+    digest = hashlib.sha256()
+    digest.update(f"{duration}\0".encode())
+    digest.update(player.read_bytes())
+    digest.update(b"\0")
+    digest.update(narration.read_bytes())
+    entry = cache / digest.hexdigest()
+    with _cache_lock(cache / f"{entry.name}.lock"):
+        warnings = _restore_cached(entry, out)
+        if warnings is not None:
+            return warnings
+        with _render_slot():
+            warnings = asyncio.run(
+                _record_async(board, out, narration, duration, player.resolve().as_uri(), keys_only)
+            )
+        _store_cached(entry, out, warnings)
+        return warnings
 
 
 def render(

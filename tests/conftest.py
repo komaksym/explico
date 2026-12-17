@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+
+# Video renders spawn several browser and ffmpeg threads per worker, so xdist's
+# one-worker-per-core default oversubscribes an 8+ core host.
+os.environ.setdefault("PYTEST_XDIST_AUTO_NUM_WORKERS", str(min(8, os.cpu_count() or 1)))
 
 from explico.fixture_source import FIXTURE_EPOCH, FixtureSource
 from explico.model import PrRef

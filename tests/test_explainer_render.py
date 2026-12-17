@@ -385,6 +385,36 @@ def test_render_board_checks_screens_against_the_given_evidence_dir(tmp_path: Pa
         )
 
 
+def test_render_cache_roundtrip_restores_video_and_keys(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "video.mp4").write_bytes(b"video")
+    (out / "keys").mkdir()
+    (out / "keys" / "00a.png").write_bytes(b"key")
+    entry = tmp_path / "entry"
+    render._store_cached(entry, out, ["layout warning"])
+    hit = tmp_path / "hit"
+    hit.mkdir()
+    assert render._restore_cached(entry, hit) == ["layout warning"]
+    assert (hit / "video.mp4").read_bytes() == b"video"
+    assert (hit / "keys" / "00a.png").read_bytes() == b"key"
+    assert render._restore_cached(tmp_path / "absent", hit) is None
+    with render._cache_lock(tmp_path / "cache.lock"):
+        pass
+    with monkeypatch.context() as patch:
+        patch.delenv("PYTEST_XDIST_TESTRUNUID", raising=False)
+        patch.delenv("PYTEST_XDIST_WORKER", raising=False)
+        assert render._render_cache_root() is None
+        with render._render_slot():
+            pass
+    monkeypatch.setenv("PYTEST_XDIST_TESTRUNUID", "unit-cache")
+    root = render._render_cache_root()
+    assert root is not None and root.is_dir()
+    shutil.rmtree(root, ignore_errors=True)
+
+
 def test_fill_groups_prefers_executable_line_over_comment_and_preserves_explicit_line() -> None:
     # Reproduces webargs#832 R2: a comment citing `missing` appears before `empty_value = missing`.
     m: dict[str, Any] = {
