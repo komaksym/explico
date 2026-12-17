@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
@@ -343,6 +345,158 @@ def overlapping_scenes(board: dict[str, Any]) -> list[str]:
     ]
 
 
+def _render_workers(total_frames: int) -> int:
+    count = int(os.environ.get("EXPLICO_RENDER_WORKERS") or min(4, os.cpu_count() or 1))
+    return max(1, min(count, total_frames))
+
+
+async def _record_async(
+    board: dict[str, Any],
+    out: Path,
+    narration: Path,
+    duration: float,
+    player_uri: str,
+    keys_only: bool,
+) -> list[str]:
+    from playwright.async_api import TimeoutError as PlaywrightTimeout
+    from playwright.async_api import async_playwright
+
+    async with async_playwright() as pw:
+        try:
+            browser = await pw.chromium.launch()
+        except Exception as error:  # noqa: BLE001
+            raise RenderError(
+                f"Chromium cannot launch ({str(error).splitlines()[0]}). "
+                "Run `playwright install chromium`."
+            ) from error
+        try:
+            errors: list[str] = []
+
+            async def _open_page(*, wait_screens: bool = False) -> Any:
+                p = await browser.new_page(viewport={"width": 1920, "height": 1080})
+                p.on("pageerror", lambda e: errors.append(str(e)))
+                p.on(
+                    "console",
+                    lambda msg: errors.append(msg.text) if msg.type == "error" else None,
+                )
+                await p.goto(player_uri)
+                await p.wait_for_function("window.ready === true", timeout=15000)
+                if wait_screens:
+                    with contextlib.suppress(PlaywrightTimeout):
+                        await p.wait_for_function(
+                            "[...document.querySelectorAll('.screens .sframe img')].every(i => i.dataset.fit)",
+                            timeout=15000,
+                        )
+                return p
+
+            page = await _open_page()
+            if errors:
+                raise RenderError("page errors: " + " | ".join(errors))
+            diffs = [
+                {
+                    "i": s["i"],
+                    "refs": [r["ref"] for r in s["rows"] if "text" in r],
+                    "texts": [r["text"] for r in s["rows"] if "text" in r],
+                }
+                for s in board["scenes"]
+                if s["type"] == "diff"
+            ]
+            dom_errs = await page.evaluate(
+                """(diffs) => {
+          const errs = [];
+          const boxes = [...document.querySelectorAll('.diff .code')];
+          if (boxes.length !== diffs.length) return [`${boxes.length} code boxes, expected ${diffs.length}`];
+          boxes.forEach((box, i) => {
+            const cts = [...box.querySelectorAll('.drow .ct')];
+            const exp = diffs[i];
+            if (cts.length !== exp.texts.length) { errs.push(`scene ${exp.i}: ${cts.length} .ct rows, expected ${exp.texts.length}`); return; }
+            cts.forEach((ct, k) => { if (ct.textContent !== exp.texts[k]) errs.push(`scene ${exp.i} row ${exp.refs[k]}: DOM ${JSON.stringify(ct.textContent)} != ${JSON.stringify(exp.texts[k])}`); });
+          });
+          return errs;
+        }""",
+                diffs,
+            )
+            if dom_errs:
+                raise RenderError("DOM text mismatch:\n  " + "\n  ".join(dom_errs))
+            screens_total = sum(
+                len(s.get("images", [])) for s in board["scenes"] if s.get("type") == "screens"
+            )
+            if screens_total:
+                # The engine sizes each shot to its own aspect once it loads; record only after that.
+                # A timeout falls through to the load check below, which names the unloaded image.
+                with contextlib.suppress(PlaywrightTimeout):
+                    await page.wait_for_function(
+                        "[...document.querySelectorAll('.screens .sframe img')].every(i => i.dataset.fit)",
+                        timeout=15000,
+                    )
+                loaded = await page.evaluate(
+                    "() => [...document.querySelectorAll('.screens .sframe img')].map(function(i){return {src: i.getAttribute('src'), w: i.naturalWidth}})"
+                )
+                bad = [e for e in loaded if not e.get("w")]
+                if bad or len(loaded) != screens_total:
+                    raise RenderError("screens images failed to load: " + repr(loaded))
+
+            warnings = list(await page.evaluate("window.lint || []"))
+            overlaps = [w for w in warnings if "overlaps code" in w]
+            if overlaps:
+                raise RenderError("callout covers code:\n  " + "\n  ".join(overlaps))
+
+            keys = out / "keys"
+            keys.mkdir(exist_ok=True)
+            for s in board["scenes"]:
+                for tag, tt in (("a", (s["start"] + s["end"]) / 2), ("b", s["end"] - 0.45)):
+                    await page.evaluate(f"seek({tt})")
+                    await page.screenshot(path=str(keys / f"{s['i']:02d}{tag}.png"))
+
+            if not keys_only:
+                total = int(round(duration * FPS)) + 1
+                workers = _render_workers(total)
+                pages = [
+                    page,
+                    *(
+                        await asyncio.gather(
+                            *(
+                                _open_page(wait_screens=bool(screens_total))
+                                for _ in range(workers - 1)
+                            )
+                        )
+                    ),
+                ]
+                mp4 = out / "video.mp4"
+                ffmpeg = subprocess.Popen(
+                    ["ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-framerate", str(FPS),
+                     "-c:v", "mjpeg", "-i", "-", "-i", str(narration),
+                     "-vf", "scale=out_range=tv,format=yuv420p",
+                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-c:a", "aac", "-b:a", "160k",
+                     "-shortest", "-movflags", "+faststart", str(mp4)],
+                    stdin=subprocess.PIPE,
+                )  # fmt: skip
+                assert ffmpeg.stdin is not None
+
+                async def _grab(p: Any, frame: int) -> bytes:
+                    await p.evaluate(f"seek({frame / FPS})")
+                    return bytes(await p.screenshot(type="jpeg", quality=92))
+
+                try:
+                    for base in range(0, total, workers):
+                        batch = range(base, min(base + workers, total))
+                        frames = await asyncio.gather(
+                            *(_grab(pages[i], n) for i, n in enumerate(batch))
+                        )
+                        for jpg in frames:
+                            ffmpeg.stdin.write(jpg)
+                finally:
+                    ffmpeg.stdin.close()
+                if ffmpeg.wait() != 0:
+                    raise RenderError("ffmpeg failed while encoding video.mp4")
+
+            if errors:
+                raise RenderError("page errors: " + " | ".join(errors))
+            return warnings
+        finally:
+            await browser.close()
+
+
 def record(
     board: dict[str, Any],
     out: Path,
@@ -352,9 +506,6 @@ def record(
     keys_only: bool = False,
 ) -> list[str]:
     """Write player.html in the look, check its DOM, take key frames and record video.mp4."""
-    from playwright.sync_api import TimeoutError as PlaywrightTimeout
-    from playwright.sync_api import sync_playwright
-
     overlaps = overlapping_scenes(board)
     if overlaps:
         raise RenderError("scene windows overlap:\n  " + "\n  ".join(overlaps))
@@ -368,107 +519,9 @@ def record(
             js=(ASSETS / "engine.js").read_text(),
         )
     )
-
-    with sync_playwright() as pw:
-        try:
-            browser = pw.chromium.launch()
-        except Exception as error:  # noqa: BLE001
-            raise RenderError(
-                f"Chromium cannot launch ({str(error).splitlines()[0]}). "
-                "Run `playwright install chromium`."
-            ) from error
-        page = browser.new_page(viewport={"width": 1920, "height": 1080})
-        errors: list[str] = []
-        page.on("pageerror", lambda e: errors.append(str(e)))
-        page.on("console", lambda msg: errors.append(msg.text) if msg.type == "error" else None)
-        page.goto(player.resolve().as_uri())
-        page.wait_for_function("window.ready === true", timeout=15000)
-        if errors:
-            browser.close()
-            raise RenderError("page errors: " + " | ".join(errors))
-        diffs = [
-            {
-                "i": s["i"],
-                "refs": [r["ref"] for r in s["rows"] if "text" in r],
-                "texts": [r["text"] for r in s["rows"] if "text" in r],
-            }
-            for s in board["scenes"]
-            if s["type"] == "diff"
-        ]
-        dom_errs = page.evaluate(
-            """(diffs) => {
-          const errs = [];
-          const boxes = [...document.querySelectorAll('.diff .code')];
-          if (boxes.length !== diffs.length) return [`${boxes.length} code boxes, expected ${diffs.length}`];
-          boxes.forEach((box, i) => {
-            const cts = [...box.querySelectorAll('.drow .ct')];
-            const exp = diffs[i];
-            if (cts.length !== exp.texts.length) { errs.push(`scene ${exp.i}: ${cts.length} .ct rows, expected ${exp.texts.length}`); return; }
-            cts.forEach((ct, k) => { if (ct.textContent !== exp.texts[k]) errs.push(`scene ${exp.i} row ${exp.refs[k]}: DOM ${JSON.stringify(ct.textContent)} != ${JSON.stringify(exp.texts[k])}`); });
-          });
-          return errs;
-        }""",
-            diffs,
-        )
-        if dom_errs:
-            browser.close()
-            raise RenderError("DOM text mismatch:\n  " + "\n  ".join(dom_errs))
-        screens_total = sum(
-            len(s.get("images", [])) for s in board["scenes"] if s.get("type") == "screens"
-        )
-        if screens_total:
-            # The engine sizes each shot to its own aspect once it loads; record only after that.
-            # A timeout falls through to the load check below, which names the unloaded image.
-            with contextlib.suppress(PlaywrightTimeout):
-                page.wait_for_function(
-                    "[...document.querySelectorAll('.screens .sframe img')].every(i => i.dataset.fit)",
-                    timeout=15000,
-                )
-            loaded = page.evaluate(
-                "() => [...document.querySelectorAll('.screens .sframe img')].map(function(i){return {src: i.getAttribute('src'), w: i.naturalWidth}})"
-            )
-            bad = [e for e in loaded if not e.get("w")]
-            if bad or len(loaded) != screens_total:
-                browser.close()
-                raise RenderError("screens images failed to load: " + repr(loaded))
-
-        warnings = list(page.evaluate("window.lint || []"))
-        overlaps = [w for w in warnings if "overlaps code" in w]
-        if overlaps:
-            browser.close()
-            raise RenderError("callout covers code:\n  " + "\n  ".join(overlaps))
-
-        keys = out / "keys"
-        keys.mkdir(exist_ok=True)
-        for s in board["scenes"]:
-            for tag, tt in (("a", (s["start"] + s["end"]) / 2), ("b", s["end"] - 0.45)):
-                page.evaluate(f"seek({tt})")
-                page.screenshot(path=str(keys / f"{s['i']:02d}{tag}.png"))
-
-        if not keys_only:
-            mp4 = out / "video.mp4"
-            ffmpeg = subprocess.Popen(
-                ["ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-framerate", str(FPS),
-                 "-c:v", "mjpeg", "-i", "-", "-i", str(narration),
-                 "-vf", "scale=out_range=tv,format=yuv420p",
-                 "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-c:a", "aac", "-b:a", "160k",
-                 "-shortest", "-movflags", "+faststart", str(mp4)],
-                stdin=subprocess.PIPE,
-            )  # fmt: skip
-            assert ffmpeg.stdin is not None
-            for n in range(int(round(duration * FPS)) + 1):
-                page.evaluate(f"seek({n / FPS})")
-                ffmpeg.stdin.write(page.screenshot(type="jpeg", quality=92))
-            ffmpeg.stdin.close()
-            if ffmpeg.wait() != 0:
-                browser.close()
-                raise RenderError("ffmpeg failed while encoding video.mp4")
-
-        if errors:
-            browser.close()
-            raise RenderError("page errors: " + " | ".join(errors))
-        browser.close()
-    return warnings
+    return asyncio.run(
+        _record_async(board, out, narration, duration, player.resolve().as_uri(), keys_only)
+    )
 
 
 def render(
