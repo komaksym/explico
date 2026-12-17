@@ -5,6 +5,7 @@ from __future__ import annotations
 import builtins
 import importlib.util
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -182,6 +183,42 @@ def test_kokoro_pipeline_is_built_once(
 
     assert len(constructed) == (2 if fail_first else 1)
     assert calls == [("first", "af_heart"), ("second", "af_heart")]
+
+
+@pytest.mark.parametrize(("cached", "override"), [(True, None), (False, None), (True, "0")])
+def test_kokoro_uses_local_hf_cache_without_hub_revalidation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cached: bool, override: str | None
+) -> None:
+    home = tmp_path / "hf"
+    snapshot = home / "hub" / "models--hexgrad--Kokoro-82M" / "snapshots" / "abc"
+    (snapshot / "voices").mkdir(parents=True)
+    for name in ("config.json", "kokoro-v1_0.pth", "voices/af_heart.pt"):
+        if cached or name != "voices/af_heart.pt":
+            (snapshot / name).write_bytes(b"x")
+    for key in (
+        "HF_HUB_CACHE",
+        "HUGGINGFACE_HUB_CACHE",
+        "HF_HUB_OFFLINE",
+        "TRANSFORMERS_OFFLINE",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("HF_HOME", str(home))
+    if override is not None:
+        monkeypatch.setenv("HF_HUB_OFFLINE", override)
+
+    class Pipeline:
+        def __init__(self, *, lang_code: str, repo_id: str) -> None:
+            assert (lang_code, repo_id) == ("a", "hexgrad/Kokoro-82M")
+
+    kokoro = types.ModuleType("kokoro")
+    monkeypatch.setattr(kokoro, "KPipeline", Pipeline, raising=False)
+    monkeypatch.setitem(sys.modules, "kokoro", kokoro)
+    constants = types.SimpleNamespace(HF_HUB_OFFLINE=False)
+    monkeypatch.setitem(sys.modules, "huggingface_hub.constants", constants)
+
+    assert isinstance(KokoroBackend()._pipeline(), Pipeline)
+    assert constants.HF_HUB_OFFLINE is (cached and override is None)
+    assert os.environ.get("HF_HUB_OFFLINE") == override
 
 
 @pytest.mark.parametrize("fallback", ["say", "none"])

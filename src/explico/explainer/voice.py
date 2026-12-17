@@ -35,13 +35,79 @@ class VoiceError(RuntimeError):
 
 
 def probe_seconds(path: Path) -> float:
-    out = subprocess.run(
-        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return float(out.stdout)
+    with wave.open(str(path)) as w:
+        return float(w.getnframes() / w.getframerate())
+
+
+def _pcm16(value: float) -> int:
+    return max(-32768, min(32767, round(max(-1.0, min(1.0, value)) * 32767.0)))
+
+
+def _flatten_samples(values: Any) -> list[float]:
+    out: list[float] = []
+    for value in values:
+        if isinstance(value, (list, tuple)):
+            out.extend(_flatten_samples(value))
+        else:
+            out.append(float(value))
+    return out
+
+
+def _write_resampled_wav(wav: Path, samples: Any) -> None:
+    """Upsample 24 kHz Kokoro audio 2x into a 48 kHz mono PCM16 WAV."""
+    if hasattr(samples, "dtype"):
+        import numpy as np
+
+        audio = np.asarray(samples, dtype=np.float32).reshape(-1)
+        up = np.empty(audio.size * 2, dtype=np.float32)
+        up[0::2] = audio
+        up[1::2] = 0.5 * (audio + np.concatenate((audio[1:], audio[-1:])))
+        pcm = np.rint(np.clip(up, -1.0, 1.0) * 32767.0).astype("<i2")
+        frames = pcm.tobytes()
+    else:
+        values = _flatten_samples(samples)
+        pcm_out = array.array("h")
+        for index, value in enumerate(values):
+            following = values[index + 1] if index + 1 < len(values) else value
+            pcm_out.append(_pcm16(value))
+            pcm_out.append(_pcm16(0.5 * (value + following)))
+        frames = pcm_out.tobytes()
+    with wave.open(str(wav), "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(48000)
+        out.writeframes(frames)
+
+
+_PIPELINES: dict[tuple[Any, str, str], Any] = {}
+
+
+def _enable_offline_cache(voice: str) -> bool:
+    """Use a complete local HF cache without revalidating it over the network."""
+    if (
+        os.environ.get("HF_HUB_OFFLINE") is not None
+        or os.environ.get("TRANSFORMERS_OFFLINE") is not None
+    ):
+        return False
+    cache = os.environ.get("HF_HUB_CACHE") or os.environ.get("HUGGINGFACE_HUB_CACHE")
+    if not cache:
+        home = os.environ.get("HF_HOME") or str(
+            Path(os.environ.get("XDG_CACHE_HOME", str(Path.home() / ".cache"))) / "huggingface"
+        )
+        cache = str(Path(home) / "hub")
+    snapshots = Path(cache) / "models--hexgrad--Kokoro-82M" / "snapshots"
+    needed = ("config.json", "kokoro-v1_0.pth", f"voices/{voice}.pt")
+    if not any(all((snap / name).is_file() for name in needed) for snap in snapshots.glob("*")):
+        return False
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    return True
+
+
+def _bound_torch_threads() -> None:
+    if os.environ.get("PYTEST_XDIST_WORKER"):
+        torch: Any = sys.modules.get("torch")
+        if torch is not None:
+            torch.set_num_threads(2)
 
 
 def loudness(wav: Path) -> list[bool]:
@@ -89,35 +155,40 @@ class KokoroBackend(Backend):
     def __init__(self, voice: str = "af_heart") -> None:
         super().__init__("kokoro", True)
         self.voice = voice
-        self._pipe: Any = None
 
     def _pipeline(self) -> Any:
-        """The shared KPipeline, built once on first synthesis."""
-        if self._pipe is None:
+        """The shared KPipeline, built once per language and repo."""
+        offline = _enable_offline_cache(self.voice)
+        try:
             from kokoro import KPipeline  # type: ignore
-
+        finally:
+            if offline:
+                os.environ.pop("HF_HUB_OFFLINE", None)
+        if offline:
+            constants = sys.modules.get("huggingface_hub.constants")
+            if constants is not None:
+                constants.HF_HUB_OFFLINE = True  # type: ignore[attr-defined]
+        lang_code, repo_id = self.voice[0], "hexgrad/Kokoro-82M"
+        key = (KPipeline, lang_code, repo_id)
+        pipe = _PIPELINES.get(key)
+        if pipe is None:
             if Path("/opt/homebrew/share/espeak-ng-data").exists():
                 os.environ.setdefault("ESPEAK_DATA_PATH", "/opt/homebrew/share/espeak-ng-data")
             if Path("/opt/homebrew/lib/libespeak-ng.dylib").exists():
                 os.environ.setdefault(
                     "PHONEMIZER_ESPEAK_LIBRARY", "/opt/homebrew/lib/libespeak-ng.dylib"
                 )
-            self._pipe = KPipeline(lang_code=self.voice[0], repo_id="hexgrad/Kokoro-82M")
-        return self._pipe
+            _bound_torch_threads()
+            pipe = KPipeline(lang_code=lang_code, repo_id=repo_id)
+            _PIPELINES[key] = pipe
+        return pipe
 
     def synth(self, text: str, wav: Path) -> float:
         import numpy as np
-        import soundfile  # type: ignore
 
         pipe = self._pipeline()
-        raw = wav.with_suffix(".24k.wav")
-        soundfile.write(
-            raw, np.concatenate([r.audio.numpy() for r in pipe(text, voice=self.voice)]), 24000
-        )
-        subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-i", str(raw), "-ar", "48000", "-ac", "1", str(wav)],
-            check=True,
-        )
+        samples = np.concatenate([r.audio.numpy() for r in pipe(text, voice=self.voice)])
+        _write_resampled_wav(wav, samples)
         return probe_seconds(wav)
 
 
