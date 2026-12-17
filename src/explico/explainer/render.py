@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextlib
 import json
 import math
@@ -29,6 +30,9 @@ from explico.explainer.voice import Backend
 from explico.tones import key_script
 
 ASSETS = Path(__file__).resolve().parent / "assets"
+# Chromium otherwise waits for its 60 Hz compositor vsync before each screenshot;
+# the flag removes that wait and keeps the recorded pixels unchanged.
+CHROMIUM_ARGS = ["--disable-frame-rate-limit"]
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>{css}{look}</style></head>
 <body class="video"><div id="app" class="emount"><div class="escale" id="scale"></div></div>
@@ -363,17 +367,18 @@ async def _record_async(
 
     async with async_playwright() as pw:
         try:
-            browser = await pw.chromium.launch()
+            browser = await pw.chromium.launch(args=CHROMIUM_ARGS)
         except Exception as error:  # noqa: BLE001
             raise RenderError(
                 f"Chromium cannot launch ({str(error).splitlines()[0]}). "
                 "Run `playwright install chromium`."
             ) from error
+        browsers = [browser]
         try:
             errors: list[str] = []
 
-            async def _open_page(*, wait_screens: bool = False) -> Any:
-                p = await browser.new_page(viewport={"width": 1920, "height": 1080})
+            async def _open_page(target: Any, *, wait_screens: bool = False) -> Any:
+                p = await target.new_page(viewport={"width": 1920, "height": 1080})
                 p.on("pageerror", lambda e: errors.append(str(e)))
                 p.on(
                     "console",
@@ -389,7 +394,7 @@ async def _record_async(
                         )
                 return p
 
-            page = await _open_page()
+            page = await _open_page(browser)
             if errors:
                 raise RenderError("page errors: " + " | ".join(errors))
             diffs = [
@@ -451,13 +456,20 @@ async def _record_async(
             if not keys_only:
                 total = int(round(duration * FPS)) + 1
                 workers = _render_workers(total)
+                # One Chromium GPU process caps capture near 105 fps; two browser processes
+                # let the frame pool keep every worker busy without multiplying memory badly.
+                for _ in range(min(workers, 2) - 1):
+                    browsers.append(await pw.chromium.launch(args=CHROMIUM_ARGS))
                 pages = [
                     page,
                     *(
                         await asyncio.gather(
                             *(
-                                _open_page(wait_screens=bool(screens_total))
-                                for _ in range(workers - 1)
+                                _open_page(
+                                    browsers[i % len(browsers)],
+                                    wait_screens=bool(screens_total),
+                                )
+                                for i in range(1, workers)
                             )
                         )
                     ),
@@ -473,15 +485,21 @@ async def _record_async(
                 )  # fmt: skip
                 assert ffmpeg.stdin is not None
 
-                async def _grab(p: Any, frame: int) -> bytes:
+                sessions = [await p.context.new_cdp_session(p) for p in pages]
+
+                async def _grab(p: Any, cdp: Any, frame: int) -> bytes:
                     await p.evaluate(f"seek({frame / FPS})")
-                    return bytes(await p.screenshot(type="jpeg", quality=92))
+                    shot = await cdp.send(
+                        "Page.captureScreenshot",
+                        {"format": "jpeg", "quality": 92, "optimizeForSpeed": True},
+                    )
+                    return base64.b64decode(shot["data"])
 
                 try:
                     for base in range(0, total, workers):
                         batch = range(base, min(base + workers, total))
                         frames = await asyncio.gather(
-                            *(_grab(pages[i], n) for i, n in enumerate(batch))
+                            *(_grab(pages[i], sessions[i], n) for i, n in enumerate(batch))
                         )
                         for jpg in frames:
                             ffmpeg.stdin.write(jpg)
@@ -494,7 +512,8 @@ async def _record_async(
                 raise RenderError("page errors: " + " | ".join(errors))
             return warnings
         finally:
-            await browser.close()
+            for target in browsers:
+                await target.close()
 
 
 def record(
