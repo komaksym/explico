@@ -159,30 +159,42 @@ class KokoroBackend(Backend):
 
     def _pipeline(self) -> Any:
         """The shared KPipeline, built once per language and repo."""
+        previous_offline = os.environ.get("HF_HUB_OFFLINE")
+        constants = sys.modules.get("huggingface_hub.constants")
+        previous_constant = (
+            bool(getattr(constants, "HF_HUB_OFFLINE", False)) if constants is not None else False
+        )
         offline = _enable_offline_cache(self.voice)
         try:
             from kokoro import KPipeline  # type: ignore
+
+            if offline:
+                constants = sys.modules.get("huggingface_hub.constants")
+                if constants is not None:
+                    constants.HF_HUB_OFFLINE = True  # type: ignore[attr-defined]
+            lang_code, repo_id = self.voice[0], "hexgrad/Kokoro-82M"
+            key = (KPipeline, lang_code, repo_id)
+            pipe = _PIPELINES.get(key)
+            if pipe is None:
+                if Path("/opt/homebrew/share/espeak-ng-data").exists():
+                    os.environ.setdefault("ESPEAK_DATA_PATH", "/opt/homebrew/share/espeak-ng-data")
+                if Path("/opt/homebrew/lib/libespeak-ng.dylib").exists():
+                    os.environ.setdefault(
+                        "PHONEMIZER_ESPEAK_LIBRARY", "/opt/homebrew/lib/libespeak-ng.dylib"
+                    )
+                _bound_torch_threads()
+                pipe = KPipeline(lang_code=lang_code, repo_id=repo_id)
+                _PIPELINES[key] = pipe
+            return pipe
         finally:
             if offline:
-                os.environ.pop("HF_HUB_OFFLINE", None)
-        if offline:
-            constants = sys.modules.get("huggingface_hub.constants")
-            if constants is not None:
-                constants.HF_HUB_OFFLINE = True  # type: ignore[attr-defined]
-        lang_code, repo_id = self.voice[0], "hexgrad/Kokoro-82M"
-        key = (KPipeline, lang_code, repo_id)
-        pipe = _PIPELINES.get(key)
-        if pipe is None:
-            if Path("/opt/homebrew/share/espeak-ng-data").exists():
-                os.environ.setdefault("ESPEAK_DATA_PATH", "/opt/homebrew/share/espeak-ng-data")
-            if Path("/opt/homebrew/lib/libespeak-ng.dylib").exists():
-                os.environ.setdefault(
-                    "PHONEMIZER_ESPEAK_LIBRARY", "/opt/homebrew/lib/libespeak-ng.dylib"
-                )
-            _bound_torch_threads()
-            pipe = KPipeline(lang_code=lang_code, repo_id=repo_id)
-            _PIPELINES[key] = pipe
-        return pipe
+                if previous_offline is None:
+                    os.environ.pop("HF_HUB_OFFLINE", None)
+                else:
+                    os.environ["HF_HUB_OFFLINE"] = previous_offline
+                constants = sys.modules.get("huggingface_hub.constants")
+                if constants is not None:
+                    constants.HF_HUB_OFFLINE = previous_constant  # type: ignore[attr-defined]
 
     def synth(self, text: str, wav: Path) -> float:
         import numpy as np

@@ -763,9 +763,8 @@ def record(
     digest.update(f"{duration}\0{'keys' if keys_only else 'video'}\0".encode())
     digest.update(player.read_bytes())
     digest.update(b"\0")
-    if keys_only:
-        digest.update(_evidence_digest(out))
-    else:
+    digest.update(_evidence_digest(out))
+    if not keys_only:
         digest.update(narration.read_bytes())
     entry = cache / digest.hexdigest()
     with _cache_lock(cache / f"{entry.name}.lock"):

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 import struct
+import subprocess
+import types
 import zlib
 from pathlib import Path
 from typing import Any
@@ -653,6 +655,82 @@ def test_gate_requires_every_reading(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert decision.verdict == "tool"
     assert len(decision.detail["failed_modes"]) == len(gate.READS) - 1
     assert len(decision.detail["modes"]) == 1
+
+
+def test_read_modes_reports_modes_that_fail_to_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    png = tmp_path / "unreadable.png"
+    png.write_bytes(b"unreadable image bytes")
+    monkeypatch.setattr(gate, "_OCR_CACHE", {})
+    monkeypatch.setattr(gate, "_TESSERACT_VERSION", None)
+    monkeypatch.delenv("EXPLICO_OCR_CACHE_DIR", raising=False)
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *_args, **_kwargs: types.SimpleNamespace(returncode=1, stdout=""),
+    )
+
+    reads, failed = gate.read_modes(png)
+
+    assert reads == ()
+    assert failed == [gate._mode_name(psm, dpi) for psm, dpi in gate.READS]
+
+
+def test_cached_tesseract_version_probes_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gate, "_TESSERACT_VERSION", None)
+    calls: list[str] = []
+
+    def fake_version() -> str:
+        calls.append("probe")
+        return "tesseract 5.3.0"
+
+    monkeypatch.setattr(gate, "tesseract_version", fake_version)
+
+    assert gate._cached_tesseract_version() == "tesseract 5.3.0"
+    assert gate._cached_tesseract_version() == "tesseract 5.3.0"
+    assert len(calls) == 1
+
+
+def test_read_modes_cache_key_includes_version_and_filters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    png = tmp_path / "shot.png"
+    png.write_bytes(b"ocr-image")
+    calls: list[tuple[str, str]] = []
+
+    def fake_filter(path: Path, kind: str) -> Path:
+        out = path.with_name(f"{path.stem}-{kind}.png")
+        out.write_bytes(path.read_bytes())
+        return out
+
+    def fake_read(_png: Path, psm: str, dpi: str) -> tuple[gate.OcrWord, ...]:
+        calls.append((psm, dpi))
+        return (gate.OcrWord("ok", 90.0, None),)
+
+    monkeypatch.setattr(gate, "_filtered_png", fake_filter)
+    monkeypatch.setattr(gate, "_DEFAULT_FILTERED_PNG", fake_filter)
+    monkeypatch.setattr(gate, "_read_mode", fake_read)
+    monkeypatch.setattr(gate, "_DEFAULT_READ_MODE", fake_read)
+    monkeypatch.setattr(gate, "_OCR_CACHE", {})
+    monkeypatch.delenv("EXPLICO_OCR_CACHE_DIR", raising=False)
+    version = {"value": "tesseract 5.3"}
+    monkeypatch.setattr(gate, "_cached_tesseract_version", lambda: version["value"])
+
+    reads, failed = gate.read_modes(png)
+    assert not failed and len(reads) == len(gate.READS)
+    assert len(calls) == len(gate.READS)
+
+    gate.read_modes(png)
+    assert len(calls) == len(gate.READS)
+
+    version["value"] = "tesseract 5.4"
+    gate.read_modes(png)
+    assert len(calls) == 2 * len(gate.READS)
+
+    monkeypatch.setitem(gate._FILTERS, "up2x", "scale=iw*3:ih*3")
+    gate.read_modes(png)
+    assert len(calls) == 3 * len(gate.READS)
 
 
 def test_infobrief_long_mandatory_content_stays_in_budget() -> None:

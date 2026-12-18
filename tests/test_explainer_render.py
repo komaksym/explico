@@ -18,6 +18,7 @@ import pytest
 
 from explico.explainer import doctor, render, voice
 from explico.explainer.check import find_phrase, spoken
+from explico.explainer.themes import DEFAULT_LOOK, look
 from explico.explainer.timing import at as cue_at
 from explico.explainer.timing import estimate, predict
 from explico.explainer.voice import KokoroBackend, NoneBackend, available, estimate_seconds, select
@@ -217,7 +218,7 @@ def test_kokoro_uses_local_hf_cache_without_hub_revalidation(
     monkeypatch.setitem(sys.modules, "huggingface_hub.constants", constants)
 
     assert isinstance(KokoroBackend()._pipeline(), Pipeline)
-    assert constants.HF_HUB_OFFLINE is (cached and override is None)
+    assert constants.HF_HUB_OFFLINE is False
     assert os.environ.get("HF_HUB_OFFLINE") == override
 
 
@@ -413,6 +414,45 @@ def test_render_cache_roundtrip_restores_video_and_keys(
     root = render._render_cache_root()
     assert root is not None and root.is_dir()
     shutil.rmtree(root, ignore_errors=True)
+
+
+def test_full_video_render_cache_key_hashes_evidence_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    out = tmp_path / "out"
+    evidence = out / "evidence"
+    evidence.mkdir(parents=True)
+    shot = evidence / "shot.png"
+    shot.write_bytes(b"first")
+    narration = out / "narration.wav"
+    narration.write_bytes(b"wav")
+    cache = tmp_path / "cache"
+    cache.mkdir()
+    calls: list[bool] = []
+
+    async def fake_record(
+        _board: dict[str, Any],
+        dest: Path,
+        _narration: Path,
+        _duration: float,
+        _uri: str,
+        keys_only: bool,
+    ) -> list[str]:
+        calls.append(keys_only)
+        (dest / "video.mp4").write_bytes(b"video")
+        return ["layout warning"]
+
+    monkeypatch.setattr(render, "_render_cache_root", lambda: cache)
+    monkeypatch.setattr(render, "_record_async", fake_record)
+    board: dict[str, Any] = {"scenes": []}
+    theme = look(DEFAULT_LOOK)
+
+    assert render.record(board, out, narration, 1.0, theme) == ["layout warning"]
+    assert render.record(board, out, narration, 1.0, theme) == ["layout warning"]
+    assert calls == [False]
+    shot.write_bytes(b"second")
+    assert render.record(board, out, narration, 1.0, theme) == ["layout warning"]
+    assert calls == [False, False]
 
 
 def test_fill_groups_prefers_executable_line_over_comment_and_preserves_explicit_line() -> None:

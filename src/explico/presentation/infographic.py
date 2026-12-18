@@ -1516,6 +1516,16 @@ def tesseract_version() -> str:
     return done.stdout.splitlines()[0].strip() if done.stdout else ""
 
 
+_TESSERACT_VERSION: str | None = None
+
+
+def _cached_tesseract_version() -> str:
+    global _TESSERACT_VERSION
+    if _TESSERACT_VERSION is None:
+        _TESSERACT_VERSION = tesseract_version()
+    return _TESSERACT_VERSION
+
+
 def tool_decision(
     tesseract: str = "", failed_modes: list[str] | None = None, reads: tuple[OcrRead, ...] = ()
 ) -> GateDecision:
@@ -1580,10 +1590,11 @@ def _read_mode(png: Path, psm: str, dpi: str) -> tuple[OcrWord, ...] | None:
 
 _DEFAULT_FILTERED_PNG = _filtered_png
 _DEFAULT_READ_MODE = _read_mode
-_OCR_CACHE: dict[tuple[str, str, str, tuple[tuple[str, str], ...]], tuple[OcrRead, ...]] = {}
+_OcrCacheKey = tuple[str, str, str, str, tuple[tuple[str, str], ...], tuple[tuple[str, str], ...]]
+_OCR_CACHE: dict[_OcrCacheKey, tuple[OcrRead, ...]] = {}
 
 
-def _ocr_disk_path(cache_key: tuple[str, str, str, tuple[tuple[str, str], ...]]) -> Path | None:
+def _ocr_disk_path(cache_key: _OcrCacheKey) -> Path | None:
     raw = os.environ.get("EXPLICO_OCR_CACHE_DIR")
     if not raw:
         return None
@@ -1677,7 +1688,7 @@ def read_modes(png: Path) -> tuple[tuple[OcrRead, ...], list[str]]:
                 reads.append(OcrRead(mode, words))
         return tuple(reads), failed
 
-    cache_key: tuple[str, str, str, tuple[tuple[str, str], ...]] | None = None
+    cache_key: _OcrCacheKey | None = None
     disk_path: Path | None = None
     if _filtered_png is _DEFAULT_FILTERED_PNG:
         try:
@@ -1689,6 +1700,8 @@ def read_modes(png: Path) -> tuple[tuple[OcrRead, ...], list[str]]:
                 digest,
                 shutil.which("tesseract") or "",
                 shutil.which("ffmpeg") or "",
+                _cached_tesseract_version(),
+                tuple(sorted(_FILTERS.items())),
                 READS,
             )
             if (cached := _OCR_CACHE.get(cache_key)) is not None:
