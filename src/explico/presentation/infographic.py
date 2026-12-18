@@ -1583,6 +1583,63 @@ _DEFAULT_READ_MODE = _read_mode
 _OCR_CACHE: dict[tuple[str, str, str, tuple[tuple[str, str], ...]], tuple[OcrRead, ...]] = {}
 
 
+def _ocr_disk_path(cache_key: tuple[str, str, str, tuple[tuple[str, str], ...]]) -> Path | None:
+    raw = os.environ.get("EXPLICO_OCR_CACHE_DIR")
+    if not raw:
+        return None
+    root = Path(raw)
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return None
+    digest = hashlib.sha256(repr(cache_key).encode("utf-8")).hexdigest()
+    return root / f"{digest}.json"
+
+
+def _load_ocr_disk(path: Path) -> tuple[OcrRead, ...] | None:
+    try:
+        payload = json.loads(path.read_text())
+        return tuple(
+            OcrRead(
+                str(mode),
+                tuple(
+                    OcrWord(
+                        str(text),
+                        float(conf),
+                        None
+                        if box is None
+                        else (int(box[0]), int(box[1]), int(box[2]), int(box[3])),
+                    )
+                    for text, conf, box in words
+                ),
+            )
+            for mode, words in payload
+        )
+    except (OSError, ValueError, TypeError, IndexError):
+        return None
+
+
+def _store_ocr_disk(path: Path, reads: tuple[OcrRead, ...]) -> None:
+    payload = [
+        [
+            read.mode,
+            [[word.text, word.conf, list(word.box) if word.box is not None else None]
+             for word in read.words],
+        ]
+        for read in reads
+    ]  # fmt: skip
+    try:
+        fd, tmp = tempfile.mkstemp(prefix=path.stem, suffix=".tmp", dir=path.parent)
+    except OSError:
+        return
+    try:
+        with os.fdopen(fd, "w") as handle:
+            json.dump(payload, handle)
+        os.replace(tmp, path)
+    except OSError:
+        Path(tmp).unlink(missing_ok=True)
+
+
 def _mode_name(psm: str, dpi: str) -> str:
     if dpi in _FILTERS:
         return f"psm-{psm}-{dpi}"
@@ -1621,6 +1678,7 @@ def read_modes(png: Path) -> tuple[tuple[OcrRead, ...], list[str]]:
         return tuple(reads), failed
 
     cache_key: tuple[str, str, str, tuple[tuple[str, str], ...]] | None = None
+    disk_path: Path | None = None
     if _filtered_png is _DEFAULT_FILTERED_PNG:
         try:
             digest = hashlib.sha256(png.read_bytes()).hexdigest()
@@ -1634,6 +1692,10 @@ def read_modes(png: Path) -> tuple[tuple[OcrRead, ...], list[str]]:
                 READS,
             )
             if (cached := _OCR_CACHE.get(cache_key)) is not None:
+                return cached, []
+            disk_path = _ocr_disk_path(cache_key)
+            if disk_path is not None and (cached := _load_ocr_disk(disk_path)) is not None:
+                _OCR_CACHE[cache_key] = cached
                 return cached, []
 
     filter_kinds = tuple(dict.fromkeys(dpi for _, dpi in READS if dpi in _FILTERS))
@@ -1669,6 +1731,8 @@ def read_modes(png: Path) -> tuple[tuple[OcrRead, ...], list[str]]:
     result = tuple(reads)
     if not failed and cache_key is not None:
         _OCR_CACHE[cache_key] = result
+        if disk_path is not None:
+            _store_ocr_disk(disk_path, result)
     return result, failed
 
 

@@ -110,3 +110,4 @@ markers = [
 [tool.coverage.run]
 source = ["src/explico"]
 relative_files = true
+core = "sysmon"

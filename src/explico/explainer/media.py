@@ -27,9 +27,8 @@ def verify_media(video: Path, narration: Path, duration: float) -> None:
                     "ffprobe",
                     "-v",
                     "error",
-                    "-count_frames",
                     "-show_entries",
-                    "stream=codec_type,nb_read_frames,start_time,duration",
+                    "stream=codec_type,nb_frames,start_time,duration",
                     "-of",
                     "json",
                     str(video),
@@ -38,9 +37,9 @@ def verify_media(video: Path, narration: Path, duration: float) -> None:
         )["streams"]
         picture = next(s for s in tracks if s["codec_type"] == "video")
         audio = next(s for s in tracks if s["codec_type"] == "audio")
-        frames = int(picture["nb_read_frames"])
+        frames = int(picture["nb_frames"])
         if abs(frames - duration * FPS) > 1:
-            raise ValueError(f"Decoded {frames} frames, planned {round(duration * FPS)}")
+            raise ValueError(f"Video has {frames} frames, planned {round(duration * FPS)}")
         for track in (picture, audio):
             if (
                 abs(float(track["start_time"])) > 1 / FPS

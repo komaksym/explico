@@ -13,6 +13,7 @@ import queue
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -36,9 +37,13 @@ from explico.explainer.voice import Backend
 from explico.tones import key_script
 
 ASSETS = Path(__file__).resolve().parent / "assets"
-# Chromium otherwise waits for its 60 Hz compositor vsync before each screenshot;
-# the flag removes that wait and keeps the recorded pixels unchanged.
-CHROMIUM_ARGS = ["--disable-frame-rate-limit"]
+# Keeping Chromium's normal vsync pacing avoids redundant compositor frames between
+# `seek` and `captureScreenshot`. macOS Metal rasterization cuts capture CPU further.
+CHROMIUM_ARGS: list[str] = (
+    ["--use-gl=angle", "--use-angle=metal", "--enable-gpu-rasterization", "--ignore-gpu-blocklist"]
+    if sys.platform == "darwin"
+    else []
+)
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>{css}{look}</style></head>
 <body class="video"><div id="app" class="emount"><div class="escale" id="scale"></div></div>
@@ -585,8 +590,9 @@ async def _record_async(
                          f"[1:v]scale={width}:{bar_h}:flags=neighbor,format=rgba[o];"
                          f"[b][o]overlay=0:{bar_y}:format=yuv420[v]",
                          "-map", "[v]", "-map", "2:a",
-                         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-                         "-c:a", "aac", "-b:a", "160k",
+                         "-c:v", "libx264", "-threads", "2",
+                         "-preset", os.environ.get("EXPLICO_X264_PRESET") or "veryfast",
+                         "-crf", "18", "-c:a", "aac", "-b:a", "160k",
                          "-shortest", "-movflags", "+faststart", str(mp4)],
                         stdin=subprocess.PIPE,
                     )  # fmt: skip
@@ -679,14 +685,15 @@ def _cache_lock(path: Path) -> Iterator[None]:
             fcntl.flock(handle, fcntl.LOCK_UN)
 
 
-def _restore_cached(entry: Path, out: Path) -> list[str] | None:
+def _restore_cached(entry: Path, out: Path, keys_only: bool = False) -> list[str] | None:
     meta_path = entry / "meta.json"
     video = entry / "video.mp4"
-    if not meta_path.is_file() or not video.is_file():
+    if not meta_path.is_file() or (not keys_only and not video.is_file()):
         return None
     metadata = json.loads(meta_path.read_text())
     warnings = [str(w) for w in metadata.get("warnings", [])]
-    shutil.copyfile(video, out / "video.mp4")
+    if not keys_only:
+        shutil.copyfile(video, out / "video.mp4")
     cached_keys = entry / "keys"
     if cached_keys.is_dir():
         keys = out / "keys"
@@ -696,15 +703,28 @@ def _restore_cached(entry: Path, out: Path) -> list[str] | None:
     return warnings
 
 
-def _store_cached(entry: Path, out: Path, warnings: list[str]) -> None:
+def _store_cached(entry: Path, out: Path, warnings: list[str], keys_only: bool = False) -> None:
     tmp = entry.with_name(f"{entry.name}.tmp.{os.getpid()}")
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
-    shutil.copyfile(out / "video.mp4", tmp / "video.mp4")
+    if not keys_only:
+        shutil.copyfile(out / "video.mp4", tmp / "video.mp4")
     if (out / "keys").is_dir():
         shutil.copytree(out / "keys", tmp / "keys")
     (tmp / "meta.json").write_text(json.dumps({"warnings": warnings}))
     os.replace(tmp, entry)
+
+
+def _evidence_digest(out: Path) -> bytes:
+    digest = hashlib.sha256()
+    evidence = out / "evidence"
+    if evidence.is_dir():
+        for path in sorted(p for p in evidence.rglob("*") if p.is_file()):
+            digest.update(path.relative_to(out).as_posix().encode())
+            digest.update(b"\0")
+            digest.update(path.read_bytes())
+            digest.update(b"\0")
+    return digest.digest()
 
 
 def record(
@@ -729,31 +749,41 @@ def record(
             js=(ASSETS / "engine.js").read_text(),
         )
     )
-    if keys_only:
-        return asyncio.run(
-            _record_async(board, out, narration, duration, player.resolve().as_uri(), keys_only)
-        )
     cache = _render_cache_root()
     if cache is None:
+        if keys_only:
+            return asyncio.run(
+                _record_async(board, out, narration, duration, player.resolve().as_uri(), keys_only)
+            )
         with _render_slot():
             return asyncio.run(
                 _record_async(board, out, narration, duration, player.resolve().as_uri(), keys_only)
             )
     digest = hashlib.sha256()
-    digest.update(f"{duration}\0".encode())
+    digest.update(f"{duration}\0{'keys' if keys_only else 'video'}\0".encode())
     digest.update(player.read_bytes())
     digest.update(b"\0")
-    digest.update(narration.read_bytes())
+    if keys_only:
+        digest.update(_evidence_digest(out))
+    else:
+        digest.update(narration.read_bytes())
     entry = cache / digest.hexdigest()
     with _cache_lock(cache / f"{entry.name}.lock"):
-        warnings = _restore_cached(entry, out)
+        warnings = _restore_cached(entry, out, keys_only=keys_only)
         if warnings is not None:
             return warnings
-        with _render_slot():
+        if keys_only:
             warnings = asyncio.run(
                 _record_async(board, out, narration, duration, player.resolve().as_uri(), keys_only)
             )
-        _store_cached(entry, out, warnings)
+        else:
+            with _render_slot():
+                warnings = asyncio.run(
+                    _record_async(
+                        board, out, narration, duration, player.resolve().as_uri(), keys_only
+                    )
+                )
+        _store_cached(entry, out, warnings, keys_only=keys_only)
         return warnings
 
 
