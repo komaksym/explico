@@ -104,16 +104,19 @@ export PLAYWRIGHT_BROWSERS_PATH
 
 cp -R artifacts/e2e "$proof/e2e"
 printf 'Verified isolated release copy at %s\n' "$checkout"
-uv venv --python "$checkout/.venv/bin/python" "$proof/wheel-env" > "$proof/wheel-env.log" 2>&1
+# Keep the wheel virtualenv out of the proof directory so CI artifact uploads stay small.
+wheel_env=$(mktemp -d "${TMPDIR:-/tmp}/explico-wheel-env-XXXXXX")
+trap 'rm -rf "$wheel_env"' EXIT
+uv venv --python "$checkout/.venv/bin/python" "$wheel_env" > "$proof/wheel-env.log" 2>&1
 uv export --frozen --no-dev --extra video --extra voice --group voice-model --no-hashes --no-emit-project --output-file "$proof/dist/wheel-requirements.txt" > "$proof/wheel-export.log" 2>&1
 wheels=("$proof/dist"/explico-*-py3-none-any.whl)
 if [ "${#wheels[@]}" -ne 1 ] || [ ! -f "${wheels[0]}" ]; then
   echo "verify-release.sh expected exactly one built explico wheel under $proof/dist" >&2
   exit 2
 fi
-uv pip install --python "$proof/wheel-env/bin/python" --requirement "$proof/dist/wheel-requirements.txt" "${wheels[0]}[video,voice]" > "$proof/wheel-install.log" 2>&1
+uv pip install --python "$wheel_env/bin/python" --requirement "$proof/dist/wheel-requirements.txt" "${wheels[0]}[video,voice]" > "$proof/wheel-install.log" 2>&1
 if [ "$WITH_WHISPER" = 1 ]; then
-  uv pip install --python "$proof/wheel-env/bin/python" "$WHISPER_REQUIREMENT" > "$proof/wheel-whisper-install.log" 2>&1
+  uv pip install --python "$wheel_env/bin/python" "$WHISPER_REQUIREMENT" > "$proof/wheel-whisper-install.log" 2>&1
 fi
 mkdir -p "$proof/smoke"
 cd "$proof/smoke"
@@ -130,7 +133,7 @@ elif [ "$offline" = true ]; then
   echo "verify-release.sh --offline found no cached hexgrad/Kokoro-82M weights under $hf_hub; warm the cache once with network access instead of downloading during an offline check." >&2
   exit 2
 fi
-"$proof/wheel-env/bin/explico" doctor > "$proof/doctor.log"
+"$wheel_env/bin/explico" doctor > "$proof/doctor.log"
 python3 - "$checkout/tests/data/boards/shop.json" "$proof/board-code-names.json" <<'PY'
 import json
 import sys
@@ -139,9 +142,9 @@ board = json.load(open(sys.argv[1]))
 board['scenes'][-1]['say'].append('Start review at `apply_discount` in cart.py, with the WELCOME10 code.')
 json.dump(board, open(sys.argv[2], 'w'))
 PY
-"$proof/wheel-env/bin/explico" explain --source fixture:shop --board "$proof/board-code-names.json" --voice kokoro --infographic "$checkout/tests/data/infographic/shop-brief.png" --out "$proof/wheel-output" > "$proof/wheel-cli.json" 2> "$proof/wheel-cli.log"
+"$wheel_env/bin/explico" explain --source fixture:shop --board "$proof/board-code-names.json" --voice kokoro --infographic "$checkout/tests/data/infographic/shop-brief.png" --out "$proof/wheel-output" > "$proof/wheel-cli.json" 2> "$proof/wheel-cli.log"
 export EXPLICO_RELEASE_LISTEN=0
-if "$proof/wheel-env/bin/python" -c 'from explico.explainer.listen import find_engine; print(find_engine().name)' > "$proof/wheel-recognizer.log" 2>&1; then
+if "$wheel_env/bin/python" -c 'from explico.explainer.listen import find_engine; print(find_engine().name)' > "$proof/wheel-recognizer.log" 2>&1; then
   export EXPLICO_RELEASE_LISTEN=1
 elif [ "$offline" = true ] || [ "$WITH_WHISPER" = 1 ]; then
   echo "verify-release.sh needs a speech recognizer to run the listening gate on the installed wheel." >&2
@@ -149,7 +152,7 @@ elif [ "$offline" = true ] || [ "$WITH_WHISPER" = 1 ]; then
 else
   echo "verify-release.sh found no speech recognizer; the listening gate on the installed wheel is not run here." >&2
 fi
-"$proof/wheel-env/bin/python" - "$proof" <<'PY'
+"$wheel_env/bin/python" - "$proof" "$wheel_env" <<'PY'
 import importlib.util
 import json
 import os
@@ -159,8 +162,9 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 proof = Path(sys.argv[1])
+wheel_env = Path(sys.argv[2])
 package = importlib.util.find_spec('explico')
-assert package and package.origin and str(proof / 'wheel-env') in package.origin
+assert package and package.origin and str(wheel_env) in package.origin
 result = json.loads((proof / 'wheel-cli.json').read_text())
 folder = Path(result['out'])
 assert result['check_passed'] is True
@@ -190,7 +194,7 @@ assert audio[0].get('duration'), 'audio stream reports no duration'
 assert abs(float(audio[0]['duration']) - video_dur) <= 0.5, (audio[0]['duration'], video_dur)
 if os.environ.get('EXPLICO_RELEASE_LISTEN') == '1':
     heard = subprocess.run(
-        [str(proof / 'wheel-env' / 'bin' / 'explico'), 'listen', str(folder)],
+        [str(wheel_env / 'bin' / 'explico'), 'listen', str(folder)],
         capture_output=True, text=True,
     )
     assert heard.returncode == 0, heard.stdout + heard.stderr
