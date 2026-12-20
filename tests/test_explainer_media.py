@@ -21,6 +21,11 @@ from explico.explainer.media import FPS, SAMPLE_RATE, verify_media
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def _require_posix() -> None:
+    if os.name != "posix":
+        pytest.skip("POSIX-only fake tool scripts and process signals")
+
+
 def _tool(name: str) -> str:
     path = shutil.which(name)
     if path is None:
@@ -76,11 +81,13 @@ def _encode_video(video: Path, narration: Path, seconds: float) -> None:
 
 
 def _write_script(path: Path, body: str) -> None:
+    _require_posix()
     path.write_text(body, encoding="utf-8")
     path.chmod(0o755)
 
 
 def _assert_process_gone(pid: int) -> None:
+    _require_posix()
     deadline = time.monotonic() + 2
     while True:
         try:
