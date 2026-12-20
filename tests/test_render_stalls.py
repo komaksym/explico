@@ -70,6 +70,9 @@ def _install_fake_playwright(
     seek_waits_for_driver: bool = False,
     capture_stuck: bool = False,
     close_waits_for_driver: bool = False,
+    close_error: Exception | None = None,
+    teardown_error: Exception | None = None,
+    teardown_waits_for_driver: bool = True,
 ) -> dict[str, Any]:
     state: dict[str, Any] = {
         "browsers_closed": 0,
@@ -146,6 +149,8 @@ def _install_fake_playwright(
 
         async def close(self) -> None:
             state["browsers_closed"] += 1
+            if close_error is not None:
+                raise close_error
             if close_waits_for_driver:
                 try:
                     await asyncio.Event().wait()
@@ -166,8 +171,10 @@ def _install_fake_playwright(
 
         async def __aexit__(self, *exc: object) -> None:
             state["playwright_exited"] += 1
+            if teardown_error is not None:
+                raise teardown_error
             proc = state["proc"]
-            if proc is not None:
+            if teardown_waits_for_driver and proc is not None:
                 await proc.wait()
 
     module = types.ModuleType("playwright.async_api")
@@ -281,3 +288,160 @@ def test_normal_ffmpeg_eof_still_succeeds(tmp_path: Path, monkeypatch: pytest.Mo
         assert state["browsers_closed"] == 1
         assert state["playwright_exited"] == 1
         assert not _pid_alive(pidfile)
+
+
+def test_premature_zero_exit_fails_when_pipeline_tasks_finish_together(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "2.0")
+    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    state = _install_fake_playwright(monkeypatch, runs=[[0, 0]])
+    real_wait = asyncio.wait
+
+    async def coalesced_wait(
+        fs: set[asyncio.Task[Any]],
+        *,
+        timeout: float | None = None,
+        return_when: str = asyncio.ALL_COMPLETED,
+    ) -> tuple[set[asyncio.Task[Any]], set[asyncio.Task[Any]]]:
+        # asyncio.wait(FIRST_COMPLETED) can return several tasks that finished
+        # before the loop resumed. Coalesce the pipeline batch deterministically.
+        if len(fs) == 3 and return_when == asyncio.FIRST_COMPLETED:
+            return_when = asyncio.ALL_COMPLETED
+        return await real_wait(fs, timeout=timeout, return_when=return_when)
+
+    monkeypatch.setattr(asyncio, "wait", coalesced_wait)
+    out = tmp_path / "out"
+    out.mkdir()
+    with _fake_ffmpeg(monkeypatch, tmp_path, "sys.stdin.buffer.read(3)\nsys.exit(0)") as pidfile:
+
+        async def run() -> list[str]:
+            return await asyncio.wait_for(_record(out, tmp_path / "narration.wav"), timeout=2.0)
+
+        with pytest.raises(render.RenderError, match="ffmpeg"):
+            asyncio.run(run())
+    assert not _pid_alive(pidfile)
+    assert state["browsers_closed"] == 1
+    assert state["playwright_exited"] == 1
+
+
+def test_manager_teardown_error_fails_and_reaps_only_owned_driver(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    state = _install_fake_playwright(
+        monkeypatch,
+        runs=[[0, 0]],
+        teardown_error=RuntimeError("manager teardown failed"),
+    )
+    out = tmp_path / "out"
+    out.mkdir()
+    with _fake_ffmpeg(monkeypatch, tmp_path, "sys.stdin.buffer.read()") as pidfile:
+
+        async def run() -> None:
+            owned = await asyncio.create_subprocess_exec(
+                sys.executable, "-c", "import time; time.sleep(60)"
+            )
+            decoy = await asyncio.create_subprocess_exec(
+                sys.executable, "-c", "import time; time.sleep(60)"
+            )
+            state["proc"] = owned
+            try:
+                started = time.monotonic()
+                with pytest.raises(render.RenderError, match="manager teardown failed"):
+                    await asyncio.wait_for(_record(out, tmp_path / "narration.wav"), timeout=2.0)
+                assert time.monotonic() - started < 2.0
+                assert owned.returncode is not None, "owned driver was not reaped"
+                assert decoy.returncode is None, "unowned process was terminated"
+                assert state["browsers_closed"] == 1
+                assert state["playwright_exited"] == 1
+            finally:
+                for proc in (owned, decoy):
+                    if proc.returncode is None:
+                        proc.kill()
+                    await proc.wait()
+
+        asyncio.run(run())
+    assert not _pid_alive(pidfile)
+
+
+def test_primary_render_error_survives_teardown_error_and_reaps_driver(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    state = _install_fake_playwright(
+        monkeypatch,
+        runs=[[0, 0]],
+        teardown_error=RuntimeError("manager teardown failed"),
+    )
+    out = tmp_path / "out"
+    out.mkdir()
+    with _fake_ffmpeg(monkeypatch, tmp_path, "sys.exit(3)") as pidfile:
+
+        async def run() -> None:
+            owned = await asyncio.create_subprocess_exec(
+                sys.executable, "-c", "import time; time.sleep(60)"
+            )
+            decoy = await asyncio.create_subprocess_exec(
+                sys.executable, "-c", "import time; time.sleep(60)"
+            )
+            state["proc"] = owned
+            try:
+                with pytest.raises(render.RenderError, match="ffmpeg failed while encoding") as exc:
+                    await asyncio.wait_for(_record(out, tmp_path / "narration.wav"), timeout=2.0)
+                assert "teardown" not in str(exc.value)
+                assert owned.returncode is not None, "owned driver was not reaped"
+                assert decoy.returncode is None, "unowned process was terminated"
+                assert state["playwright_exited"] == 1
+            finally:
+                for proc in (owned, decoy):
+                    if proc.returncode is None:
+                        proc.kill()
+                    await proc.wait()
+
+        asyncio.run(run())
+    assert not _pid_alive(pidfile)
+
+
+def test_browser_close_error_fails_and_reaps_only_owned_driver(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    state = _install_fake_playwright(
+        monkeypatch,
+        runs=[[0, 0]],
+        close_error=RuntimeError("browser close failed"),
+        teardown_waits_for_driver=False,
+    )
+    out = tmp_path / "out"
+    out.mkdir()
+    with _fake_ffmpeg(monkeypatch, tmp_path, "sys.stdin.buffer.read()") as pidfile:
+
+        async def run() -> None:
+            owned = await asyncio.create_subprocess_exec(
+                sys.executable, "-c", "import time; time.sleep(60)"
+            )
+            decoy = await asyncio.create_subprocess_exec(
+                sys.executable, "-c", "import time; time.sleep(60)"
+            )
+            state["proc"] = owned
+            try:
+                started = time.monotonic()
+                with pytest.raises(render.RenderError, match="browser close failed"):
+                    await asyncio.wait_for(_record(out, tmp_path / "narration.wav"), timeout=2.0)
+                assert time.monotonic() - started < 2.0
+                assert owned.returncode is not None, "owned driver was not reaped"
+                assert decoy.returncode is None, "unowned process was terminated"
+                assert state["browsers_closed"] == 1
+                assert state["playwright_exited"] == 1
+            finally:
+                for proc in (owned, decoy):
+                    if proc.returncode is None:
+                        proc.kill()
+                    await proc.wait()
+
+        asyncio.run(run())
+    assert not _pid_alive(pidfile)

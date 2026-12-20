@@ -569,8 +569,7 @@ async def _record_async(
             _cancel_task(task)
             raise
         if task in done:
-            with contextlib.suppress(Exception):
-                task.result()
+            task.result()
             return True
         _cancel_task(task)
         return False
@@ -610,11 +609,17 @@ async def _record_async(
     async def _close_browsers(targets: list[Any]) -> None:
         deadline = time.monotonic() + teardown
         force_driver = False
-        for target in targets:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0 or not await _close_bounded(target.close(), remaining):
-                force_driver = True
-                break
+        try:
+            for target in targets:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not await _close_bounded(target.close(), remaining):
+                    force_driver = True
+                    break
+        except BaseException as error:
+            await _terminate_driver()
+            if isinstance(error, Exception):
+                raise RenderError(f"Playwright browser close failed: {error}") from error
+            raise
         if pending and not force_driver:
             remaining = deadline - time.monotonic()
             if remaining > 0:
@@ -624,6 +629,7 @@ async def _record_async(
             await _terminate_driver()
 
     async def _shutdown_manager(entered: bool) -> None:
+        teardown_error: BaseException | None = None
         if not entered:
             await _terminate_driver()
         else:
@@ -634,8 +640,11 @@ async def _record_async(
                     await _terminate_driver()
                     done, _ = await asyncio.wait({exit_task}, timeout=teardown)
                 if exit_task in done:
-                    with contextlib.suppress(Exception):
+                    try:
                         exit_task.result()
+                    except BaseException as error:
+                        teardown_error = error
+                        await _terminate_driver()
                 else:
                     _cancel_task(exit_task)
             except BaseException:
@@ -643,9 +652,16 @@ async def _record_async(
                 raise
         if pending:
             await asyncio.wait(list(pending), timeout=teardown)
+        if teardown_error is not None:
+            if isinstance(teardown_error, Exception):
+                raise RenderError(
+                    f"Playwright teardown failed: {teardown_error}"
+                ) from teardown_error
+            raise teardown_error
 
     entered = False
     browsers: list[Any] = []
+    primary_error: BaseException | None = None
     try:
         pw = await _bounded(manager.__aenter__(), "Playwright start")
         entered = True
@@ -924,10 +940,10 @@ async def _record_async(
                                 for task in (producer, writer):
                                     if task in done:
                                         task.result()
-                                if producer.done() and writer.done():
-                                    break
                                 if watcher in done:
                                     watcher.result()
+                                if producer.done() and writer.done():
+                                    break
                         except BaseException:
                             for task in (producer, writer, watcher):
                                 task.cancel()
@@ -959,10 +975,25 @@ async def _record_async(
             if errors:
                 raise RenderError("page errors: " + " | ".join(errors))
             return warnings
+        except BaseException as error:
+            primary_error = error
+            raise
         finally:
-            await _close_browsers(browsers)
+            try:
+                await _close_browsers(browsers)
+            except Exception:
+                if primary_error is None:
+                    raise
+    except BaseException as error:
+        if primary_error is None:
+            primary_error = error
+        raise
     finally:
-        await _shutdown_manager(entered)
+        try:
+            await _shutdown_manager(entered)
+        except Exception:
+            if primary_error is None:
+                raise
 
 
 def _render_cache_root() -> Path | None:
