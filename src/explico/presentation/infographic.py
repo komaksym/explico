@@ -1825,10 +1825,26 @@ def check_relations(
 ) -> list[dict[str, Any]]:
     """For each relation, whether drawn ink joins the two node lines in separate shapes."""
     code = code_words(br)
-    allowed = allowed_words(br)
-    text = [
-        w.box for read in reads for w in read.words if w.box and _spells(w, sorted(allowed), code)
-    ]
+    allowed_words_set = allowed_words(br)
+    allowed_list = sorted(allowed_words_set)
+    joins = joined_words(br)
+    grounded: dict[str, bool] = {}
+
+    def is_text_box(word: OcrWord) -> bool:
+        if not _spells(word, allowed_list, code):
+            return False
+        for tok in tokenize(word.text):
+            if tok not in grounded:
+                grounded[tok] = tok in joins or any(
+                    _match(known, tok, code) for known in allowed_list
+                )
+            if not grounded[tok]:
+                # Tesseract can read a lone glyph on a connector as a letter; do not
+                # erase the drawn connector for a token that spells no brief word.
+                return False
+        return True
+
+    text = [w.box for read in reads for w in read.words if w.box and is_text_box(w)]
     labels = diagram.label(diagram.ink_mask(rgb, text))
     found: list[dict[str, Any]] = []
     for rel in br.relations:

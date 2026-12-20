@@ -1185,6 +1185,33 @@ def test_gate_checks_grounded_text_when_there_are_no_relations(
         assert decision.detail["relations"] == []
 
 
+def test_gate_noise_ocr_box_does_not_erase_drawn_connector(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    boxes = [(30, 30, 36, 20), (150, 30, 36, 20)]
+    rgb = np.ones((210, 220, 3), dtype=np.float32)
+    rgb[39:42, 66:150] = (0.1, 0.1, 0.1)
+    brief = gate.InfographicBrief(
+        "t",
+        (gate.BriefLine("node", "alpha"), gate.BriefLine("node", "beta")),
+        (gate.Relation("alpha", "beta", "call"),),
+    )
+    alpha = gate.OcrWord("alpha", 96.0, boxes[0])
+    beta = gate.OcrWord("beta", 96.0, boxes[1])
+    noise = gate.OcrWord("x", 83.0, (80, 32, 40, 16))
+    reads = (
+        gate.OcrRead("psm-3", (alpha, beta, noise)),
+        *(gate.OcrRead(mode, (alpha, beta)) for mode in ("psm-11", "psm-4-ink", "psm-3-up2x")),
+    )
+    assert gate.score_ocr(reads, brief).verdict == "pass"
+    monkeypatch.setattr(gate, "tesseract_version", lambda: "test")
+    monkeypatch.setattr(gate, "read_modes", lambda png: (reads, []))
+    monkeypatch.setattr(diagram, "decode_rgb", lambda png: rgb)
+    decision = gate.gate(tmp_path / "diagram.png", brief)
+    assert decision.verdict == "pass", decision
+    assert decision.detail["relations"][0]["drawn"] is True
+
+
 @pytest.mark.parametrize("color", [(0.1, 0.1, 0.1), (0.25, 0.69, 0.95)])
 @pytest.mark.parametrize("orientation", ["horizontal", "vertical", "narrow horizontal"])
 def test_solid_panel_is_not_a_connector(color: tuple[float, ...], orientation: str) -> None:
