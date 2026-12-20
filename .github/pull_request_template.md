@@ -30,5 +30,5 @@ The script runs the hygiene guard, lint, format, strict type checks, tests, buil
 ## Visual summary
 - Add a visual only when it helps a reviewer understand the problem, change, or effect.
 - Prefer Mermaid for a small change.
-- For a generated raster image, run `uv run prc explain --source <PR URL> --board <board.json> --voice none --out "$PWD/artifacts/pr-visual"` and attach its `card.png` to this PR. Use the hosted URL that GitHub returns, and name the board or provenance path.
+- For a generated raster image, run `uv run explico explain --source <PR URL> --board <board.json> --voice none --out "$PWD/artifacts/pr-visual"` and attach its `card.png` to this PR. Use the hosted URL that GitHub returns, and name the board or provenance path.
 - Do not put a local filesystem path in place of a hosted image URL.

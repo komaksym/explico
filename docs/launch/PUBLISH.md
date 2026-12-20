@@ -1,7 +1,7 @@
-# Publishing prc: the operator checklist
+# Publishing explico: the operator checklist
 
 Public writes require your explicit approval under decision D21.
-This checklist targets the existing [komaksym/prc](https://github.com/komaksym/prc) repository. Read-only checks and local preparation can run before approval.
+This checklist targets the existing [komaksym/explico](https://github.com/komaksym/explico) repository. Read-only checks and local preparation can run before approval.
 
 1. **Check for private content.** Before any push:
    - `reports/` holds internal research and measurements. Keep it out, or
@@ -18,7 +18,7 @@ This checklist targets the existing [komaksym/prc](https://github.com/komaksym/p
 2. **Add a license.** You choose. MIT or Apache-2.0 fit a tool like this.
    Add the file and a `License` line in `README.md`.
 3. **Use the existing repository.** Confirm that `git remote -v` has an `origin`
-   that identifies the `komaksym/prc` repository and that `main` is the default
+   that identifies the `komaksym/explico` repository and that `main` is the default
    branch. Publish approved work through a pull request against `origin/main`.
 4. **Publish to PyPI.** Build the wheel, check the metadata, then
    `uv publish` (or `twine upload`). You need a PyPI token.
@@ -33,6 +33,6 @@ This checklist targets the existing [komaksym/prc](https://github.com/komaksym/p
 - `artifacts/release/privacy.json` records a regex scan of all local Git history blobs.
   No matched credential patterns or private path names were found. This does not replace manual content review.
 - The wheel builds (`uv build`).
-- `prc doctor` reports each dependency, its state and its install command.
+- `explico doctor` reports each dependency, its state and its install command.
 - A clean install from the wheel works (Stage 7 recorded in `docs/mvp/LOG.md`).
 - `eval/runs/2026-10-06-full/scoreboard.md` holds the release numbers.

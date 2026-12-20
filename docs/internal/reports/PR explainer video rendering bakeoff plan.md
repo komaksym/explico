@@ -55,7 +55,7 @@ All installs go into separate folders under the scratch `explainer/bakeoff/` dir
 
 ## Licenses
 
-Shiki and magic-move are MIT. HyperFrames is Apache-2.0. Remotion is source-available and free for evaluation and for companies of 3 or fewer people; shipping it inside prc would require each larger user company to buy a license (inferred from its terms page). A Remotion win therefore carries that cost, and the report will say so.
+Shiki and magic-move are MIT. HyperFrames is Apache-2.0. Remotion is source-available and free for evaluation and for companies of 3 or fewer people; shipping it inside explico would require each larger user company to buy a license (inferred from its terms page). A Remotion win therefore carries that cost, and the report will say so.
 
 ## Order of work
 
@@ -64,7 +64,7 @@ Shiki and magic-move are MIT. HyperFrames is Apache-2.0. Remotion is source-avai
 3. Contender A, then B, then C, each built by a fresh subagent from this plan; each must pass gate 1 on its own `tokens.json` before rendering frames.
 4. Measure the GitHub player width.
 5. Extract frames, run OCR, scores, and the blind judging.
-6. Report: one table, frames side by side, the winner, and what adopting it changes for prc's install.
+6. Report: one table, frames side by side, the winner, and what adopting it changes for explico's install.
 
 ## Open decision
 

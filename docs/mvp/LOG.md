@@ -13,11 +13,11 @@ Its evidence remains under `artifacts/release/verify/`, with the latest passing 
 
 ## 2026-10-06 01:00 CEST. Handoff (Opus)
 
-- Moved the project from `~/dev/Codex/2026-10-04/pr-comprehension-implementation` to `~/dev/prc`. The old path is a symlink to the new one, so old absolute paths still work. Repaired the git worktrees.
+- Moved the project from `~/dev/Codex/2026-10-04/pr-comprehension-implementation` to `~/dev/explico`. The old path is a symlink to the new one, so old absolute paths still work. Repaired the git worktrees.
 - Fast-forwarded `main` from `8c6374e` to `visual-map` (`c54b960`), the branch that merges every map branch.
 - Verify on `main` at the new path: ruff ok, format ok, mypy ok, 320 passed, build ok, 2 min 44 s (measured).
 - Explainer prototype from the new path: `check.py` on mdp12 gives 30 receipts verified, the join tests give 25/25, and `spike/run12.py` gives 287 lines with 0 mismatches (measured).
-- `prc map` live on open PR 19: 14 s, 311 changed symbols, 639 calls (measured). The first screen is unreadable (`evidence/pr19-map-before.png`). This led to Stage 6.
+- `explico map` live on open PR 19: 14 s, 311 changed symbols, 639 calls (measured). The first screen is unreadable (`evidence/pr19-map-before.png`). This led to Stage 6.
 - Diff scene frame QA baseline: mdp12 5/5, mdp17b 2/4 (measured, `prototypes/explainer/eval/baseline/RESULT.md`).
 - Copied the 2026-10-05 session scratchpad, which lives in a temp folder that a reboot would delete, to `prototypes/scratch-2026-10-05/`. Copied the public agent PR corpus to `eval/corpus/public_agent_prs.json`.
 - A fresh Opus reviewer checked the handoff against the code and reported 15 findings. The three blockers were checked by hand and confirmed: Kokoro needs Python below 3.13 while `.venv` runs 3.13.5; with the gutter, the mdp12 font formula gives 36, not 38; and the bakeoff's `cutTokens` throws on a blank row. All 15 findings are fixed in the docs. The main changes:
@@ -59,9 +59,9 @@ Its evidence remains under `artifacts/release/verify/`, with the latest passing 
 ## 2026-10-06 12:00-13:30 CEST. Stage 3 explainer port (explainer-port branch)
 
 - Prototype FROZEN at 6bd6507, read-only. 9 commits, no push. Scope note: PLAN allowed
-  src/prc/explainer/, tests/test_e2e_explain.py, tests/data/explainer/, tests/data/boards/,
-  pyproject.toml, src/prc/cli.py, src/prc/pipeline.py, docs/mvp/LOG.md. Additionally created
-  src/prc/explainer/doctor.py (PLAN failure mode requires `prc doctor` to echo the missing-tool
+  src/explico/explainer/, tests/test_e2e_explain.py, tests/data/explainer/, tests/data/boards/,
+  pyproject.toml, src/explico/cli.py, src/explico/pipeline.py, docs/mvp/LOG.md. Additionally created
+  src/explico/explainer/doctor.py (PLAN failure mode requires `explico doctor` to echo the missing-tool
   line), tests/test_explainer_{check,highlight,diffrows,jointest,render}.py (PLAN turns plant.py,
   Stage 2 tests and the 25 jointest cases into pytest), and docs/mvp/evidence/stage3/ (PLAN
   requires the compared frames there). Nothing else touched.
@@ -104,7 +104,7 @@ Its evidence remains under `artifacts/release/verify/`, with the latest passing 
 - Screenshot inspection found both drawer shots captured during animation. A failing geometry assertion reproduced the defect. The helper now waits for each visible transition.
 - Independent review found lost failure diagnostics and three incomplete recipes. An injected real browser error reproduced missing checks.json. The helper now retains collected errors, requests, revision, map hash, and failure information while failing the run.
 - Final normal proof: `artifacts/verification/map-uy5vvt1z`. Failure proof: `artifacts/verification/map-rrkr_4j_`. Recipe proof: `artifacts/verification/recipes-7ozhtxxa`. Screenshot inspection confirmed readable code and visible keyboard captions.
-- Commands: `env PLAYWRIGHT_BROWSERS_PATH=/Users/koval/dev/prc/artifacts/release/browser-cache .venv/bin/python .agents/skills/verify/scripts/map.py` passed. Scoped ruff, strict mypy with MYPYPATH=src, structural checks, reference checks, persisted-decision reads, rejected-board CLI calls, and Play/Pause/keyboard checks passed.
+- Commands: `env PLAYWRIGHT_BROWSERS_PATH=/Users/koval/dev/explico/artifacts/release/browser-cache .venv/bin/python .agents/skills/verify/scripts/map.py` passed. Scoped ruff, strict mypy with MYPYPATH=src, structural checks, reference checks, persisted-decision reads, rejected-board CLI calls, and Play/Pause/keyboard checks passed.
 - `bash scripts/verify-release.sh` passed in `artifacts/release/verify/run-yu4NDi`: lint, formatting, mypy (97 source files), 563 tests, sdist, wheel, and installed-wheel rendering outside source. These numbers are measured. Video was 1920x1080 at 30 fps; browser errors were empty.
 - Reused Playwright because Vercel agent-browser was unavailable in this session. No production dependency was added. Five recipes were seeded; this task does not prove every recipe or live GitHub acquisition.
 - Final independent recheck passed all four findings. Reports: `.audit/verification-skill-review.md` and `.audit/verification-skill-recheck.md`.
@@ -121,7 +121,7 @@ Its evidence remains under `artifacts/release/verify/`, with the latest passing 
 
 ## 2026-10-08. Public release readiness
 
-- Assessed whether prc is ready to release as a useful pull request visualizer. The [readiness report](../launch/READINESS-2026-10-08.md) records the decisions, rationale and retained evidence.
+- Assessed whether explico is ready to release as a useful pull request visualizer. The [readiness report](../launch/READINESS-2026-10-08.md) records the decisions, rationale and retained evidence.
 - Verdict is not ready (inferred from measured checks). A fresh public clone at `eeaba4b` installs on one Mac and fetches six unseen live pull requests. Output accuracy, usefulness evidence, the fresh-clone test suite, and license and distribution fail.
 - Two fresh agents with only the installed instructions finished the board workflow, and each logged many instruction problems. Two defects reproduced. `board check` passes a blank diff row that `explain` rejects, and `layout_warnings` misses a note over code.
 - Added `scripts/probe-public.sh`. It reruns the clone, install, offline example and boardless explain path. It starts with an empty uv cache, records the environment, and exits 1 if a step fails.
@@ -208,7 +208,7 @@ Next step. The user reviews the three cases and completes `acceptance.md` in the
 The user chose the normal GitHub PR page as the human review baseline.
 The packet and worksheet now direct the user to review on GitHub.
 The baseline includes description, Files changed, discussion, checks and navigation.
-Scores measure the extra help each PRC output adds beyond that baseline, from 1 to 5.
+Scores measure the extra help each Explico output adds beyond that baseline, from 1 to 5.
 Each case has fields for baseline notes, added help, preferred formats, would-use judgment and correctness findings.
 All three human decisions remain pending. Retained raw diffs are optional verification evidence.
 
@@ -218,7 +218,7 @@ Background Vercel agent-browser screenshots confirm readable instructions. All 3
 The historical baseline JSON and screenshots are unavailable in this checkout. The claims above describe the recorded run.
 Product source and rendered outputs remain unchanged. The frozen agent evaluation keeps its existing protocol.
 
-Next step. The user reviews the three PRs on GitHub and records the extra help from PRC in the worksheet.
+Next step. The user reviews the three PRs on GitHub and records the extra help from Explico in the worksheet.
 
 
 ## Step 1 machine verification, 2026-10-10
@@ -237,7 +237,7 @@ Next step. Review the complete three-case package and record the listening and u
 ## Game battle review, 2026-10-21
 
 Added Tuxemon/Tuxemon #2370 as one light-mode review with actual before-and-after game screenshots.
-The author supplied the screenshots. PRC did not install or run Tuxemon.
+The author supplied the screenshots. Explico did not install or run Tuxemon.
 The comparison shows overlapping monster sprites before and separate pairs afterward.
 Nine storyboard scenes cover representative lines from all four changed Python files.
 Sixteen reading entries explain every changed code unit, including supporting combat refactors.
@@ -246,7 +246,7 @@ The board passes its receipt check. The focused renderer, transition and UI-evid
 Independent factual review found a screenshot-description error, which the parent corrected before the final render.
 The second native baoyu infographic candidate passed the unchanged text gate.
 The full release check and exact-artifact browser, click, vision and listening checks remain required before handoff.
-Their records are collected under `/private/tmp/prc-battle-proof/` and the release verification directory.
+Their records are collected under `/private/tmp/explico-battle-proof/` and the release verification directory.
 The final local output is `artifacts/game-review/light/Tuxemon-2370/labsheet/`.
 Existing study outputs and application code remain unchanged. Publication still requires the user's approval.
 
@@ -261,12 +261,12 @@ Independent reviewer Leibniz inspected all 17 page shots and the native baoyu in
 The parent found three video scenes with delayed added-code reveals and moved those reveals into the first sentence.
 Socrates checked the six changed cue anchors against the source board and reran the receipt check.
 The rebuilt 102.3-second labsheet video reuses the original narration.
-Final click and visual records are under `/private/tmp/prc-battle-proof/final-click/` and `/private/tmp/prc-battle-proof/final-vision/`.
+Final click and visual records are under `/private/tmp/explico-battle-proof/final-click/` and `/private/tmp/explico-battle-proof/final-vision/`.
 The Prove It Works principle required checking the generated page and video directly.
 The Fix Root Causes principle put the click fix in decorative callout hit testing and the timing fix in the source board.
 
 On 2026-10-22, the parent resumed the exact-output handoff check without changing the generated artifacts.
 The live page still answers at its existing local URL. Its screenshot pair remains readable.
 The rebuilt video's Parakeet check passes with no lost words or identifier gaps.
-The final proof set is `/private/tmp/prc-battle-proof/handoff-current/`.
+The final proof set is `/private/tmp/explico-battle-proof/handoff-current/`.
 The game example remains a local checkpoint. The existing repository typecheck and release-lint failures remain open.

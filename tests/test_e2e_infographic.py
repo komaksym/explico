@@ -12,8 +12,8 @@ from typing import Any
 
 import pytest
 
-from prc.presentation import infographic as gate
-from prc.tones import TONES
+from explico.presentation import infographic as gate
+from explico.tones import TONES
 
 ROOT = Path(__file__).resolve().parents[1]
 PROOF = ROOT / "artifacts" / "e2e" / "infographic"
@@ -28,7 +28,7 @@ LINES = [
     "Risky surfaces",
     "cart.py: external calls",
     "Direct test evidence found",
-    "Infographic drawn by AI. Words from PRC.",
+    "Infographic drawn by AI. Words from Explico.",
 ]
 
 ROLES: list[gate.Role] = [
@@ -51,7 +51,9 @@ def page_brief(lines: list[str]) -> gate.InfographicBrief:
     )
 
 
-def render_lines_png(lines: list[str], path: Path, font: str = "Georgia,serif") -> Path:
+def render_lines_png(
+    lines: list[str], path: Path, font: str = "'Liberation Sans',Helvetica,Arial,sans-serif"
+) -> Path:
     from playwright.sync_api import sync_playwright
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -82,7 +84,7 @@ def render_html_png(
 
     path.parent.mkdir(parents=True, exist_ok=True)
     style = (
-        "body{margin:0;background:#fff;color:#111;font:44px Georgia,serif;letter-spacing:2px}"
+        "body{margin:0;background:#fff;color:#111;font:44px 'Liberation Sans',Helvetica,Arial,sans-serif;letter-spacing:2px}"
         ".n{position:absolute;display:flex;align-items:center;justify-content:center}"
         ".b{border:4px solid #1d4ed8;border-radius:12px;background:#eef4ff}"
         ".f{background:#dbeafe}"
@@ -151,7 +153,7 @@ def render_brief_png(payload: dict[str, Any], path: Path) -> Path:
         + f"{place[s][0] + width + 8},{place[s][1] + tall // 2} "
         + f"{place[t][0] - 6},{place[t][1] + tall // 2}"
         + "' fill='none' stroke='#1d4ed8' stroke-width='4' marker-end='url(#a)'"
-        + (" stroke-dasharray='12 7'" if kind == "removed call" else "")
+        + (" stroke-dasharray='12 4'" if kind == "removed call" else "")
         + "/>"
         for s, t, kind in links
     )
@@ -365,14 +367,18 @@ def run_cli(cwd: Path, *argv: str) -> dict[str, Any]:
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
     done = subprocess.run(
-        [sys.executable, "-m", "prc.cli", *argv],
+        [sys.executable, "-m", "explico.cli", *argv],
         capture_output=True,
         text=True,
         cwd=cwd,
         check=False,
         env=env,
     )
-    assert done.returncode == 0, done.stderr
+    if done.returncode != 0:
+        detail = done.stderr
+        for check_path in sorted(cwd.glob("**/infographic/check.json")):
+            detail += f"\n--- {check_path} ---\n{check_path.read_text()}"
+        raise AssertionError(detail)
     payload: dict[str, Any] = json.loads(done.stdout)
     return payload
 
@@ -421,22 +427,38 @@ def test_explain_publishes_the_system_view_flight_test(tmp_path: Path) -> None:
 
 
 def brief_without_infographic(cwd: Path, board: Path = BOARD) -> Path:
-    """A board build with no candidate fails by design and still writes the brief to draw."""
-    env = dict(os.environ)
-    env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
-    done = subprocess.run(
-        [sys.executable, "-m", "prc.cli", "explain", "--source", "fixture:shop",
-         "--board", str(board), "--voice", "none",
-         "--store", str(cwd / "store"), "--out", str(cwd / "out")],
-        capture_output=True,
-        text=True,
-        cwd=cwd,
-        check=False,
-        env=env,
-    )  # fmt: skip
-    assert done.returncode == 2, done.stderr
-    assert "no gated infographic published" in done.stderr
-    (folder,) = [p for p in (cwd / "out").iterdir() if (p / "infographic" / "brief.json").is_file()]
+    """Build the fixture shop brief in process without rendering a throwaway video."""
+    from explico.cli import FixtureClock
+    from explico.gitutil import GitError, read_blob
+    from explico.identity import to_jsonable
+    from explico.pipeline import explain_slug, load_map_dict
+    from explico.presentation import infographic
+    from explico.scenarios import load_fixture
+    from explico.verification import EligibilityPolicy
+
+    source, ref = load_fixture("shop", cwd / "store" / "fixtures")
+    used, _, change_map, repo = load_map_dict(
+        source, ref, FixtureClock(), EligibilityPolicy(), None
+    )
+    rebuilt = to_jsonable(change_map)
+    stored_head = str(used["head_sha"])
+    board_doc: dict[str, Any] = json.loads(board.read_text())
+    sources: dict[str, str] = {}
+    for file in rebuilt.get("files", []):
+        if file["path"].endswith((".go", ".py")) and file["status"] != "deleted":
+            try:
+                sources[file["path"]] = read_blob(repo, f"{stored_head}:{file['path']}").decode(
+                    "utf-8"
+                )
+                if file["path"].endswith(".py") and file["status"] != "added":
+                    sources["base:" + file["path"]] = read_blob(
+                        repo, f"{rebuilt['base_sha']}:{file['path']}"
+                    ).decode("utf-8")
+            except (GitError, OSError, UnicodeDecodeError):
+                continue
+    info_brief = infographic.infobrief(rebuilt, rebuilt.get("brief"), board_doc, sources)
+    folder = cwd / "out" / explain_slug(ref, stored_head)
+    infographic.write_brief_json(info_brief, folder / "infographic" / "brief.json")
     return folder
 
 
@@ -583,7 +605,7 @@ def test_explain_publishes_first_passing_candidate(tmp_path: Path) -> None:
     assert checks[0]["sha256"] == hashlib.sha256(bad.read_bytes()).hexdigest()
 
     comment = (out / "comment.md").read_text()
-    assert "![Infographic drawn by AI. Words from PRC.](infographic.png)" in comment
+    assert "![Infographic drawn by AI. Words from Explico.](infographic.png)" in comment
     assert "![PR card](card.png)" not in comment
 
     doc = (out / "page.html").read_text()
@@ -597,11 +619,11 @@ def test_explain_publishes_first_passing_candidate(tmp_path: Path) -> None:
 def test_explain_without_infographic_fails_loudly(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from prc import pipeline
-    from prc.explainer import render as explain_render
-    from prc.fixture_source import FixtureSource
-    from prc.model import PrRef
-    from prc.verification import EligibilityPolicy
+    from explico import pipeline
+    from explico.explainer import render as explain_render
+    from explico.fixture_source import FixtureSource
+    from explico.model import PrRef
+    from explico.verification import EligibilityPolicy
 
     data = ROOT / "tests/data/explainer/maps/pr12.json"
     board = tmp_path / "board.json"
@@ -640,8 +662,8 @@ def test_explain_without_infographic_fails_loudly(
 def test_explain_cli_keeps_published_board_on_failed_rerun(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from prc.cli import main
-    from prc.explainer import render as explain_render
+    from explico.cli import main
+    from explico.explainer import render as explain_render
 
     monkeypatch.setattr(
         explain_render, "render", lambda *a, **kw: explain_render.Rendered(1, 1, [], [])
@@ -675,8 +697,8 @@ def test_explain_cli_keeps_published_board_on_failed_rerun(
 def test_explain_cli_publishes_grounded_board_without_relations(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from prc.cli import main
-    from prc.explainer import render as explain_render
+    from explico.cli import main
+    from explico.explainer import render as explain_render
 
     monkeypatch.setattr(
         explain_render, "render", lambda *a, **kw: explain_render.Rendered(1, 1, [], [])
@@ -712,7 +734,7 @@ def test_explain_rejects_bad_infographic_flag(tmp_path: Path) -> None:
     base = [
         sys.executable,
         "-m",
-        "prc.cli",
+        "explico.cli",
         "explain",
         "--source",
         "fixture:shop",

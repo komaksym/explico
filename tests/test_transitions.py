@@ -20,10 +20,10 @@ VISIBLE = 0.02
 
 
 def _rendered(tmp_path: Path, look: str = "dark") -> tuple[dict[str, Any], dict[str, Any]]:
-    from prc.explainer.check import verify_board
-    from prc.explainer.page import render_page
-    from prc.explainer.render import render
-    from prc.explainer.voice import NoneBackend
+    from explico.explainer.check import verify_board
+    from explico.explainer.page import render_page
+    from explico.explainer.render import render
+    from explico.explainer.voice import NoneBackend
 
     m, board, _ = _groups_change()
     facts = verify_board(board, m)
@@ -69,7 +69,7 @@ def test_engine_shows_one_scene_at_a_time_even_when_windows_overlap(tmp_path: Pa
 
 
 def test_render_refuses_a_board_whose_scene_windows_overlap() -> None:
-    from prc.explainer.render import overlapping_scenes
+    from explico.explainer.render import overlapping_scenes
 
     board = {"scenes": [{"i": 0, "start": 0.0, "end": 5.0}, {"i": 1, "start": 4.35, "end": 9.0}]}
     assert overlapping_scenes(board) == ["scene 1 starts at 4.350s, before scene 0 ends at 5.000s"]
@@ -119,7 +119,7 @@ def test_page_step_fades_the_old_scene_out_before_the_new_scene_in(
 def test_sorting_look_key_reads_the_sorting_ink_on_page_and_stage(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from prc.tones import SORTING, TONES
+    from explico.tones import SORTING, TONES
 
     _rendered(tmp_path, "sorting")
     with sync_playwright() as driver:
@@ -144,9 +144,9 @@ def test_a_wrapped_added_row_shows_its_text_only_at_full_height(tmp_path: Path) 
     onto each other and onto the rows around it, and the last line was cut in half."""
     from playwright.sync_api import sync_playwright
 
-    from prc.explainer.check import verify_board
-    from prc.explainer.render import render
-    from prc.explainer.voice import NoneBackend
+    from explico.explainer.check import verify_board
+    from explico.explainer.render import render
+    from explico.explainer.voice import NoneBackend
     from test_explainer_v6 import _diff_board
 
     m, board, path, ln = _diff_board()
@@ -182,9 +182,9 @@ def test_a_note_bar_leaves_the_line_number_readable(tmp_path: Path) -> None:
     bar on a row's left edge sat on the first digit of its line number (36, 146, 173, 15)."""
     from playwright.sync_api import sync_playwright
 
-    from prc.explainer.check import verify_board
-    from prc.explainer.render import render
-    from prc.explainer.voice import NoneBackend
+    from explico.explainer.check import verify_board
+    from explico.explainer.render import render
+    from explico.explainer.voice import NoneBackend
     from test_explainer_v6 import _diff_board
 
     m, board, _, ln = _diff_board()
@@ -215,10 +215,10 @@ def test_a_mark_on_a_labelled_box_leaves_the_label_readable(tmp_path: Path, look
     mark on the CLIENT slot sat on its "BOX POSITION" label, which read "BOX POSITIO"."""
     from playwright.sync_api import sync_playwright
 
-    from prc.explainer.check import verify_board
-    from prc.explainer.page import render_page
-    from prc.explainer.render import render
-    from prc.explainer.voice import NoneBackend
+    from explico.explainer.check import verify_board
+    from explico.explainer.page import render_page
+    from explico.explainer.render import render
+    from explico.explainer.voice import NoneBackend
 
     m, board, _ = _groups_change()
     scene = board["scenes"][1]
@@ -251,10 +251,10 @@ def test_a_box_label_never_sits_on_the_box_text(tmp_path: Path, look: str) -> No
     the word "box" inside the filled CLIENT box."""
     from playwright.sync_api import sync_playwright
 
-    from prc.explainer.check import verify_board
-    from prc.explainer.page import render_page
-    from prc.explainer.render import render
-    from prc.explainer.voice import NoneBackend
+    from explico.explainer.check import verify_board
+    from explico.explainer.page import render_page
+    from explico.explainer.render import render
+    from explico.explainer.voice import NoneBackend
 
     m, board, _ = _groups_change()
     scene = board["scenes"][1]

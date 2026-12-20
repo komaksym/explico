@@ -9,9 +9,9 @@ from typing import Any
 
 import pytest
 
-import prc.explainer.highlight as H
-from prc.explainer.check import verify_board
-from prc.explainer.diffrows import pair_rows, wrap_row
+import explico.explainer.highlight as H
+from explico.explainer.check import verify_board
+from explico.explainer.diffrows import pair_rows, wrap_row
 
 DATA = Path(__file__).resolve().parent / "data" / "explainer"
 BOARDS = ["mdp12", "mdp14", "mdp17b", "mdp4", "mdp4.writer", "mdp4high", "mdp4zoom"]

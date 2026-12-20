@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from prc.cli import main
-from prc.explainer.check import MAX_SECONDS, behavior_file, verify_board
+from explico.cli import main
+from explico.explainer.check import MAX_SECONDS, behavior_file, verify_board
 
 DATA = Path(__file__).resolve().parent / "data" / "explainer"
 
@@ -206,7 +206,7 @@ def tiny() -> tuple[dict[str, Any], dict[str, Any]]:
 
 
 def test_board_check_validates_group_box_source_lines(tmp_path: Path, capsys: Any) -> None:
-    from prc.cli import main
+    from explico.cli import main
 
     m, board = tiny()
     path = m["files"][0]["path"]
@@ -312,7 +312,7 @@ def test_board_check_requires_matching_screenshot_evidence(
             "say": ["One view."],
             "images": [{"path": "evidence/view.png", "label": "A view"}],
             "caption": "One view",
-            "source_url": "https://github.com/komaksym/prc/pull/16",
+            "source_url": "https://github.com/komaksym/explico/pull/16",
         }
     )
     if shots is not None:

@@ -14,29 +14,52 @@ def load_toml(path: Path) -> dict[str, Any]:
     return tomllib.loads(path.read_text())
 
 
+def requirement_name(item: object) -> str:
+    if not isinstance(item, str):
+        return ""
+    for separator in ("[", "<", ">", "=", "!", "~", ";", " ", "@"):
+        item = item.split(separator, 1)[0]
+    return item.strip().lower()
+
+
 def test_coverage_is_a_development_dependency_with_product_wide_settings() -> None:
     project = load_toml(ROOT / "pyproject.toml")
     dev = project["dependency-groups"]["dev"]
     assert any(isinstance(item, str) and item.startswith("coverage[toml]") for item in dev), (
         "coverage[toml] must remain development-only"
     )
+    runtime = {requirement_name(item) for item in project["project"]["dependencies"]}
+    optional = {
+        extra: {requirement_name(item) for item in items}
+        for extra, items in project["project"]["optional-dependencies"].items()
+    }
+    for package in ("pytest-cov", "pytest-xdist"):
+        assert package in {requirement_name(item) for item in dev}, (
+            f"{package} must remain development-only"
+        )
+        assert package not in runtime, f"{package} must not be a runtime dependency"
+        assert all(package not in names for names in optional.values()), (
+            f"{package} must not be an optional dependency"
+        )
     assert project["tool"]["coverage"]["run"] == {
-        "source": ["src/prc"],
+        "source": ["src/explico"],
         "relative_files": True,
+        "core": "sysmon",
     }, "coverage must include unimported product modules and emit relative paths"
 
 
 def test_release_verifier_uses_its_existing_pytest_run_for_one_coverage_report() -> None:
     script = (ROOT / "scripts" / "verify-release.sh").read_text()
-    run = 'coverage run -m pytest "${pytest_args[@]}"'
-    report = 'coverage xml -o "$proof/coverage.xml"'
-    assert script.count("coverage run -m pytest") == 1, "reuse the one full release suite"
-    assert script.count("coverage xml") == 1, "write one report for this isolated run"
+    run = '-m pytest --cov --cov-report="xml:$proof/coverage.xml" "${pytest_args[@]}"'
+    assert script.count(run) == 1, "reuse one full release suite under coverage"
+    assert script.count("--cov-report=") == 1, "write one report for this isolated run"
+    assert (
+        "pytest_args=(-v -n auto --dist worksteal -o faulthandler_timeout=300 "
+        '"--junitxml=$proof/tests.xml")' in script
+    )
     assert 'pytest_args+=(-m "not needs_recognizer")' in script
     assert " pytest -q " not in script, "run both selections under coverage"
     assert run in script
-    assert report in script
-    assert script.index(run) < script.index(report)
 
 
 def test_codecov_policy_keeps_project_informational_and_patch_at_eighty() -> None:

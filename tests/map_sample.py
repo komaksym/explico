@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from prc.brief import Brief, Check, FileChange, Kind
-from prc.changemap import (
+from explico.brief import Brief, Check, FileChange, Kind
+from explico.changemap import (
     ChangeMap,
     DiffLine,
     Edge,

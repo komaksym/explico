@@ -1,5 +1,5 @@
 [project]
-name = "prc"
+name = "explico"
 version = "0.2.0"
 description = "Local pull request maps and checked explainers"
 readme = "README.md"
@@ -38,13 +38,13 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/komaksym/prc"
-Repository = "https://github.com/komaksym/prc"
-Issues = "https://github.com/komaksym/prc/issues"
-Changelog = "https://github.com/komaksym/prc/releases"
+Homepage = "https://github.com/komaksym/explico"
+Repository = "https://github.com/komaksym/explico"
+Issues = "https://github.com/komaksym/explico/issues"
+Changelog = "https://github.com/komaksym/explico/releases"
 
 [project.scripts]
-prc = "prc.cli:main"
+explico = "explico.cli:main"
 
 [project.optional-dependencies]
 video = [
@@ -55,7 +55,6 @@ voice = [
     # Kokoro leaves transformers unpinned. Without this floor the lock picks
     # transformers 4.12.2, whose tokenizers has no Python 3.12 wheel.
     "transformers>=4.40,<5; python_version < '3.13'",
-    "soundfile==0.14.0; python_version < '3.13'",
 ]
 
 [dependency-groups]
@@ -68,6 +67,8 @@ dev = [
     "ruff>=0.6",
     "mypy>=1.11",
     "playwright>=1.55,<1.63",
+    "pytest-cov>=5",
+    "pytest-xdist>=3",
 ]
 
 [build-system]
@@ -75,10 +76,10 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/prc"]
+packages = ["src/explico"]
 
 [tool.hatch.build.targets.sdist]
-only-include = ["src/prc", "pyproject.toml", "README.md", "uv.lock", ".python-version"]
+only-include = ["src/explico", "pyproject.toml", "README.md", "uv.lock", ".python-version"]
 
 [tool.ruff]
 line-length = 100
@@ -90,7 +91,7 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 ignore = ["E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["prc"]
+known-first-party = ["explico"]
 known-local-folder = ["conftest"]
 
 [tool.mypy]
@@ -106,5 +107,6 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["src/prc"]
+source = ["src/explico"]
 relative_files = true
+core = "sysmon"

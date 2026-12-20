@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
-from prc import cli
-from prc.explainer.independent import FILES, prepare
-from prc.pipeline import _publish_explain
+from explico import cli
+from explico.explainer.independent import FILES, prepare
+from explico.pipeline import _publish_explain
 
 
 def render(folder: Path) -> None:
@@ -70,8 +70,8 @@ def test_review_round(tmp_path: Path, name: str) -> None:
 def test_installed_loop(tmp_path: Path) -> None:
     assert cli.main(["skill", "install", "codex", "--dest", str(tmp_path)]) == 0
     text = (tmp_path / "AGENTS.md").read_text()
-    assert "prc audit" in text and "fresh independent reviewer" in text
-    assert text.index("prc audit") < text.index("## 9.")
+    assert "explico audit" in text and "fresh independent reviewer" in text
+    assert text.index("explico audit") < text.index("## 9.")
 
 
 def test_reviewer_cannot_repeat(tmp_path: Path) -> None:

@@ -10,12 +10,12 @@ from unittest.mock import Mock
 
 import pytest
 
-from prc.fixture_source import FixtureSource
-from prc.github_source import GitHubSource
-from prc.model import PrRef
-from prc.pipeline import _acquire_brief
-from prc.source import SourceError
-from prc.verification import EligibilityPolicy
+from explico.fixture_source import FixtureSource
+from explico.github_source import GitHubSource
+from explico.model import PrRef
+from explico.pipeline import _acquire_brief
+from explico.source import SourceError
+from explico.verification import EligibilityPolicy
 
 from conftest import FakeClock
 
@@ -147,15 +147,15 @@ import sys
 from email.message import Message
 from urllib.error import HTTPError
 from unittest.mock import patch
-from prc.github_source import GitHubSource
-from prc.source import SourceError
+from explico.github_source import GitHubSource
+from explico.source import SourceError
 stage, message, *args = sys.argv[1:]
-sys.argv = ["prc", *args]
+sys.argv = ["explico", *args]
 with patch("socket.create_connection", side_effect=AssertionError("offline test used the network")):
     if stage == "enumerate":
         with patch.object(GitHubSource, "enumerate", side_effect=SourceError(message)), \\
              patch.object(GitHubSource, "repo_path", side_effect=AssertionError("repo_path called after capture failure")):
-            runpy.run_module("prc.cli", run_name="__main__")
+            runpy.run_module("explico.cli", run_name="__main__")
     elif stage.startswith("http-"):
         status = int(stage.removeprefix("http-"))
         headers = Message()
@@ -164,12 +164,12 @@ with patch("socket.create_connection", side_effect=AssertionError("offline test 
         error = HTTPError("https://api.github.com/repos/o/r/pulls/999999", status, "ignored reason", headers, None)
         with patch("urllib.request.urlopen", side_effect=error), \\
              patch.object(GitHubSource, "repo_path", side_effect=AssertionError("repo_path called after capture failure")):
-            runpy.run_module("prc.cli", run_name="__main__")
+            runpy.run_module("explico.cli", run_name="__main__")
     else:
         with patch.object(GitHubSource, "enumerate", return_value={"pr": "v1", "checks": "v1"}), \\
              patch.object(GitHubSource, "fetch", return_value=b"{}"), \\
              patch.object(GitHubSource, "repo_path", side_effect=SourceError(message)):
-            runpy.run_module("prc.cli", run_name="__main__")
+            runpy.run_module("explico.cli", run_name="__main__")
 """
     completed = subprocess.run(
         [sys.executable, "-c", script, stage, message, *args],
@@ -201,7 +201,7 @@ with patch("socket.create_connection", side_effect=AssertionError("offline test 
     assert completed.returncode == 1
     assert completed.stdout == ""
     assert message in completed.stderr
-    assert completed.stderr.startswith("prc:")
+    assert completed.stderr.startswith("explico:")
     assert "Traceback" not in completed.stderr
     assert "repo_path" not in completed.stderr
     assert not (tmp_path / "out").exists()

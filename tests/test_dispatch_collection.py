@@ -28,10 +28,10 @@ def test_transition_row_is_present() -> None:
 
 
 def test_explainer_provenance_row_is_present() -> None:
-    """2026-12-12: a standalone Skia script bypassed `prc explain` entirely."""
+    """2026-12-12: a standalone Skia script bypassed `explico explain` entirely."""
     text = _agents_text()
     for marker in (
-        "prc explain --look sorting --voice kokoro",
+        "explico explain --look sorting --voice kokoro",
         "System View",
         "scripts/verify_explainer_provenance.py",
         "tests/test_verify_explainer_provenance.py",
@@ -74,5 +74,17 @@ def test_editorial_review_gate_row_is_present() -> None:
         "vision_review.py",
         "human-lens editorial reviewer",
         "tests/test_editorial_review_gate.py",
+    ):
+        assert marker in text, f"AGENTS.md rule table must name {marker}"
+
+
+def test_pr_watch_budget_row_is_present() -> None:
+    """2026-12-16: PR #47 waited >30m on a 25m macOS ci job without a watch cap."""
+    text = _agents_text()
+    for marker in (
+        "600s",
+        "scripts/pr_watch_budget.py",
+        "unwatch_pull_request",
+        "tests/test_pr_watch_budget.py",
     ):
         assert marker in text, f"AGENTS.md rule table must name {marker}"

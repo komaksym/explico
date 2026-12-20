@@ -1,6 +1,6 @@
 # Explainer
 
-Verify `prc explain` end-to-end across `video.mp4`, `page.html`, and `infographic.png`. Run doctor first (see [SKILL.md](../SKILL.md#doctor)) and check the printed status before driving: `doctor` exits 0 even with Kokoro missing, so require `kokoro ok` before `--voice kokoro`.
+Verify `explico explain` end-to-end across `video.mp4`, `page.html`, and `infographic.png`. Run doctor first (see [SKILL.md](../SKILL.md#doctor)) and check the printed status before driving: `doctor` exits 0 even with Kokoro missing, so require `kokoro ok` before `--voice kokoro`.
 
 ## Drive the real entry point
 
@@ -8,7 +8,7 @@ Runnable strict example from the repository root:
 
 ```sh
 OUT=$(mktemp -d)
-prc explain --source github:swarm-deploy/swarm-deploy#116 --map tests/data/trustworthiness/swarm-116/map.json --board docs/flight-tests/system-view-swarm-deploy-116/board.json --infographic docs/flight-tests/system-view-swarm-deploy-116/infographic/infographic.png --look sorting --voice kokoro --out "$OUT" > "$OUT/result.json"
+explico explain --source github:swarm-deploy/swarm-deploy#116 --map tests/data/trustworthiness/swarm-116/map.json --board docs/flight-tests/system-view-swarm-deploy-116/board.json --infographic docs/flight-tests/system-view-swarm-deploy-116/infographic/infographic.png --look sorting --voice kokoro --out "$OUT" > "$OUT/result.json"
 BUNDLE=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["out"])' "$OUT/result.json")
 ```
 
@@ -29,7 +29,7 @@ Use `--infographic local` only when the board qualifies:
    ```sh
    python scripts/verify_explainer_provenance.py --strict "$BUNDLE"
    ```
-   Confirm `prc explain`, `sorting`, `kokoro`, System View (`diff_scenes == 0`, `system_view == true`), actual video duration 30–120s (30.0–120.0s), `check_passed: true`, nonempty `video.mp4`/`page.html`/`infographic.png`, and empty `waivers` (`[]`). The board-check silent estimate is a planning number, not this strict duration.
+   Confirm `explico explain`, `sorting`, `kokoro`, System View (`diff_scenes == 0`, `system_view == true`), actual video duration 30–120s (30.0–120.0s), `check_passed: true`, nonempty `video.mp4`/`page.html`/`infographic.png`, and empty `waivers` (`[]`). The board-check silent estimate is a planning number, not this strict duration.
 2. Real audible narration (never hand off `--voice none`):
    ```sh
    python scripts/verify_video_audio.py "$BUNDLE/video.mp4"
@@ -47,7 +47,7 @@ Use `--infographic local` only when the board qualifies:
 Install a supported recognizer such as `openai-whisper` with its base model first.
 
 ```sh
-prc listen "$BUNDLE"
+explico listen "$BUNDLE"
 ```
 
 Require `passed: true` in the JSON summary (engine, lost, inconclusive) and inspect `<JSON-OUT>/listening.json`. Fix narration for every `lost` code name and rerender; do not hand off on lost tokens.
@@ -59,8 +59,8 @@ The explain JSON reports `"independent_review": "pending"` when `review.json` is
 - Start a fresh independent reviewer in a separate session. Give it the output folder and pinned source, including the original diff, without your conclusions. It copies `review.json` outside the folder, sets `reviewer` to its own session ID, preserves `round` and `sha256`, and records claims, omissions, links, graphics, and motion evidence. Set `status` to `passed` with empty `findings` or `changes_requested` with specific findings. A pass requires a changed `file:line` in `claims`, a timestamp in `motion`, and specific observations in all five fields.
 - Submit with your writer session as author, then check:
   ```sh
-  prc audit "$BUNDLE" --submit "${RESPONSE:?Set the response path}" --author "${AUTHOR:?Set the writer session ID}"
-  prc audit "$BUNDLE"
+  explico audit "$BUNDLE" --submit "${RESPONSE:?Set the response path}" --author "${AUTHOR:?Set the writer session ID}"
+  explico audit "$BUNDLE"
   ```
   Require exit 0 / `passed`. The reviewer must differ from the author and from every previous reviewer: no self-approval and no reused verdict. On `changes_requested`, fix the board, rerender the same folder, and send the new round to a different reviewer.
 

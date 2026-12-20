@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from prc.capture import capture_bundle
-from prc.fixture_source import Entry, FixtureSource, build_source
-from prc.identity import canonical_json, content_id
-from prc.model import PrRef
-from prc.snapshot import build_basis, build_snapshot
-from prc.verification import EligibilityPolicy
+from explico.capture import capture_bundle
+from explico.fixture_source import Entry, FixtureSource, build_source
+from explico.identity import canonical_json, content_id
+from explico.model import PrRef
+from explico.snapshot import build_basis, build_snapshot
+from explico.verification import EligibilityPolicy
 
 from conftest import FakeClock
 

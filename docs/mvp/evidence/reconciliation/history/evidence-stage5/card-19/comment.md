@@ -226,4 +226,4 @@ Showing 12 of 311 changed symbols. Full map: map.html
 
 Files 62, symbols 311, CI 2/2.
 
-*Written by prc from the code at head `5ec569d6f35a`.*
+*Written by explico from the code at head `5ec569d6f35a`.*
