@@ -12,7 +12,8 @@ import os
 import subprocess
 import sys
 import wave
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -82,13 +83,7 @@ def _write_resampled_wav(wav: Path, samples: Any) -> None:
 _PIPELINES: dict[tuple[Any, str, str], Any] = {}
 
 
-def _enable_offline_cache(voice: str) -> bool:
-    """Use a complete local HF cache without revalidating it over the network."""
-    if (
-        os.environ.get("HF_HUB_OFFLINE") is not None
-        or os.environ.get("TRANSFORMERS_OFFLINE") is not None
-    ):
-        return False
+def _complete_local_cache(voice: str) -> bool:
     cache = os.environ.get("HF_HUB_CACHE") or os.environ.get("HUGGINGFACE_HUB_CACHE")
     if not cache:
         home = os.environ.get("HF_HOME") or str(
@@ -97,10 +92,33 @@ def _enable_offline_cache(voice: str) -> bool:
         cache = str(Path(home) / "hub")
     snapshots = Path(cache) / "models--hexgrad--Kokoro-82M" / "snapshots"
     needed = ("config.json", "kokoro-v1_0.pth", f"voices/{voice}.pt")
-    if not any(all((snap / name).is_file() for name in needed) for snap in snapshots.glob("*")):
-        return False
+    return any(all((snap / name).is_file() for name in needed) for snap in snapshots.glob("*"))
+
+
+@contextmanager
+def _offline_hub_cache(voice: str) -> Iterator[None]:
+    """Keep a complete local HF cache offline through voice loading."""
+    if (
+        os.environ.get("HF_HUB_OFFLINE") is not None
+        or os.environ.get("TRANSFORMERS_OFFLINE") is not None
+        or not _complete_local_cache(voice)
+    ):
+        yield
+        return
+    constants = sys.modules.get("huggingface_hub.constants")
+    previous_constant = (
+        bool(getattr(constants, "HF_HUB_OFFLINE", False)) if constants is not None else False
+    )
     os.environ["HF_HUB_OFFLINE"] = "1"
-    return True
+    if constants is not None:
+        constants.HF_HUB_OFFLINE = True  # type: ignore[attr-defined]
+    try:
+        yield
+    finally:
+        os.environ.pop("HF_HUB_OFFLINE", None)
+        constants = sys.modules.get("huggingface_hub.constants")
+        if constants is not None:
+            constants.HF_HUB_OFFLINE = previous_constant  # type: ignore[attr-defined]
 
 
 def _bound_torch_threads() -> None:
@@ -159,48 +177,29 @@ class KokoroBackend(Backend):
 
     def _pipeline(self) -> Any:
         """The shared KPipeline, built once per language and repo."""
-        previous_offline = os.environ.get("HF_HUB_OFFLINE")
-        constants = sys.modules.get("huggingface_hub.constants")
-        previous_constant = (
-            bool(getattr(constants, "HF_HUB_OFFLINE", False)) if constants is not None else False
-        )
-        offline = _enable_offline_cache(self.voice)
-        try:
-            from kokoro import KPipeline  # type: ignore
+        from kokoro import KPipeline  # type: ignore
 
-            if offline:
-                constants = sys.modules.get("huggingface_hub.constants")
-                if constants is not None:
-                    constants.HF_HUB_OFFLINE = True  # type: ignore[attr-defined]
-            lang_code, repo_id = self.voice[0], "hexgrad/Kokoro-82M"
-            key = (KPipeline, lang_code, repo_id)
-            pipe = _PIPELINES.get(key)
-            if pipe is None:
-                if Path("/opt/homebrew/share/espeak-ng-data").exists():
-                    os.environ.setdefault("ESPEAK_DATA_PATH", "/opt/homebrew/share/espeak-ng-data")
-                if Path("/opt/homebrew/lib/libespeak-ng.dylib").exists():
-                    os.environ.setdefault(
-                        "PHONEMIZER_ESPEAK_LIBRARY", "/opt/homebrew/lib/libespeak-ng.dylib"
-                    )
-                _bound_torch_threads()
-                pipe = KPipeline(lang_code=lang_code, repo_id=repo_id)
-                _PIPELINES[key] = pipe
-            return pipe
-        finally:
-            if offline:
-                if previous_offline is None:
-                    os.environ.pop("HF_HUB_OFFLINE", None)
-                else:
-                    os.environ["HF_HUB_OFFLINE"] = previous_offline
-                constants = sys.modules.get("huggingface_hub.constants")
-                if constants is not None:
-                    constants.HF_HUB_OFFLINE = previous_constant  # type: ignore[attr-defined]
+        lang_code, repo_id = self.voice[0], "hexgrad/Kokoro-82M"
+        key = (KPipeline, lang_code, repo_id)
+        pipe = _PIPELINES.get(key)
+        if pipe is None:
+            if Path("/opt/homebrew/share/espeak-ng-data").exists():
+                os.environ.setdefault("ESPEAK_DATA_PATH", "/opt/homebrew/share/espeak-ng-data")
+            if Path("/opt/homebrew/lib/libespeak-ng.dylib").exists():
+                os.environ.setdefault(
+                    "PHONEMIZER_ESPEAK_LIBRARY", "/opt/homebrew/lib/libespeak-ng.dylib"
+                )
+            _bound_torch_threads()
+            pipe = KPipeline(lang_code=lang_code, repo_id=repo_id)
+            _PIPELINES[key] = pipe
+        return pipe
 
     def synth(self, text: str, wav: Path) -> float:
         import numpy as np
 
-        pipe = self._pipeline()
-        samples = np.concatenate([r.audio.numpy() for r in pipe(text, voice=self.voice)])
+        with _offline_hub_cache(self.voice):
+            pipe = self._pipeline()
+            samples = np.concatenate([r.audio.numpy() for r in pipe(text, voice=self.voice)])
         _write_resampled_wav(wav, samples)
         return probe_seconds(wav)
 
@@ -239,7 +238,7 @@ def available(name: str) -> bool:
         try:
             return all(
                 importlib.util.find_spec(module) is not None
-                for module in ("kokoro", "soundfile", "en_core_web_sm")
+                for module in ("kokoro", "en_core_web_sm")
             )
         except (ImportError, ModuleNotFoundError, ValueError):
             return False

@@ -90,7 +90,6 @@ def test_diff_notes_stay_clear_of_code_during_row_reveal(tmp_path: Path) -> None
 
 def test_none_needs_no_kokoro(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "kokoro", None)
-    monkeypatch.setitem(sys.modules, "soundfile", None)
 
     assert not available("kokoro")
 
@@ -104,7 +103,6 @@ def test_none_needs_no_kokoro(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_default_voice_skips_missing_kokoro(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "kokoro", None)
-    monkeypatch.setitem(sys.modules, "soundfile", None)
 
     assert select("auto").name in ("say", "none")
 
@@ -127,8 +125,8 @@ def test_kokoro_availability_checks_the_model_without_importing_packages(
     monkeypatch.setattr(builtins, "__import__", record_import)
 
     assert not available("kokoro")
-    assert found == ["kokoro", "soundfile", "en_core_web_sm"]
-    assert not {"kokoro", "soundfile", "en_core_web_sm"} & set(imported)
+    assert found == ["kokoro", "en_core_web_sm"]
+    assert not {"kokoro", "en_core_web_sm"} & set(imported)
 
 
 def test_auto_selects_installed_kokoro_without_importing_packages(
@@ -174,11 +172,8 @@ def test_kokoro_pipeline_is_built_once(
     monkeypatch.setattr(kokoro, "KPipeline", Pipeline, raising=False)
     numpy = types.ModuleType("numpy")
     monkeypatch.setattr(numpy, "concatenate", lambda values: values, raising=False)
-    soundfile = types.ModuleType("soundfile")
-    monkeypatch.setattr(soundfile, "write", lambda *args: None, raising=False)
     monkeypatch.setitem(sys.modules, "kokoro", kokoro)
     monkeypatch.setitem(sys.modules, "numpy", numpy)
-    monkeypatch.setitem(sys.modules, "soundfile", soundfile)
     monkeypatch.setattr(subprocess, "run", lambda *args, **kwargs: None)
     monkeypatch.setattr(voice, "probe_seconds", lambda path: 0.5)
 
@@ -193,10 +188,7 @@ def test_kokoro_pipeline_is_built_once(
     assert calls == [("first", "af_heart"), ("second", "af_heart")]
 
 
-@pytest.mark.parametrize(("cached", "override"), [(True, None), (False, None), (True, "0")])
-def test_kokoro_uses_local_hf_cache_without_hub_revalidation(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, cached: bool, override: str | None
-) -> None:
+def _write_kokoro_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, cached: bool) -> None:
     home = tmp_path / "hf"
     snapshot = home / "hub" / "models--hexgrad--Kokoro-82M" / "snapshots" / "abc"
     (snapshot / "voices").mkdir(parents=True)
@@ -211,22 +203,114 @@ def test_kokoro_uses_local_hf_cache_without_hub_revalidation(
     ):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("HF_HOME", str(home))
+
+
+@pytest.mark.parametrize(
+    ("cached", "override"),
+    [
+        (True, None),
+        (False, None),
+        (True, ("HF_HUB_OFFLINE", "0")),
+        (True, ("HF_HUB_OFFLINE", "1")),
+        (True, ("TRANSFORMERS_OFFLINE", "0")),
+        (True, ("TRANSFORMERS_OFFLINE", "1")),
+    ],
+)
+def test_kokoro_offline_cache_covers_construction_and_voice_iteration(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    cached: bool,
+    override: tuple[str, str] | None,
+) -> None:
+    _write_kokoro_cache(monkeypatch, tmp_path, cached=cached)
     if override is not None:
-        monkeypatch.setenv("HF_HUB_OFFLINE", override)
+        monkeypatch.setenv(*override)
+    constants = types.SimpleNamespace(HF_HUB_OFFLINE=False)
+    monkeypatch.setitem(sys.modules, "huggingface_hub.constants", constants)
+    observed: list[tuple[str, str | None, bool]] = []
+    offline = cached and override is None
+    inside_env = (
+        "1"
+        if offline
+        else (override[1] if override is not None and override[0] == "HF_HUB_OFFLINE" else None)
+    )
+
+    class Audio:
+        def numpy(self) -> list[float]:
+            return [0.25]
+
+    class Result:
+        audio = Audio()
 
     class Pipeline:
         def __init__(self, *, lang_code: str, repo_id: str) -> None:
             assert (lang_code, repo_id) == ("a", "hexgrad/Kokoro-82M")
+            observed.append(("init", os.environ.get("HF_HUB_OFFLINE"), constants.HF_HUB_OFFLINE))
+
+        def __call__(self, text: str, *, voice: str) -> Iterator[Result]:
+            observed.append(("iter", os.environ.get("HF_HUB_OFFLINE"), constants.HF_HUB_OFFLINE))
+            yield Result()
 
     kokoro = types.ModuleType("kokoro")
     monkeypatch.setattr(kokoro, "KPipeline", Pipeline, raising=False)
     monkeypatch.setitem(sys.modules, "kokoro", kokoro)
+    monkeypatch.setattr(voice, "probe_seconds", lambda path: 0.5)
+
+    assert KokoroBackend().synth("hello", tmp_path / "one.wav") == 0.5
+    assert observed == [("init", inside_env, offline), ("iter", inside_env, offline)]
+    assert constants.HF_HUB_OFFLINE is False
+    assert os.environ.get("HF_HUB_OFFLINE") == (
+        override[1] if override is not None and override[0] == "HF_HUB_OFFLINE" else None
+    )
+    assert os.environ.get("TRANSFORMERS_OFFLINE") == (
+        override[1] if override is not None and override[0] == "TRANSFORMERS_OFFLINE" else None
+    )
+
+
+@pytest.mark.parametrize("stage", ["construct", "iterate"])
+def test_kokoro_offline_cache_restores_env_and_constants_on_failure(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, stage: str
+) -> None:
+    _write_kokoro_cache(monkeypatch, tmp_path, cached=True)
     constants = types.SimpleNamespace(HF_HUB_OFFLINE=False)
     monkeypatch.setitem(sys.modules, "huggingface_hub.constants", constants)
+    observed: list[tuple[str, str | None, bool]] = []
 
-    assert isinstance(KokoroBackend()._pipeline(), Pipeline)
+    class Audio:
+        def numpy(self) -> list[float]:
+            return [0.25]
+
+    class Result:
+        audio = Audio()
+
+    class Pipeline:
+        def __init__(self, *, lang_code: str, repo_id: str) -> None:
+            assert (lang_code, repo_id) == ("a", "hexgrad/Kokoro-82M")
+            observed.append(("init", os.environ.get("HF_HUB_OFFLINE"), constants.HF_HUB_OFFLINE))
+            if stage == "construct":
+                raise RuntimeError("model initialization failed")
+
+        def __call__(self, text: str, *, voice: str) -> Iterator[Result]:
+            observed.append(("iter", os.environ.get("HF_HUB_OFFLINE"), constants.HF_HUB_OFFLINE))
+            if text:
+                raise RuntimeError("voice load failed")
+            yield Result()
+
+    kokoro = types.ModuleType("kokoro")
+    monkeypatch.setattr(kokoro, "KPipeline", Pipeline, raising=False)
+    monkeypatch.setitem(sys.modules, "kokoro", kokoro)
+    monkeypatch.setattr(voice, "probe_seconds", lambda path: 0.5)
+
+    with pytest.raises(RuntimeError, match=r"(model initialization|voice load) failed"):
+        KokoroBackend().synth("hello", tmp_path / "failed.wav")
+
+    expected = [("init", "1", True)]
+    if stage == "iterate":
+        expected.append(("iter", "1", True))
+    assert observed == expected
+    assert os.environ.get("HF_HUB_OFFLINE") is None
+    assert os.environ.get("TRANSFORMERS_OFFLINE") is None
     assert constants.HF_HUB_OFFLINE is False
-    assert os.environ.get("HF_HUB_OFFLINE") == override
 
 
 @pytest.mark.parametrize("fallback", ["say", "none"])
