@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
+import base64
 import builtins
+import contextlib
 import importlib.util
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
+import time
 import types
+from collections.abc import Iterator
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -534,3 +541,439 @@ def test_fill_groups_prefers_executable_line_over_comment_and_preserves_explicit
     assert items[0]["line"] == "src/webargs/core.py:12"
     assert items[1]["line"] == "src/webargs/core.py:20"
     assert "R20" in items[1]["url"]
+
+
+@contextlib.contextmanager
+def _fake_ffmpeg(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str) -> Iterator[Path]:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    pidfile = tmp_path / "ffmpeg.pid"
+    argsfile = tmp_path / "ffmpeg.args"
+    script = bin_dir / "ffmpeg"
+    script.write_text(
+        f"#!{sys.executable}\n"
+        "import os, sys, time\n"
+        f"open({str(pidfile)!r}, 'w').write(str(os.getpid()))\n"
+        f"open({str(argsfile)!r}, 'w').write(chr(0).join(sys.argv[1:]))\n"
+        f"{body}\n"
+    )
+    script.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    try:
+        yield pidfile
+    finally:
+        if pidfile.exists():
+            pid = int(pidfile.read_text())
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.kill(pid, signal.SIGKILL)
+            with contextlib.suppress(ChildProcessError, OSError):
+                os.waitpid(pid, os.WNOHANG)
+
+
+def _pid_alive(pidfile: Path) -> bool:
+    if not pidfile.exists():
+        return False
+    try:
+        os.kill(int(pidfile.read_text()), 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def _install_fake_playwright(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    runs: list[list[int]] | None = None,
+    jpg: bytes = b"jpg",
+    capture_delay: float = 0.0,
+    stuck_capture: bool = False,
+    stuck_evaluate: bool = False,
+    close_hangs: bool = False,
+) -> dict[str, Any]:
+    state: dict[str, Any] = {
+        "browsers": 0,
+        "browsers_closed": 0,
+        "captures": 0,
+        "seeks": 0,
+        "playwright_exited": 0,
+    }
+    run_list = runs if runs is not None else [[0, 0]]
+
+    class FakeTimeout(Exception):
+        pass
+
+    class FakeCDP:
+        async def send(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+            state["captures"] += 1
+            if stuck_capture:
+                await asyncio.Event().wait()
+            if capture_delay:
+                await asyncio.sleep(capture_delay)
+            return {"data": base64.b64encode(jpg).decode("ascii")}
+
+    class FakeContext:
+        async def new_cdp_session(self, page: Any) -> FakeCDP:
+            return FakeCDP()
+
+    class FakePage:
+        context = FakeContext()
+
+        def on(self, event: str, handler: Any) -> None:
+            return None
+
+        async def goto(self, uri: str, **kwargs: Any) -> None:
+            return None
+
+        async def wait_for_function(self, expression: str, **kwargs: Any) -> None:
+            return None
+
+        async def evaluate(self, script: str, arg: Any = None) -> Any:
+            if script == render.STATIC_RUNS_JS:
+                total = int(arg[0])
+                return {"runs": run_list, "widths": [0] * total}
+            if script == render.BAR_GEOMETRY_JS:
+                return {"color": "rgb(1, 2, 3)", "y": 0, "h": 6, "w": 8}
+            if script == "window.lint || []":
+                return []
+            if script.startswith("seek("):
+                state["seeks"] += 1
+                if stuck_evaluate:
+                    await asyncio.Event().wait()
+                return None
+            if "code boxes" in script:
+                return []
+            return []
+
+        async def screenshot(self, path: str) -> None:
+            Path(path).write_bytes(b"png")
+
+    class FakeBrowser:
+        async def new_page(self, **kwargs: Any) -> FakePage:
+            return FakePage()
+
+        async def close(self) -> None:
+            state["browsers_closed"] += 1
+            if close_hangs:
+                await asyncio.Event().wait()
+
+    class FakeChromium:
+        async def launch(self, **kwargs: Any) -> FakeBrowser:
+            state["browsers"] += 1
+            return FakeBrowser()
+
+    class FakePlaywright:
+        chromium = FakeChromium()
+
+        async def __aenter__(self) -> FakePlaywright:
+            return self
+
+        async def __aexit__(self, *exc: object) -> None:
+            state["playwright_exited"] += 1
+
+    module = types.ModuleType("playwright.async_api")
+    module.async_playwright = lambda: FakePlaywright()  # type: ignore[attr-defined]
+    module.TimeoutError = FakeTimeout  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "playwright.async_api", module)
+    return state
+
+
+def _record(
+    out: Path,
+    narration: Path,
+    runs: list[list[int]],
+    *,
+    keys_only: bool = False,
+) -> Any:
+    duration = (len(runs) - 1) / render.FPS + 1e-6
+    return render._record_async(
+        {"scenes": []},
+        out,
+        narration,
+        duration,
+        Path("/fake/player.html").as_uri(),
+        keys_only,
+    )
+
+
+@pytest.mark.parametrize("stage", ["seek", "capture"])
+def test_stuck_capture_is_bounded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str
+) -> None:
+    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    state = _install_fake_playwright(
+        monkeypatch,
+        stuck_capture=stage == "capture",
+        stuck_evaluate=stage == "seek",
+    )
+    out = tmp_path / "out"
+    out.mkdir()
+    with _fake_ffmpeg(monkeypatch, tmp_path, "time.sleep(60)") as pidfile:
+        started = time.monotonic()
+
+        async def run() -> Any:
+            return await asyncio.wait_for(
+                _record(out, tmp_path / "narration.wav", [[0, 0]]), timeout=3.0
+            )
+
+        with pytest.raises(render.RenderError, match="(?i)stalled|timed out|inactivity") as exc:
+            asyncio.run(run())
+        assert time.monotonic() - started < 2.5
+        assert "frame" in str(exc.value).lower()
+        assert state["browsers_closed"] == 1
+        assert state["playwright_exited"] == 1
+        assert pidfile.exists()
+        assert not _pid_alive(pidfile)
+
+
+def test_stuck_pipe_does_not_block_event_loop_and_is_reaped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    runs = [[i, i] for i in range(100)]
+    state = _install_fake_playwright(monkeypatch, runs=runs, jpg=b"x" * 200_000)
+    out = tmp_path / "out"
+    out.mkdir()
+    with _fake_ffmpeg(monkeypatch, tmp_path, "time.sleep(60)") as pidfile:
+        ticks = 0
+        stop = False
+
+        async def ticker() -> None:
+            nonlocal ticks
+            while not stop:
+                await asyncio.sleep(0.02)
+                ticks += 1
+
+        async def run() -> None:
+            nonlocal stop
+            tick = asyncio.create_task(ticker())
+            try:
+                await asyncio.wait_for(_record(out, tmp_path / "narration.wav", runs), timeout=3.0)
+            finally:
+                stop = True
+                await tick
+
+        started = time.monotonic()
+        with pytest.raises(render.RenderError, match="(?i)ffmpeg|frame|queue|stall|timed out"):
+            asyncio.run(run())
+        assert time.monotonic() - started < 2.5
+        assert ticks >= 2, "event loop must stay responsive while ffmpeg stops reading"
+        assert state["browsers_closed"] == 1
+        assert pidfile.exists()
+        assert not _pid_alive(pidfile)
+
+
+def test_failed_writer_fails_fast_and_cancels_stuck_capture(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "5.0")
+    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    runs = [[i, i] for i in range(10)]
+    state = _install_fake_playwright(monkeypatch, runs=runs, capture_delay=0.3)
+    out = tmp_path / "out"
+    out.mkdir()
+    with _fake_ffmpeg(monkeypatch, tmp_path, "sys.exit(3)") as pidfile:
+        started = time.monotonic()
+
+        async def run() -> Any:
+            return await asyncio.wait_for(
+                _record(out, tmp_path / "narration.wav", runs), timeout=2.0
+            )
+
+        with pytest.raises(render.RenderError, match="(?i)ffmpeg"):
+            asyncio.run(run())
+        assert time.monotonic() - started < 1.5
+        assert state["browsers_closed"] == 1
+        assert pidfile.exists()
+        assert not _pid_alive(pidfile)
+
+
+def test_ffmpeg_wait_after_eof_is_bounded_and_reaped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    state = _install_fake_playwright(monkeypatch)
+    out = tmp_path / "out"
+    out.mkdir()
+    with _fake_ffmpeg(monkeypatch, tmp_path, "sys.stdin.buffer.read()\ntime.sleep(60)") as pid:
+        started = time.monotonic()
+
+        async def run() -> Any:
+            return await asyncio.wait_for(
+                _record(out, tmp_path / "narration.wav", [[0, 0]]), timeout=3.0
+            )
+
+        with pytest.raises(render.RenderError, match="(?i)ffmpeg|stalled|timed out"):
+            asyncio.run(run())
+        assert time.monotonic() - started < 2.5
+        assert state["browsers_closed"] == 1
+        assert pid.exists()
+        assert not _pid_alive(pid)
+
+
+def test_stuck_browser_close_is_bounded_after_capture_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    state = _install_fake_playwright(monkeypatch, stuck_capture=True, close_hangs=True)
+    out = tmp_path / "out"
+    out.mkdir()
+    with _fake_ffmpeg(monkeypatch, tmp_path, "time.sleep(60)") as pidfile:
+        started = time.monotonic()
+
+        async def run() -> Any:
+            return await asyncio.wait_for(
+                _record(out, tmp_path / "narration.wav", [[0, 0]]), timeout=3.5
+            )
+
+        with pytest.raises(render.RenderError, match="(?i)stalled|timed out"):
+            asyncio.run(run())
+        assert time.monotonic() - started < 2.8
+        assert state["browsers_closed"] == 1
+        assert pidfile.exists()
+        assert not _pid_alive(pidfile)
+
+
+def test_healthy_long_video_is_not_capped_by_inactivity_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    runs = [[i, i] for i in range(24)]
+    state = _install_fake_playwright(monkeypatch, runs=runs, capture_delay=0.06)
+    out = tmp_path / "out"
+    out.mkdir()
+    with _fake_ffmpeg(monkeypatch, tmp_path, "sys.stdin.buffer.read()") as pidfile:
+        started = time.monotonic()
+
+        async def run() -> Any:
+            return await asyncio.wait_for(
+                _record(out, tmp_path / "narration.wav", runs), timeout=6.0
+            )
+
+        warnings = asyncio.run(run())
+        elapsed = time.monotonic() - started
+        assert warnings == []
+        assert elapsed >= 1.2, f"healthy render finished too fast: {elapsed:.3f}s"
+        assert state["browsers_closed"] == 1
+        assert pidfile.exists()
+        assert not _pid_alive(pidfile)
+
+
+def test_cache_lock_wait_is_bounded_and_released(tmp_path: Path) -> None:
+    fcntl = pytest.importorskip("fcntl")
+    path = tmp_path / "cache.lock"
+    held = path.open("a")
+    fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        started = time.monotonic()
+        with (
+            pytest.raises(render.RenderError, match="(?i)cache|lock|timed out|busy"),
+            render._cache_lock(path, timeout=0.1),
+        ):
+            pass
+        assert time.monotonic() - started < 1.0
+    finally:
+        fcntl.flock(held, fcntl.LOCK_UN)
+        held.close()
+    with render._cache_lock(path, timeout=0.5):
+        pass
+
+
+def test_render_slot_wait_is_bounded_and_released(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fcntl = pytest.importorskip("fcntl")
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw-test")
+    monkeypatch.setenv("EXPLICO_RENDER_SLOTS", "1")
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
+    held = (tmp_path / "explico-render-0.lock").open("a")
+    fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    try:
+        started = time.monotonic()
+        with (
+            pytest.raises(render.RenderError, match="(?i)slot|render|timed out|busy"),
+            render._render_slot(timeout=0.1),
+        ):
+            pass
+        assert time.monotonic() - started < 1.0
+    finally:
+        fcntl.flock(held, fcntl.LOCK_UN)
+        held.close()
+    with render._render_slot(timeout=0.5):
+        pass
+
+
+def test_stalled_render_releases_cache_and_slot_locks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fcntl = pytest.importorskip("fcntl")
+    monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw-test")
+    monkeypatch.setenv("PYTEST_XDIST_TESTRUNUID", "stall-cache-test")
+    monkeypatch.setenv("EXPLICO_RENDER_SLOTS", "1")
+    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("EXPLICO_RENDER_LOCK_TIMEOUT", "0.5")
+    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
+    state = _install_fake_playwright(monkeypatch, stuck_capture=True)
+    out = tmp_path / "out"
+    out.mkdir()
+    narration = tmp_path / "narration.wav"
+    narration.write_bytes(b"wav")
+    with _fake_ffmpeg(monkeypatch, tmp_path, "time.sleep(60)") as pidfile:
+        started = time.monotonic()
+        with pytest.raises(render.RenderError, match="(?i)stalled|timed out|inactivity"):
+            render.record({"scenes": []}, out, narration, 0.0, look(DEFAULT_LOOK))
+        assert time.monotonic() - started < 2.5
+        assert state["browsers_closed"] == 1
+        assert pidfile.exists()
+        assert not _pid_alive(pidfile)
+    with render._render_slot(timeout=0.2):
+        pass
+    cache = render._render_cache_root()
+    assert cache is not None
+    locks = list(cache.glob("*.lock"))
+    assert locks
+    for lock in locks:
+        with lock.open("a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(handle, fcntl.LOCK_UN)
+    assert not list(cache.glob("*/meta.json"))
+
+
+@pytest.mark.parametrize("kind", ["mix", "silence"])
+def test_stuck_narration_ffmpeg_is_bounded_and_reaped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+) -> None:
+    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    with _fake_ffmpeg(monkeypatch, tmp_path, "time.sleep(60)") as pidfile:
+        started = time.monotonic()
+        with pytest.raises(render.RenderError, match="(?i)ffmpeg|stalled|timed out") as exc:
+            if kind == "mix":
+                render.mix_narration(
+                    [(0.0, tmp_path / "clip.wav")],
+                    0.0,
+                    tmp_path / "narration.wav",
+                )
+            else:
+                render.silence(0.0, tmp_path / "narration.wav")
+        assert ("narration mix" if kind == "mix" else "silence") in str(exc.value)
+        assert time.monotonic() - started < 2.5
+        assert pidfile.exists()
+        assert not _pid_alive(pidfile)
+    assert "-nostdin" in (tmp_path / "ffmpeg.args").read_text().split("\0")
+
+
+def test_healthy_long_audio_is_not_capped_by_stall_floor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "0.2")
+    with _fake_ffmpeg(monkeypatch, tmp_path, "time.sleep(0.5)") as pidfile:
+        render.silence(3600.0, tmp_path / "narration.wav")
+        assert pidfile.exists()
+        assert not _pid_alive(pidfile)
