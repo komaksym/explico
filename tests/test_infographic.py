@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 import pytest
 
 from explico import facts
@@ -1210,6 +1211,45 @@ def test_gate_noise_ocr_box_does_not_erase_drawn_connector(
     decision = gate.gate(tmp_path / "diagram.png", brief)
     assert decision.verdict == "pass", decision
     assert decision.detail["relations"][0]["drawn"] is True
+
+
+def decorative_x_rgb() -> npt.NDArray[np.float32]:
+    rgb = np.ones((120, 260, 3), dtype=np.float32)
+    left, top, width, height = (100, 35, 60, 60)
+    yy, xx = np.mgrid[top : top + height, left : left + width]
+    diagonal = np.hypot(width, height)
+    one = np.abs((yy - top) * width - (xx - left) * height) / diagonal
+    other = np.abs((yy - top) * width + (xx - left) * height - width * height) / diagonal
+    stroke = (one <= 8) | (other <= 8)
+    rgb[top : top + height, left : left + width][stroke] = (0.1, 0.1, 0.1)
+    return rgb
+
+
+@pytest.mark.parametrize("modes_with_x", [1, 6], ids=["isolated", "stable"])
+def test_gate_decorative_x_is_masked_flat(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, modes_with_x: int
+) -> None:
+    boxes = [(20, 45, 60, 32), (180, 45, 60, 32)]
+    rgb = decorative_x_rgb()
+    alpha = gate.OcrWord("alpha", 96.0, boxes[0])
+    beta = gate.OcrWord("beta", 96.0, boxes[1])
+    noise = gate.OcrWord("X", 87.0, (100, 35, 60, 60))
+    brief = gate.InfographicBrief(
+        "t",
+        (gate.BriefLine("node", "alpha"), gate.BriefLine("node", "beta")),
+        (gate.Relation("alpha", "beta", "call"),),
+    )
+    reads = tuple(
+        gate.OcrRead(f"mode-{i}", (alpha, beta, noise) if i < modes_with_x else (alpha, beta))
+        for i in range(len(gate.READS))
+    )
+    assert gate.score_ocr(reads, brief).verdict == "pass"
+    monkeypatch.setattr(gate, "tesseract_version", lambda: "test")
+    monkeypatch.setattr(gate, "read_modes", lambda png: (reads, []))
+    monkeypatch.setattr(diagram, "decode_rgb", lambda png: rgb)
+    decision = gate.gate(tmp_path / "diagram.png", brief)
+    assert decision.verdict == "flat", decision
+    assert decision.detail["relations"][0]["drawn"] is False
 
 
 @pytest.mark.parametrize("color", [(0.1, 0.1, 0.1), (0.25, 0.69, 0.95)])

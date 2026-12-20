@@ -1825,26 +1825,63 @@ def check_relations(
 ) -> list[dict[str, Any]]:
     """For each relation, whether drawn ink joins the two node lines in separate shapes."""
     code = code_words(br)
-    allowed_words_set = allowed_words(br)
-    allowed_list = sorted(allowed_words_set)
+    allowed = sorted(allowed_words(br))
     joins = joined_words(br)
     grounded: dict[str, bool] = {}
 
-    def is_text_box(word: OcrWord) -> bool:
-        if not _spells(word, allowed_list, code):
-            return False
-        for tok in tokenize(word.text):
-            if tok not in grounded:
-                grounded[tok] = tok in joins or any(
-                    _match(known, tok, code) for known in allowed_list
-                )
-            if not grounded[tok]:
-                # Tesseract can read a lone glyph on a connector as a letter; do not
-                # erase the drawn connector for a token that spells no brief word.
-                return False
-        return True
+    def is_grounded(token: str) -> bool:
+        if token not in grounded:
+            grounded[token] = token in joins or any(_match(known, token, code) for known in allowed)
+        return grounded[token]
 
-    text = [w.box for read in reads for w in read.words if w.box and is_text_box(w)]
+    def seen_in_reads(word: OcrWord, tokens: list[str]) -> int:
+        box = word.box
+        if box is None:
+            return 0
+        return sum(
+            1
+            for read in reads
+            if any(
+                other.box is not None
+                and other.conf >= CONF_FLOOR
+                and _same_place(box, other.box)
+                and any(token in tokens for token in tokenize(other.text))
+                for other in read.words
+            )
+        )
+
+    all_boxes: list[Box] = [
+        w.box for read in reads for w in read.words if w.box and _spells(w, allowed, code)
+    ]
+    drawing: diagram.Ink | None = None
+
+    def on_connector(box: Box) -> bool:
+        nonlocal drawing
+        if drawing is None:
+            drawing = diagram.ink_mask(rgb, all_boxes)
+        left, top, width, height = box
+        rows, cols = drawing.shape
+        x0 = max(0, left // diagram.SCALE)
+        x1 = min(cols, (left + width) // diagram.SCALE + 1)
+        y0 = max(0, top // diagram.SCALE)
+        y1 = min(rows, (top + height) // diagram.SCALE + 1)
+        return bool(drawing[y0:y1, x0:x1].any())
+
+    text: list[Box] = []
+    for read in reads:
+        for word in read.words:
+            box = word.box
+            if box is None or not _spells(word, allowed, code):
+                continue
+            tokens = tokenize(word.text)
+            if all(not is_grounded(token) for token in tokens):
+                # Tesseract reads an arrowhead on a dashed connector as a lone x.
+                # Masking that box cuts the connector; skip only isolated readings
+                # that still sit on drawn ink after every OCR box is erased.
+                isolated = seen_in_reads(word, tokens) < min(STABLE_READS, len(reads))
+                if isolated and on_connector(box):
+                    continue
+            text.append(box)
     labels = diagram.label(diagram.ink_mask(rgb, text))
     found: list[dict[str, Any]] = []
     for rel in br.relations:
