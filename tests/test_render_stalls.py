@@ -19,8 +19,14 @@ import pytest
 from explico.explainer import render
 
 
+def _require_posix() -> None:
+    if os.name != "posix":
+        pytest.skip("POSIX-only fake ffmpeg scripts and process signals")
+
+
 @contextlib.contextmanager
 def _fake_ffmpeg(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str) -> Iterator[Path]:
+    _require_posix()
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     pidfile = tmp_path / "ffmpeg.pid"
@@ -45,6 +51,7 @@ def _fake_ffmpeg(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, body: str) -> 
 
 
 def _pid_alive(pidfile: Path) -> bool:
+    _require_posix()
     if not pidfile.exists():
         return False
     try:
