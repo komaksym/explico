@@ -526,12 +526,54 @@ async def _record_async(
 
     timeout = _stall_timeout()
     teardown = min(_DEFAULT_TEARDOWN_TIMEOUT, timeout)
+    pending: set[asyncio.Task[Any]] = set()
 
-    async def _bounded(awaitable: Awaitable[Any], what: str) -> Any:
+    def _retire(task: asyncio.Task[Any]) -> None:
+        pending.discard(task)
+        if not task.cancelled():
+            with contextlib.suppress(BaseException):
+                task.exception()
+
+    def _track(task: asyncio.Task[Any]) -> None:
+        if task.done():
+            _retire(task)
+            return
+        pending.add(task)
+        task.add_done_callback(_retire)
+
+    def _cancel_task(task: asyncio.Task[Any]) -> None:
+        if not task.done():
+            task.cancel()
+            _track(task)
+        elif not task.cancelled():
+            with contextlib.suppress(BaseException):
+                task.exception()
+
+    async def _bounded(awaitable: Awaitable[Any], what: str, *, stalled: str | None = None) -> Any:
+        task = asyncio.ensure_future(awaitable)
         try:
-            return await asyncio.wait_for(awaitable, timeout=timeout)
-        except TimeoutError as error:
-            raise RenderError(f"{what} stalled (no progress for {timeout:g}s)") from error
+            done, _ = await asyncio.wait({task}, timeout=timeout)
+        except BaseException:
+            _cancel_task(task)
+            raise
+        if task in done:
+            return task.result()
+        _cancel_task(task)
+        raise RenderError(stalled or f"{what} stalled (no progress for {timeout:g}s)")
+
+    async def _close_bounded(awaitable: Awaitable[Any], limit: float) -> bool:
+        task = asyncio.ensure_future(awaitable)
+        try:
+            done, _ = await asyncio.wait({task}, timeout=limit)
+        except BaseException:
+            _cancel_task(task)
+            raise
+        if task in done:
+            with contextlib.suppress(Exception):
+                task.result()
+            return True
+        _cancel_task(task)
+        return False
 
     async def _gather(awaitables: list[Coroutine[Any, Any, Any]]) -> list[Any]:
         tasks: list[asyncio.Task[Any]] = [asyncio.create_task(item) for item in awaitables]
@@ -543,7 +585,70 @@ async def _record_async(
             await asyncio.gather(*tasks, return_exceptions=True)
             raise
 
-    async with async_playwright() as pw:
+    manager = async_playwright()
+
+    def _driver_process() -> asyncio.subprocess.Process | None:
+        connection = getattr(manager, "_connection", None)
+        transport = getattr(connection, "_transport", None)
+        proc = getattr(transport, "_proc", None)
+        return proc if isinstance(proc, asyncio.subprocess.Process) else None
+
+    async def _terminate_driver() -> None:
+        proc = _driver_process()
+        if proc is None or proc.returncode is not None:
+            return
+        with contextlib.suppress(OSError):
+            proc.terminate()
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(proc.wait(), timeout=min(0.2, teardown))
+        if proc.returncode is None:
+            with contextlib.suppress(OSError):
+                proc.kill()
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(proc.wait(), timeout=teardown)
+
+    async def _close_browsers(targets: list[Any]) -> None:
+        deadline = time.monotonic() + teardown
+        force_driver = False
+        for target in targets:
+            remaining = deadline - time.monotonic()
+            if remaining <= 0 or not await _close_bounded(target.close(), remaining):
+                force_driver = True
+                break
+        if pending and not force_driver:
+            remaining = deadline - time.monotonic()
+            if remaining > 0:
+                await asyncio.wait(list(pending), timeout=remaining)
+            force_driver = bool(pending)
+        if force_driver:
+            await _terminate_driver()
+
+    async def _shutdown_manager(entered: bool) -> None:
+        if not entered:
+            await _terminate_driver()
+        else:
+            exit_task = asyncio.ensure_future(manager.__aexit__(None, None, None))
+            try:
+                done, _ = await asyncio.wait({exit_task}, timeout=teardown)
+                if exit_task not in done:
+                    await _terminate_driver()
+                    done, _ = await asyncio.wait({exit_task}, timeout=teardown)
+                if exit_task in done:
+                    with contextlib.suppress(Exception):
+                        exit_task.result()
+                else:
+                    _cancel_task(exit_task)
+            except BaseException:
+                _cancel_task(exit_task)
+                raise
+        if pending:
+            await asyncio.wait(list(pending), timeout=teardown)
+
+    entered = False
+    browsers: list[Any] = []
+    try:
+        pw = await _bounded(manager.__aenter__(), "Playwright start")
+        entered = True
 
         async def _launch() -> Any:
             try:
@@ -738,24 +843,19 @@ async def _record_async(
                         script = f"seek({frame / FPS})"
                         if hide_bar:
                             script += ";document.querySelector('.ebar').style.width = '0%'"
-                        try:
-                            await asyncio.wait_for(p.evaluate(script), timeout=timeout)
-                        except TimeoutError as error:
-                            raise RenderError(
-                                f"Chromium seek stalled on frame {frame} for {timeout:g}s"
-                            ) from error
-                        try:
-                            shot = await asyncio.wait_for(
-                                cdp.send(
-                                    "Page.captureScreenshot",
-                                    {"format": "jpeg", "quality": 92, "optimizeForSpeed": True},
-                                ),
-                                timeout=timeout,
-                            )
-                        except TimeoutError as error:
-                            raise RenderError(
-                                f"Chromium capture stalled on frame {frame} for {timeout:g}s"
-                            ) from error
+                        await _bounded(
+                            p.evaluate(script),
+                            "Chromium seek",
+                            stalled=f"Chromium seek stalled on frame {frame} for {timeout:g}s",
+                        )
+                        shot = await _bounded(
+                            cdp.send(
+                                "Page.captureScreenshot",
+                                {"format": "jpeg", "quality": 92, "optimizeForSpeed": True},
+                            ),
+                            "Chromium capture",
+                            stalled=f"Chromium capture stalled on frame {frame} for {timeout:g}s",
+                        )
                         return base64.b64decode(shot["data"])
 
                     async def _write_frames() -> None:
@@ -805,26 +905,38 @@ async def _record_async(
                                 await _put_frame((jpg, b - a + 1))
                         await _put_frame(None)
 
+                    async def _watch_ffmpeg() -> None:
+                        returncode = await ffmpeg.wait()
+                        if returncode != 0:
+                            raise RenderError("ffmpeg failed while encoding video.mp4")
+                        raise RenderError("ffmpeg input failed: ffmpeg exited before all frames")
+
                     async def _pipeline() -> None:
                         producer = asyncio.create_task(_produce())
                         writer = asyncio.create_task(_write_frames())
+                        watcher = asyncio.create_task(_watch_ffmpeg())
                         try:
-                            done, _ = await asyncio.wait(
-                                {producer, writer}, return_when=asyncio.FIRST_EXCEPTION
-                            )
-                            for task in done:
-                                if task.cancelled():
-                                    continue
-                                error = task.exception()
-                                if error is not None:
-                                    raise error
-                            await producer
-                            await writer
+                            active: set[asyncio.Task[Any]] = {producer, writer, watcher}
+                            while not (producer.done() and writer.done()):
+                                done, active = await asyncio.wait(
+                                    active, return_when=asyncio.FIRST_COMPLETED
+                                )
+                                for task in (producer, writer):
+                                    if task in done:
+                                        task.result()
+                                if producer.done() and writer.done():
+                                    break
+                                if watcher in done:
+                                    watcher.result()
                         except BaseException:
-                            for task in (producer, writer):
+                            for task in (producer, writer, watcher):
                                 task.cancel()
-                            await asyncio.gather(producer, writer, return_exceptions=True)
+                            await asyncio.gather(producer, writer, watcher, return_exceptions=True)
                             raise
+                        finally:
+                            if not watcher.done():
+                                watcher.cancel()
+                            await asyncio.gather(watcher, return_exceptions=True)
 
                     try:
                         await _pipeline()
@@ -848,9 +960,9 @@ async def _record_async(
                 raise RenderError("page errors: " + " | ".join(errors))
             return warnings
         finally:
-            for target in browsers:
-                with contextlib.suppress(Exception):
-                    await asyncio.wait_for(target.close(), timeout=teardown)
+            await _close_browsers(browsers)
+    finally:
+        await _shutdown_manager(entered)
 
 
 def _render_cache_root() -> Path | None:
