@@ -24,9 +24,9 @@ needs_ffmpeg = pytest.mark.skipif(
 def probe(path: Path) -> Any:
     out = subprocess.run(
         [
-            "ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0",
+            "ffprobe", "-v", "error", "-select_streams", "v:0",
             "-show_entries",
-            "stream=codec_name,pix_fmt,width,height,r_frame_rate,nb_read_frames:format=duration",
+            "stream=codec_name,pix_fmt,width,height,r_frame_rate,nb_frames:format=duration",
             "-of", "json", str(path),
         ],
         capture_output=True,

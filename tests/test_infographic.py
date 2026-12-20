@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import json
 import struct
+import subprocess
+import types
 import zlib
 from pathlib import Path
 from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 import pytest
 
 from explico import facts
@@ -655,6 +658,82 @@ def test_gate_requires_every_reading(tmp_path: Path, monkeypatch: pytest.MonkeyP
     assert len(decision.detail["modes"]) == 1
 
 
+def test_read_modes_reports_modes_that_fail_to_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    png = tmp_path / "unreadable.png"
+    png.write_bytes(b"unreadable image bytes")
+    monkeypatch.setattr(gate, "_OCR_CACHE", {})
+    monkeypatch.setattr(gate, "_TESSERACT_VERSION", None)
+    monkeypatch.delenv("EXPLICO_OCR_CACHE_DIR", raising=False)
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda *_args, **_kwargs: types.SimpleNamespace(returncode=1, stdout=""),
+    )
+
+    reads, failed = gate.read_modes(png)
+
+    assert reads == ()
+    assert failed == [gate._mode_name(psm, dpi) for psm, dpi in gate.READS]
+
+
+def test_cached_tesseract_version_probes_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gate, "_TESSERACT_VERSION", None)
+    calls: list[str] = []
+
+    def fake_version() -> str:
+        calls.append("probe")
+        return "tesseract 5.3.0"
+
+    monkeypatch.setattr(gate, "tesseract_version", fake_version)
+
+    assert gate._cached_tesseract_version() == "tesseract 5.3.0"
+    assert gate._cached_tesseract_version() == "tesseract 5.3.0"
+    assert len(calls) == 1
+
+
+def test_read_modes_cache_key_includes_version_and_filters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    png = tmp_path / "shot.png"
+    png.write_bytes(b"ocr-image")
+    calls: list[tuple[str, str]] = []
+
+    def fake_filter(path: Path, kind: str) -> Path:
+        out = path.with_name(f"{path.stem}-{kind}.png")
+        out.write_bytes(path.read_bytes())
+        return out
+
+    def fake_read(_png: Path, psm: str, dpi: str) -> tuple[gate.OcrWord, ...]:
+        calls.append((psm, dpi))
+        return (gate.OcrWord("ok", 90.0, None),)
+
+    monkeypatch.setattr(gate, "_filtered_png", fake_filter)
+    monkeypatch.setattr(gate, "_DEFAULT_FILTERED_PNG", fake_filter)
+    monkeypatch.setattr(gate, "_read_mode", fake_read)
+    monkeypatch.setattr(gate, "_DEFAULT_READ_MODE", fake_read)
+    monkeypatch.setattr(gate, "_OCR_CACHE", {})
+    monkeypatch.delenv("EXPLICO_OCR_CACHE_DIR", raising=False)
+    version = {"value": "tesseract 5.3"}
+    monkeypatch.setattr(gate, "_cached_tesseract_version", lambda: version["value"])
+
+    reads, failed = gate.read_modes(png)
+    assert not failed and len(reads) == len(gate.READS)
+    assert len(calls) == len(gate.READS)
+
+    gate.read_modes(png)
+    assert len(calls) == len(gate.READS)
+
+    version["value"] = "tesseract 5.4"
+    gate.read_modes(png)
+    assert len(calls) == 2 * len(gate.READS)
+
+    monkeypatch.setitem(gate._FILTERS, "up2x", "scale=iw*3:ih*3")
+    gate.read_modes(png)
+    assert len(calls) == 3 * len(gate.READS)
+
+
 def test_infobrief_long_mandatory_content_stays_in_budget() -> None:
     m = sample_map()
     m["title"] = "a " * 100
@@ -1105,6 +1184,72 @@ def test_gate_checks_grounded_text_when_there_are_no_relations(
     assert decision.verdict == verdict
     if verdict == "pass":
         assert decision.detail["relations"] == []
+
+
+def test_gate_noise_ocr_box_does_not_erase_drawn_connector(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    boxes = [(30, 30, 36, 20), (150, 30, 36, 20)]
+    rgb = np.ones((210, 220, 3), dtype=np.float32)
+    rgb[39:42, 66:150] = (0.1, 0.1, 0.1)
+    brief = gate.InfographicBrief(
+        "t",
+        (gate.BriefLine("node", "alpha"), gate.BriefLine("node", "beta")),
+        (gate.Relation("alpha", "beta", "call"),),
+    )
+    alpha = gate.OcrWord("alpha", 96.0, boxes[0])
+    beta = gate.OcrWord("beta", 96.0, boxes[1])
+    noise = gate.OcrWord("x", 83.0, (80, 32, 40, 16))
+    reads = (
+        gate.OcrRead("psm-3", (alpha, beta, noise)),
+        *(gate.OcrRead(mode, (alpha, beta)) for mode in ("psm-11", "psm-4-ink", "psm-3-up2x")),
+    )
+    assert gate.score_ocr(reads, brief).verdict == "pass"
+    monkeypatch.setattr(gate, "tesseract_version", lambda: "test")
+    monkeypatch.setattr(gate, "read_modes", lambda png: (reads, []))
+    monkeypatch.setattr(diagram, "decode_rgb", lambda png: rgb)
+    decision = gate.gate(tmp_path / "diagram.png", brief)
+    assert decision.verdict == "pass", decision
+    assert decision.detail["relations"][0]["drawn"] is True
+
+
+def decorative_x_rgb() -> npt.NDArray[np.float32]:
+    rgb = np.ones((120, 260, 3), dtype=np.float32)
+    left, top, width, height = (100, 35, 60, 60)
+    yy, xx = np.mgrid[top : top + height, left : left + width]
+    diagonal = np.hypot(width, height)
+    one = np.abs((yy - top) * width - (xx - left) * height) / diagonal
+    other = np.abs((yy - top) * width + (xx - left) * height - width * height) / diagonal
+    stroke = (one <= 8) | (other <= 8)
+    rgb[top : top + height, left : left + width][stroke] = (0.1, 0.1, 0.1)
+    return rgb
+
+
+@pytest.mark.parametrize("modes_with_x", [1, 6], ids=["isolated", "stable"])
+def test_gate_decorative_x_is_masked_flat(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, modes_with_x: int
+) -> None:
+    boxes = [(20, 45, 60, 32), (180, 45, 60, 32)]
+    rgb = decorative_x_rgb()
+    alpha = gate.OcrWord("alpha", 96.0, boxes[0])
+    beta = gate.OcrWord("beta", 96.0, boxes[1])
+    noise = gate.OcrWord("X", 87.0, (100, 35, 60, 60))
+    brief = gate.InfographicBrief(
+        "t",
+        (gate.BriefLine("node", "alpha"), gate.BriefLine("node", "beta")),
+        (gate.Relation("alpha", "beta", "call"),),
+    )
+    reads = tuple(
+        gate.OcrRead(f"mode-{i}", (alpha, beta, noise) if i < modes_with_x else (alpha, beta))
+        for i in range(len(gate.READS))
+    )
+    assert gate.score_ocr(reads, brief).verdict == "pass"
+    monkeypatch.setattr(gate, "tesseract_version", lambda: "test")
+    monkeypatch.setattr(gate, "read_modes", lambda png: (reads, []))
+    monkeypatch.setattr(diagram, "decode_rgb", lambda png: rgb)
+    decision = gate.gate(tmp_path / "diagram.png", brief)
+    assert decision.verdict == "flat", decision
+    assert decision.detail["relations"][0]["drawn"] is False
 
 
 @pytest.mark.parametrize("color", [(0.1, 0.1, 0.1), (0.25, 0.69, 0.95)])

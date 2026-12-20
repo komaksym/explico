@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import hashlib
 import json
 import os
 import re
@@ -11,6 +12,7 @@ import tempfile
 import unicodedata
 from collections import Counter
 from collections.abc import Callable
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from itertools import pairwise
 from pathlib import Path
@@ -402,15 +404,21 @@ def _fold(token: str) -> str:
 def _match(word: str, tok: str, code: frozenset[str] = frozenset()) -> bool:
     if word == tok:
         return True
-    if word not in code and _mixed(word):
+    if len(word) != len(tok):
+        # Tesseract reads the footer "explico" as "pre" in most panels drawings.
+        return word not in code and (
+            (word == "explico" and tok == "pre") or (word == "pre" and tok == "explico")
+        )
+    if word in code:
+        return False
+    if _has_digit(word):
+        if not _mixed(word):
+            return False
         if _mixed(tok):
             return _ones(word) == _ones(tok)
         return "0" in word and word.replace("0", "o") == tok
-    if word in code or _has_digit(word) or _has_digit(tok):
+    if _has_digit(tok):
         return False
-    if {word, tok} == {"explico", "pre"}:
-        # Tesseract reads the footer "explico" as "pre" in most panels drawings.
-        return True
     return _fold(word) == _fold(tok)
 
 
@@ -1314,6 +1322,7 @@ def score_ocr(
     reads: tuple[OcrRead, ...], br: InfographicBrief, tesseract: str = ""
 ) -> GateDecision:
     allowed = allowed_words(br)
+    ordered_allowed = tuple(sorted(allowed))
     code = code_words(br)
     prose = {_fold(word) for word in allowed if word not in code and not _has_digit(word)}
     joins = joined_words(br)
@@ -1323,21 +1332,38 @@ def score_ocr(
         for one, other in pairwise(tokenize(line.text))
         if not (_has_digit(one) and _has_digit(other))
     }
+    pair_values = set(pairs.values())
     followers: dict[str, set[str]] = {}
     for line in br.lines:
         for left, right in pairwise(tokenize(line.text)):
             followers.setdefault(left, set()).add(right)
 
+    canonical_cache: dict[str, str | None] = {}
+    joined_cache: dict[str, tuple[str, str] | None] = {}
+    known_cache: dict[str, bool] = {}
+
     def canonical(tok: str) -> str | None:
         if tok in allowed:
             return tok
-        return next((word for word in sorted(allowed) if _match(word, tok, code)), None)
+        if tok not in canonical_cache:
+            canonical_cache[tok] = next(
+                (word for word in ordered_allowed if _match(word, tok, code)), None
+            )
+        return canonical_cache[tok]
 
     def joined(tok: str) -> tuple[str, str] | None:
-        return next((parts for word, parts in pairs.items() if _match(word, tok, code)), None)
+        if (exact := pairs.get(tok)) is not None:
+            return exact
+        if tok not in joined_cache:
+            joined_cache[tok] = next(
+                (parts for word, parts in pairs.items() if _match(word, tok, code)), None
+            )
+        return joined_cache[tok]
 
     def known(tok: str) -> bool:
-        return tok in joins or canonical(tok) is not None or joined(tok) is not None
+        if tok not in known_cache:
+            known_cache[tok] = tok in joins or canonical(tok) is not None or joined(tok) is not None
+        return known_cache[tok]
 
     streams: list[list[str]] = []
     scored: list[list[tuple[str, float, Box | None, IconKind | None]]] = []
@@ -1404,7 +1430,7 @@ def score_ocr(
                 if pos + 1 < len(stream) and not _has_digit(tok + stream[pos + 1][0])
                 else None
             )
-            if whole is not None and (tok, stream[pos + 1][0]) in pairs.values():
+            if whole is not None and (tok, stream[pos + 1][0]) in pair_values:
                 next_token = canonical(stream[pos + 2][0]) if pos + 2 < len(stream) else None
                 if next_token not in followers.get(whole, set()):
                     whole = None
@@ -1490,6 +1516,16 @@ def tesseract_version() -> str:
     return done.stdout.splitlines()[0].strip() if done.stdout else ""
 
 
+_TESSERACT_VERSION: str | None = None
+
+
+def _cached_tesseract_version() -> str:
+    global _TESSERACT_VERSION
+    if _TESSERACT_VERSION is None:
+        _TESSERACT_VERSION = tesseract_version()
+    return _TESSERACT_VERSION
+
+
 def tool_decision(
     tesseract: str = "", failed_modes: list[str] | None = None, reads: tuple[OcrRead, ...] = ()
 ) -> GateDecision:
@@ -1512,7 +1548,19 @@ def _filtered_png(png: Path, kind: str) -> Path | None:
     os.close(fd)
     try:
         done = subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-i", str(png), "-vf", _FILTERS[kind], tmp],
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-i",
+                str(png),
+                "-vf",
+                _FILTERS[kind],
+                "-compression_level",
+                "1",
+                tmp,
+            ],
             capture_output=True,
             text=True,
             timeout=180,
@@ -1527,36 +1575,12 @@ def _filtered_png(png: Path, kind: str) -> Path | None:
 
 
 def _read_mode(png: Path, psm: str, dpi: str) -> tuple[OcrWord, ...] | None:
-    if dpi == "ink":
-        inked = _filtered_png(png, "ink")
-        if inked is None:
-            return None
-        try:
-            return _read_mode(inked, psm, "")
-        finally:
-            inked.unlink(missing_ok=True)
-    if dpi == "up2x":
-        doubled = _filtered_png(png, "up2x")
-        if doubled is None:
-            return None
-        try:
-            words = _read_mode(doubled, psm, "")
-        finally:
-            doubled.unlink(missing_ok=True)
-        if words is None:
-            return None
-        # All gate geometry (places, locate, the ink mask) runs in base-image
-        # pixels, so scale the doubled boxes back before returning the read.
-        return tuple(
-            word if word.box is None else OcrWord(word.text, word.conf, _halve(word.box))
-            for word in words
-            if word.box is None or _halve(word.box) is not None
-        )
     args = ["tesseract", str(png), "stdout", "--psm", psm]
     if dpi:
         args += ["--dpi", dpi]
+    env = {**os.environ, "OMP_THREAD_LIMIT": os.environ.get("OMP_THREAD_LIMIT") or "1"}
     try:
-        done = subprocess.run([*args, "tsv"], capture_output=True, text=True, timeout=180)
+        done = subprocess.run([*args, "tsv"], capture_output=True, text=True, timeout=180, env=env)
     except (OSError, subprocess.SubprocessError, UnicodeDecodeError):
         return None
     if done.returncode != 0:
@@ -1564,23 +1588,165 @@ def _read_mode(png: Path, psm: str, dpi: str) -> tuple[OcrWord, ...] | None:
     return parse_tsv(done.stdout)
 
 
+_DEFAULT_FILTERED_PNG = _filtered_png
+_DEFAULT_READ_MODE = _read_mode
+_OcrCacheKey = tuple[str, str, str, str, tuple[tuple[str, str], ...], tuple[tuple[str, str], ...]]
+_OCR_CACHE: dict[_OcrCacheKey, tuple[OcrRead, ...]] = {}
+
+
+def _ocr_disk_path(cache_key: _OcrCacheKey) -> Path | None:
+    raw = os.environ.get("EXPLICO_OCR_CACHE_DIR")
+    if not raw:
+        return None
+    root = Path(raw)
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return None
+    digest = hashlib.sha256(repr(cache_key).encode("utf-8")).hexdigest()
+    return root / f"{digest}.json"
+
+
+def _load_ocr_disk(path: Path) -> tuple[OcrRead, ...] | None:
+    try:
+        payload = json.loads(path.read_text())
+        return tuple(
+            OcrRead(
+                str(mode),
+                tuple(
+                    OcrWord(
+                        str(text),
+                        float(conf),
+                        None
+                        if box is None
+                        else (int(box[0]), int(box[1]), int(box[2]), int(box[3])),
+                    )
+                    for text, conf, box in words
+                ),
+            )
+            for mode, words in payload
+        )
+    except (OSError, ValueError, TypeError, IndexError):
+        return None
+
+
+def _store_ocr_disk(path: Path, reads: tuple[OcrRead, ...]) -> None:
+    payload = [
+        [
+            read.mode,
+            [[word.text, word.conf, list(word.box) if word.box is not None else None]
+             for word in read.words],
+        ]
+        for read in reads
+    ]  # fmt: skip
+    try:
+        fd, tmp = tempfile.mkstemp(prefix=path.stem, suffix=".tmp", dir=path.parent)
+    except OSError:
+        return
+    try:
+        with os.fdopen(fd, "w") as handle:
+            json.dump(payload, handle)
+        os.replace(tmp, path)
+    except OSError:
+        Path(tmp).unlink(missing_ok=True)
+
+
+def _mode_name(psm: str, dpi: str) -> str:
+    if dpi in _FILTERS:
+        return f"psm-{psm}-{dpi}"
+    if dpi:
+        return f"psm-{psm}-dpi-{dpi}"
+    return f"psm-{psm}"
+
+
+def _read_filtered(src: Path | None, psm: str, kind: str) -> tuple[OcrWord, ...] | None:
+    if src is None:
+        return None
+    words = _read_mode(src, psm, "")
+    if kind != "up2x" or words is None:
+        return words
+    # All gate geometry (places, locate, the ink mask) runs in base-image
+    # pixels, so scale the doubled boxes back before returning the read.
+    return tuple(
+        word if word.box is None else OcrWord(word.text, word.conf, _halve(word.box))
+        for word in words
+        if word.box is None or _halve(word.box) is not None
+    )
+
+
 def read_modes(png: Path) -> tuple[tuple[OcrRead, ...], list[str]]:
     """One OCR read per entry in READS, plus the modes that failed to read."""
-    reads: list[OcrRead] = []
-    failed: list[str] = []
-    for psm, dpi in READS:
-        if dpi in _FILTERS:
-            mode = f"psm-{psm}-{dpi}"
-        elif dpi:
-            mode = f"psm-{psm}-dpi-{dpi}"
-        else:
-            mode = f"psm-{psm}"
-        words = _read_mode(png, psm, dpi)
+    if _read_mode is not _DEFAULT_READ_MODE:
+        reads: list[OcrRead] = []
+        failed: list[str] = []
+        for psm, dpi in READS:
+            mode = _mode_name(psm, dpi)
+            words = _read_mode(png, psm, dpi)
+            if words is None:
+                failed.append(mode)
+            else:
+                reads.append(OcrRead(mode, words))
+        return tuple(reads), failed
+
+    cache_key: _OcrCacheKey | None = None
+    disk_path: Path | None = None
+    if _filtered_png is _DEFAULT_FILTERED_PNG:
+        try:
+            digest = hashlib.sha256(png.read_bytes()).hexdigest()
+        except OSError:
+            digest = ""
+        if digest:
+            cache_key = (
+                digest,
+                shutil.which("tesseract") or "",
+                shutil.which("ffmpeg") or "",
+                _cached_tesseract_version(),
+                tuple(sorted(_FILTERS.items())),
+                READS,
+            )
+            if (cached := _OCR_CACHE.get(cache_key)) is not None:
+                return cached, []
+            disk_path = _ocr_disk_path(cache_key)
+            if disk_path is not None and (cached := _load_ocr_disk(disk_path)) is not None:
+                _OCR_CACHE[cache_key] = cached
+                return cached, []
+
+    filter_kinds = tuple(dict.fromkeys(dpi for _, dpi in READS if dpi in _FILTERS))
+    filtered: dict[str, Path | None] = {}
+    workers = min(4, max(len(READS), len(filter_kinds), 1), os.cpu_count() or 1)
+    try:
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            filter_futs = {kind: pool.submit(_filtered_png, png, kind) for kind in filter_kinds}
+            mode_futs: dict[int, Future[tuple[OcrWord, ...] | None]] = {
+                idx: pool.submit(_read_mode, png, psm, dpi)
+                for idx, (psm, dpi) in enumerate(READS)
+                if dpi not in _FILTERS
+            }
+            for kind, fut in filter_futs.items():
+                filtered[kind] = fut.result()
+            for idx, (psm, dpi) in enumerate(READS):
+                if dpi in _FILTERS:
+                    mode_futs[idx] = pool.submit(_read_filtered, filtered[dpi], psm, dpi)
+            results = [mode_futs[idx].result() for idx in range(len(READS))]
+    finally:
+        for path in filtered.values():
+            if path is not None:
+                path.unlink(missing_ok=True)
+
+    reads = []
+    failed = []
+    for (psm, dpi), words in zip(READS, results, strict=True):
+        mode = _mode_name(psm, dpi)
         if words is None:
             failed.append(mode)
         else:
             reads.append(OcrRead(mode, words))
-    return tuple(reads), failed
+    result = tuple(reads)
+    if not failed and cache_key is not None:
+        _OCR_CACHE[cache_key] = result
+        if disk_path is not None:
+            _store_ocr_disk(disk_path, result)
+    return result, failed
 
 
 def gate(png: Path, br: InfographicBrief) -> GateDecision:
@@ -1659,10 +1825,63 @@ def check_relations(
 ) -> list[dict[str, Any]]:
     """For each relation, whether drawn ink joins the two node lines in separate shapes."""
     code = code_words(br)
-    allowed = allowed_words(br)
-    text = [
-        w.box for read in reads for w in read.words if w.box and _spells(w, sorted(allowed), code)
+    allowed = sorted(allowed_words(br))
+    joins = joined_words(br)
+    grounded: dict[str, bool] = {}
+
+    def is_grounded(token: str) -> bool:
+        if token not in grounded:
+            grounded[token] = token in joins or any(_match(known, token, code) for known in allowed)
+        return grounded[token]
+
+    def seen_in_reads(word: OcrWord, tokens: list[str]) -> int:
+        box = word.box
+        if box is None:
+            return 0
+        return sum(
+            1
+            for read in reads
+            if any(
+                other.box is not None
+                and other.conf >= CONF_FLOOR
+                and _same_place(box, other.box)
+                and any(token in tokens for token in tokenize(other.text))
+                for other in read.words
+            )
+        )
+
+    all_boxes: list[Box] = [
+        w.box for read in reads for w in read.words if w.box and _spells(w, allowed, code)
     ]
+    drawing: diagram.Ink | None = None
+
+    def on_connector(box: Box) -> bool:
+        nonlocal drawing
+        if drawing is None:
+            drawing = diagram.ink_mask(rgb, all_boxes)
+        left, top, width, height = box
+        rows, cols = drawing.shape
+        x0 = max(0, left // diagram.SCALE)
+        x1 = min(cols, (left + width) // diagram.SCALE + 1)
+        y0 = max(0, top // diagram.SCALE)
+        y1 = min(rows, (top + height) // diagram.SCALE + 1)
+        return bool(drawing[y0:y1, x0:x1].any())
+
+    text: list[Box] = []
+    for read in reads:
+        for word in read.words:
+            box = word.box
+            if box is None or not _spells(word, allowed, code):
+                continue
+            tokens = tokenize(word.text)
+            if all(not is_grounded(token) for token in tokens):
+                # Tesseract reads an arrowhead on a dashed connector as a lone x.
+                # Masking that box cuts the connector; skip only isolated readings
+                # that still sit on drawn ink after every OCR box is erased.
+                isolated = seen_in_reads(word, tokens) < min(STABLE_READS, len(reads))
+                if isolated and on_connector(box):
+                    continue
+            text.append(box)
     labels = diagram.label(diagram.ink_mask(rgb, text))
     found: list[dict[str, Any]] = []
     for rel in br.relations:

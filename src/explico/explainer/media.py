@@ -13,6 +13,15 @@ import numpy as np
 FPS = 30
 SAMPLE_RATE = 48_000
 AAC_FRAME = 1024
+PROCESS_TIMEOUT_BASE_SECONDS = 30.0
+PROCESS_TIMEOUT_PER_SECOND = 4.0
+
+
+def _run_media_tool(args: list[str], *, timeout: float, action: str) -> bytes:
+    try:
+        return subprocess.check_output(args, stdin=subprocess.DEVNULL, timeout=timeout)
+    except subprocess.TimeoutExpired as error:
+        raise ValueError(f"Timed out {action} after {timeout:.1f}s") from error
 
 
 def verify_media(video: Path, narration: Path, duration: float) -> None:
@@ -20,9 +29,10 @@ def verify_media(video: Path, narration: Path, duration: float) -> None:
         raise ValueError("Missing or invalid planned video duration")
     if not narration.is_file():
         raise ValueError("Missing input narration.wav")
+    timeout = PROCESS_TIMEOUT_BASE_SECONDS + duration * PROCESS_TIMEOUT_PER_SECOND
     try:
         tracks = json.loads(
-            subprocess.check_output(
+            _run_media_tool(
                 [
                     "ffprobe",
                     "-v",
@@ -33,7 +43,9 @@ def verify_media(video: Path, narration: Path, duration: float) -> None:
                     "-of",
                     "json",
                     str(video),
-                ]
+                ],
+                timeout=timeout,
+                action="inspecting video.mp4 with ffprobe",
             )
         )["streams"]
         picture = next(s for s in tracks if s["codec_type"] == "video")
@@ -52,9 +64,10 @@ def verify_media(video: Path, narration: Path, duration: float) -> None:
                 raise ValueError("Expected 48 kHz mono PCM16 narration.wav")
             original = np.frombuffer(wav.readframes(wav.getnframes()), dtype="<i2")
         decoded = np.frombuffer(
-            subprocess.check_output(
+            _run_media_tool(
                 [
                     "ffmpeg",
+                    "-nostdin",
                     "-v",
                     "error",
                     "-xerror",
@@ -69,7 +82,9 @@ def verify_media(video: Path, narration: Path, duration: float) -> None:
                     "-f",
                     "s16le",
                     "-",
-                ]
+                ],
+                timeout=timeout,
+                action="decoding audio from video.mp4 with ffmpeg",
             ),
             dtype="<i2",
         )

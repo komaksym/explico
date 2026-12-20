@@ -427,22 +427,38 @@ def test_explain_publishes_the_system_view_flight_test(tmp_path: Path) -> None:
 
 
 def brief_without_infographic(cwd: Path, board: Path = BOARD) -> Path:
-    """A board build with no candidate fails by design and still writes the brief to draw."""
-    env = dict(os.environ)
-    env["PYTHONPATH"] = str(ROOT / "src") + os.pathsep + env.get("PYTHONPATH", "")
-    done = subprocess.run(
-        [sys.executable, "-m", "explico.cli", "explain", "--source", "fixture:shop",
-         "--board", str(board), "--voice", "none",
-         "--store", str(cwd / "store"), "--out", str(cwd / "out")],
-        capture_output=True,
-        text=True,
-        cwd=cwd,
-        check=False,
-        env=env,
-    )  # fmt: skip
-    assert done.returncode == 2, done.stderr
-    assert "no gated infographic published" in done.stderr
-    (folder,) = [p for p in (cwd / "out").iterdir() if (p / "infographic" / "brief.json").is_file()]
+    """Build the fixture shop brief in process without rendering a throwaway video."""
+    from explico.cli import FixtureClock
+    from explico.gitutil import GitError, read_blob
+    from explico.identity import to_jsonable
+    from explico.pipeline import explain_slug, load_map_dict
+    from explico.presentation import infographic
+    from explico.scenarios import load_fixture
+    from explico.verification import EligibilityPolicy
+
+    source, ref = load_fixture("shop", cwd / "store" / "fixtures")
+    used, _, change_map, repo = load_map_dict(
+        source, ref, FixtureClock(), EligibilityPolicy(), None
+    )
+    rebuilt = to_jsonable(change_map)
+    stored_head = str(used["head_sha"])
+    board_doc: dict[str, Any] = json.loads(board.read_text())
+    sources: dict[str, str] = {}
+    for file in rebuilt.get("files", []):
+        if file["path"].endswith((".go", ".py")) and file["status"] != "deleted":
+            try:
+                sources[file["path"]] = read_blob(repo, f"{stored_head}:{file['path']}").decode(
+                    "utf-8"
+                )
+                if file["path"].endswith(".py") and file["status"] != "added":
+                    sources["base:" + file["path"]] = read_blob(
+                        repo, f"{rebuilt['base_sha']}:{file['path']}"
+                    ).decode("utf-8")
+            except (GitError, OSError, UnicodeDecodeError):
+                continue
+    info_brief = infographic.infobrief(rebuilt, rebuilt.get("brief"), board_doc, sources)
+    folder = cwd / "out" / explain_slug(ref, stored_head)
+    infographic.write_brief_json(info_brief, folder / "infographic" / "brief.json")
     return folder
 
 

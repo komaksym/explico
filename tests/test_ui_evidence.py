@@ -257,6 +257,15 @@ STAGE_BOX = """(sel) => {
     });
 }"""
 
+SETTLE = """() => document.fonts.ready.then(() => new Promise(done => {
+    const check = () => {
+        if (document.querySelector('.pg-ghost')) requestAnimationFrame(check);
+        else done(true);
+    };
+    check();
+})).then(() => new Promise(done =>
+    requestAnimationFrame(() => requestAnimationFrame(() => done(true)))))"""
+
 
 @pytest.mark.parametrize(
     ("sizes", "look"),
@@ -325,7 +334,7 @@ def test_a_screenshot_fills_the_frame_without_white_bars(
             pg.wait_for_function(
                 f"({probe})().length === {len(sizes)} && ({probe})().every(Boolean)"
             )
-            pg.wait_for_timeout(1200)
+            pg.evaluate(SETTLE)
             found[name] = {
                 k: pg.evaluate(STAGE_BOX, sel)
                 for k, sel in (("img", ".screens img"), ("text", ".screens .scap, .screens .ssrc"))
@@ -373,7 +382,8 @@ def test_sorting_group_titles_outrank_their_subtitles_and_fit_their_group(tmp_pa
         pg = browser.new_page(viewport={"width": 1920, "height": 1080})
         pg.goto((tmp_path / "page.html").as_uri())
         pg.locator("#strip button").nth(1).click()
-        pg.wait_for_timeout(1500)
+        pg.wait_for_selector("#scale .grp")
+        pg.evaluate(SETTLE)
         groups = pg.evaluate(
             """() => [...document.querySelectorAll('#scale .grp')].map(g => {
                 const t = g.querySelector('.gt'), s = g.querySelector('.gs');
