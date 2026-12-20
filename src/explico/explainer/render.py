@@ -9,15 +9,13 @@ import hashlib
 import json
 import math
 import os
-import queue
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
-import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Awaitable, Coroutine, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -358,6 +356,24 @@ def board_json(board: dict[str, Any]) -> str:
     return json.dumps(board).replace("</", "<\\/")
 
 
+def _audio_timeout(duration: float, clips: int = 0) -> float:
+    # Audio work scales with clip count and duration, so it must not hit a fixed total cap.
+    return max(_stall_timeout(), duration * 2.0 + clips * 0.1)
+
+
+def _run_audio_ffmpeg(command: list[str], *, duration: float, clips: int, what: str) -> None:
+    timeout = _audio_timeout(duration, clips)
+    try:
+        subprocess.run(
+            command,
+            stdin=subprocess.DEVNULL,
+            check=True,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise RenderError(f"{what} stalled and did not finish within {timeout:g}s") from error
+
+
 def mix_narration(clips: list[tuple[float, Path]], cursor: float, out: Path) -> None:
     inputs, chains = [], []
     for n, (t, wav) in enumerate(clips):
@@ -367,18 +383,24 @@ def mix_narration(clips: list[tuple[float, Path]], cursor: float, out: Path) -> 
     mix += (
         f"amix=inputs={len(clips)}:normalize=0:dropout_transition=0,apad,atrim=0:{cursor:.3f}[out]"
     )
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", *inputs, "-filter_complex", ";".join(chains + [mix]),
+    _run_audio_ffmpeg(
+        ["ffmpeg", "-nostdin", "-v", "error", "-y", *inputs,
+         "-filter_complex", ";".join(chains + [mix]),
          "-map", "[out]", "-ar", "48000", "-ac", "1", str(out)],
-        check=True,
+        duration=cursor,
+        clips=len(clips),
+        what="ffmpeg narration mix",
     )  # fmt: skip
 
 
 def silence(cursor: float, out: Path) -> None:
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=mono",
-         "-t", f"{cursor:.3f}", "-ar", "48000", "-ac", "1", str(out)],
-        check=True,
+    _run_audio_ffmpeg(
+        ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "lavfi",
+         "-i", "anullsrc=r=48000:cl=mono", "-t", f"{cursor:.3f}",
+         "-ar", "48000", "-ac", "1", str(out)],
+        duration=cursor,
+        clips=0,
+        what="ffmpeg silence",
     )  # fmt: skip
 
 
@@ -399,8 +421,34 @@ def _render_workers(total_frames: int) -> int:
     return max(1, min(count, total_frames))
 
 
+_DEFAULT_STALL_TIMEOUT = 120.0
+_DEFAULT_LOCK_TIMEOUT = 300.0
+_DEFAULT_TEARDOWN_TIMEOUT = 10.0
+
+
+def _env_seconds(name: str, default: float) -> float:
+    raw = os.environ.get(name)
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError as error:
+        raise RenderError(f"{name} must be a number of seconds, got {raw!r}") from error
+    if value <= 0 or not math.isfinite(value):
+        raise RenderError(f"{name} must be positive seconds, got {raw!r}")
+    return value
+
+
+def _stall_timeout() -> float:
+    return _env_seconds("EXPLICO_RENDER_STALL_TIMEOUT", _DEFAULT_STALL_TIMEOUT)
+
+
+def _lock_timeout() -> float:
+    return _env_seconds("EXPLICO_RENDER_LOCK_TIMEOUT", _DEFAULT_LOCK_TIMEOUT)
+
+
 @contextlib.contextmanager
-def _render_slot() -> Iterator[None]:
+def _render_slot(timeout: float | None = None) -> Iterator[None]:
     """Cap concurrent video renders under xdist to avoid Chromium/ffmpeg thrash."""
     if not os.environ.get("PYTEST_XDIST_WORKER"):
         yield
@@ -410,6 +458,8 @@ def _render_slot() -> Iterator[None]:
     except ImportError:  # pragma: no cover - Windows has no fcntl; tests skip video.
         yield
         return
+    wait = _lock_timeout() if timeout is None else timeout
+    deadline = time.monotonic() + wait
     slots = max(1, int(os.environ.get("EXPLICO_RENDER_SLOTS") or "2"))
     handles: list[Any] = []
     try:
@@ -425,13 +475,42 @@ def _render_slot() -> Iterator[None]:
                 handles.append(handle)
                 break
             if not handles:
-                time.sleep(0.05)
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise RenderError(
+                        f"no render slot became free within {wait:g}s; "
+                        "another render may be stalled"
+                    )
+                time.sleep(min(0.05, remaining))
         yield
     finally:
         for handle in handles:
             with contextlib.suppress(OSError):
                 fcntl.flock(handle, fcntl.LOCK_UN)
             handle.close()
+
+
+def _close_ffmpeg_stdin(process: asyncio.subprocess.Process) -> None:
+    stdin = process.stdin
+    if stdin is not None and not stdin.is_closing():
+        with contextlib.suppress(OSError):
+            stdin.close()
+
+
+async def _stop_ffmpeg(process: asyncio.subprocess.Process, timeout: float) -> None:
+    _close_ffmpeg_stdin(process)
+    if process.returncode is None:
+        with contextlib.suppress(OSError):
+            process.terminate()
+    if process.returncode is None:
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(process.wait(), timeout=timeout)
+    if process.returncode is None:
+        with contextlib.suppress(OSError):
+            process.kill()
+    if process.returncode is None:
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(process.wait(), timeout=timeout)
 
 
 async def _record_async(
@@ -445,27 +524,58 @@ async def _record_async(
     from playwright.async_api import TimeoutError as PlaywrightTimeout
     from playwright.async_api import async_playwright
 
-    async with async_playwright() as pw:
+    timeout = _stall_timeout()
+    teardown = min(_DEFAULT_TEARDOWN_TIMEOUT, timeout)
+
+    async def _bounded(awaitable: Awaitable[Any], what: str) -> Any:
         try:
-            browser = await pw.chromium.launch(args=CHROMIUM_ARGS)
-        except Exception as error:  # noqa: BLE001
-            raise RenderError(
-                f"Chromium cannot launch ({str(error).splitlines()[0]}). "
-                "Run `playwright install chromium`."
-            ) from error
+            return await asyncio.wait_for(awaitable, timeout=timeout)
+        except TimeoutError as error:
+            raise RenderError(f"{what} stalled (no progress for {timeout:g}s)") from error
+
+    async def _gather(awaitables: list[Coroutine[Any, Any, Any]]) -> list[Any]:
+        tasks: list[asyncio.Task[Any]] = [asyncio.create_task(item) for item in awaitables]
+        try:
+            return await asyncio.gather(*tasks)
+        except BaseException:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            raise
+
+    async with async_playwright() as pw:
+
+        async def _launch() -> Any:
+            try:
+                return await _bounded(pw.chromium.launch(args=CHROMIUM_ARGS), "Chromium launch")
+            except RenderError:
+                raise
+            except Exception as error:  # noqa: BLE001
+                raise RenderError(
+                    f"Chromium cannot launch ({str(error).splitlines()[0]}). "
+                    "Run `playwright install chromium`."
+                ) from error
+
+        browser = await _launch()
         browsers = [browser]
         try:
             errors: list[str] = []
 
             async def _open_page(target: Any, *, wait_screens: bool = False) -> Any:
-                p = await target.new_page(viewport={"width": 1920, "height": 1080})
+                p = await _bounded(
+                    target.new_page(viewport={"width": 1920, "height": 1080}),
+                    "Chromium page open",
+                )
                 p.on("pageerror", lambda e: errors.append(str(e)))
                 p.on(
                     "console",
                     lambda msg: errors.append(msg.text) if msg.type == "error" else None,
                 )
-                await p.goto(player_uri)
-                await p.wait_for_function("window.ready === true", timeout=15000)
+                await _bounded(p.goto(player_uri), "Playwright page load")
+                await _bounded(
+                    p.wait_for_function("window.ready === true", timeout=15000),
+                    "Playwright page ready",
+                )
                 if wait_screens:
                     with contextlib.suppress(PlaywrightTimeout):
                         await p.wait_for_function(
@@ -486,8 +596,9 @@ async def _record_async(
                 for s in board["scenes"]
                 if s["type"] == "diff"
             ]
-            dom_errs = await page.evaluate(
-                """(diffs) => {
+            dom_errs = await _bounded(
+                page.evaluate(
+                    """(diffs) => {
           const errs = [];
           const boxes = [...document.querySelectorAll('.diff .code')];
           if (boxes.length !== diffs.length) return [`${boxes.length} code boxes, expected ${diffs.length}`];
@@ -499,7 +610,9 @@ async def _record_async(
           });
           return errs;
         }""",
-                diffs,
+                    diffs,
+                ),
+                "Chromium DOM validation",
             )
             if dom_errs:
                 raise RenderError("DOM text mismatch:\n  " + "\n  ".join(dom_errs))
@@ -514,14 +627,22 @@ async def _record_async(
                         "[...document.querySelectorAll('.screens .sframe img')].every(i => i.dataset.fit)",
                         timeout=15000,
                     )
-                loaded = await page.evaluate(
-                    "() => [...document.querySelectorAll('.screens .sframe img')].map(function(i){return {src: i.getAttribute('src'), w: i.naturalWidth}})"
+                loaded = await _bounded(
+                    page.evaluate(
+                        "() => [...document.querySelectorAll('.screens .sframe img')].map(function(i){return {src: i.getAttribute('src'), w: i.naturalWidth}})"
+                    ),
+                    "Chromium screen check",
                 )
                 bad = [e for e in loaded if not e.get("w")]
                 if bad or len(loaded) != screens_total:
                     raise RenderError("screens images failed to load: " + repr(loaded))
 
-            warnings = list(await page.evaluate("window.lint || []"))
+            warnings = list(
+                await _bounded(
+                    page.evaluate("window.lint || []"),
+                    "Chromium lint check",
+                )
+            )
             overlaps = [w for w in warnings if "overlaps code" in w]
             if overlaps:
                 raise RenderError("callout covers code:\n  " + "\n  ".join(overlaps))
@@ -530,20 +651,32 @@ async def _record_async(
             keys.mkdir(exist_ok=True)
             for s in board["scenes"]:
                 for tag, tt in (("a", (s["start"] + s["end"]) / 2), ("b", s["end"] - 0.45)):
-                    await page.evaluate(f"seek({tt})")
-                    await page.screenshot(path=str(keys / f"{s['i']:02d}{tag}.png"))
+                    await _bounded(
+                        page.evaluate(f"seek({tt})"),
+                        f"Chromium key seek {s['i']:02d}{tag}",
+                    )
+                    await _bounded(
+                        page.screenshot(path=str(keys / f"{s['i']:02d}{tag}.png")),
+                        f"Chromium key screenshot {s['i']:02d}{tag}",
+                    )
 
             if not keys_only:
                 total = int(round(duration * FPS)) + 1
                 workers = _render_workers(total)
-                meta = await page.evaluate(BAR_GEOMETRY_JS)
+                meta = await _bounded(
+                    page.evaluate(BAR_GEOMETRY_JS),
+                    "Chromium bar geometry read",
+                )
                 width = int(meta["w"])
                 bar_y, bar_h = int(meta["y"]), int(meta["h"])
                 match = re.match(r"rgba?\((\d+),\s*(\d+),\s*(\d+)", str(meta["color"]))
                 if match is None:
                     raise RenderError(f"unexpected progress bar color: {meta['color']!r}")
                 pixel = bytes([int(match.group(i)) for i in (1, 2, 3)] + [255])
-                det = await page.evaluate(STATIC_RUNS_JS, [total, FPS])
+                det = await _bounded(
+                    page.evaluate(STATIC_RUNS_JS, [total, FPS]),
+                    "Chromium static frame scan",
+                )
                 runs = [(int(a), int(b)) for a, b in det["runs"]]
                 widths = det["widths"]
                 bar_strip = pixel * width
@@ -559,96 +692,154 @@ async def _record_async(
                 # One Chromium GPU process caps capture near 105 fps; two browser processes
                 # let the frame pool keep every worker busy without multiplying memory badly.
                 for _ in range(min(workers, 2) - 1):
-                    browsers.append(await pw.chromium.launch(args=CHROMIUM_ARGS))
-                pages = [
-                    page,
-                    *(
-                        await asyncio.gather(
-                            *(
-                                _open_page(
-                                    browsers[i % len(browsers)],
-                                    wait_screens=bool(screens_total),
-                                )
-                                for i in range(1, workers)
-                            )
+                    browsers.append(await _launch())
+                opened = await _gather(
+                    [
+                        _open_page(
+                            browsers[i % len(browsers)],
+                            wait_screens=bool(screens_total),
                         )
-                    ),
+                        for i in range(1, workers)
+                    ]
+                )
+                pages = [page, *opened]
+                sessions = [
+                    await _bounded(
+                        p.context.new_cdp_session(p),
+                        "Chromium CDP session open",
+                    )
+                    for p in pages
                 ]
-                sessions = [await p.context.new_cdp_session(p) for p in pages]
                 ov_fd, ov_path = tempfile.mkstemp(suffix=".raw")
                 try:
                     with os.fdopen(ov_fd, "wb") as handle:
                         handle.write(overlay)
                     mp4 = out / "video.mp4"
-                    ffmpeg = subprocess.Popen(
-                        ["ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-framerate", str(FPS),
-                         "-c:v", "mjpeg", "-i", "-",
-                         "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{width}x1",
-                         "-r", str(FPS), "-i", ov_path, "-i", str(narration),
-                         "-filter_complex",
-                         f"[0:v]scale=out_range=tv,format=yuv420p[b];"
-                         f"[1:v]scale={width}:{bar_h}:flags=neighbor,format=rgba[o];"
-                         f"[b][o]overlay=0:{bar_y}:format=yuv420[v]",
-                         "-map", "[v]", "-map", "2:a",
-                         "-c:v", "libx264", "-threads", "2",
-                         "-preset", os.environ.get("EXPLICO_X264_PRESET") or "veryfast",
-                         "-crf", "18", "-c:a", "aac", "-b:a", "160k",
-                         "-shortest", "-movflags", "+faststart", str(mp4)],
-                        stdin=subprocess.PIPE,
+                    ffmpeg = await asyncio.create_subprocess_exec(
+                        "ffmpeg", "-v", "error", "-y", "-f", "image2pipe", "-framerate", str(FPS),
+                        "-c:v", "mjpeg", "-i", "-",
+                        "-f", "rawvideo", "-pix_fmt", "rgba", "-s", f"{width}x1",
+                        "-r", str(FPS), "-i", ov_path, "-i", str(narration),
+                        "-filter_complex",
+                        f"[0:v]scale=out_range=tv,format=yuv420p[b];"
+                        f"[1:v]scale={width}:{bar_h}:flags=neighbor,format=rgba[o];"
+                        f"[b][o]overlay=0:{bar_y}:format=yuv420[v]",
+                        "-map", "[v]", "-map", "2:a",
+                        "-c:v", "libx264", "-threads", "2",
+                        "-preset", os.environ.get("EXPLICO_X264_PRESET") or "veryfast",
+                        "-crf", "18", "-c:a", "aac", "-b:a", "160k",
+                        "-shortest", "-movflags", "+faststart", str(mp4),
+                        stdin=asyncio.subprocess.PIPE,
                     )  # fmt: skip
                     assert ffmpeg.stdin is not None
-                    ffmpeg_in = ffmpeg.stdin
-                    frames_q: queue.Queue[tuple[bytes, int] | None] = queue.Queue(maxsize=64)
-                    write_error: list[BaseException] = []
-
-                    def _write_frames() -> None:
-                        while True:
-                            item = frames_q.get()
-                            if item is None:
-                                return
-                            if write_error:
-                                continue
-                            jpg, count = item
-                            try:
-                                for _ in range(count):
-                                    ffmpeg_in.write(jpg)
-                            except BaseException as error:
-                                write_error.append(error)
-
-                    writer = threading.Thread(target=_write_frames, daemon=True)
-                    writer.start()
+                    frames_q: asyncio.Queue[tuple[bytes, int] | None] = asyncio.Queue(maxsize=64)
 
                     async def _grab(p: Any, cdp: Any, frame: int, hide_bar: bool) -> bytes:
                         script = f"seek({frame / FPS})"
                         if hide_bar:
                             script += ";document.querySelector('.ebar').style.width = '0%'"
-                        await p.evaluate(script)
-                        shot = await cdp.send(
-                            "Page.captureScreenshot",
-                            {"format": "jpeg", "quality": 92, "optimizeForSpeed": True},
-                        )
+                        try:
+                            await asyncio.wait_for(p.evaluate(script), timeout=timeout)
+                        except TimeoutError as error:
+                            raise RenderError(
+                                f"Chromium seek stalled on frame {frame} for {timeout:g}s"
+                            ) from error
+                        try:
+                            shot = await asyncio.wait_for(
+                                cdp.send(
+                                    "Page.captureScreenshot",
+                                    {"format": "jpeg", "quality": 92, "optimizeForSpeed": True},
+                                ),
+                                timeout=timeout,
+                            )
+                        except TimeoutError as error:
+                            raise RenderError(
+                                f"Chromium capture stalled on frame {frame} for {timeout:g}s"
+                            ) from error
                         return base64.b64decode(shot["data"])
 
-                    try:
+                    async def _write_frames() -> None:
+                        stdin = ffmpeg.stdin
+                        assert stdin is not None
+                        while True:
+                            item = await frames_q.get()
+                            if item is None:
+                                return
+                            jpg, count = item
+                            for _ in range(count):
+                                if ffmpeg.returncode is not None:
+                                    if ffmpeg.returncode != 0:
+                                        raise RenderError("ffmpeg failed while encoding video.mp4")
+                                    raise RenderError(
+                                        "ffmpeg input failed: ffmpeg exited before all frames"
+                                    )
+                                try:
+                                    stdin.write(jpg)
+                                    await asyncio.wait_for(stdin.drain(), timeout=timeout)
+                                except TimeoutError as error:
+                                    raise RenderError(
+                                        f"ffmpeg input stalled for {timeout:g}s "
+                                        "without accepting frames"
+                                    ) from error
+                                except (OSError, RuntimeError) as error:
+                                    raise RenderError(f"ffmpeg input failed: {error}") from error
+
+                    async def _put_frame(item: tuple[bytes, int] | None) -> None:
+                        try:
+                            await asyncio.wait_for(frames_q.put(item), timeout=timeout)
+                        except TimeoutError as error:
+                            raise RenderError(
+                                f"render frame queue stalled for {timeout:g}s"
+                            ) from error
+
+                    async def _produce() -> None:
                         for base in range(0, len(runs), workers):
                             batch = runs[base : base + workers]
-                            frames = await asyncio.gather(
-                                *(
+                            frames = await _gather(
+                                [
                                     _grab(pages[i], sessions[i], a, b > a)
                                     for i, (a, b) in enumerate(batch)
-                                )
+                                ]
                             )
                             for (a, b), jpg in zip(batch, frames, strict=True):
-                                frames_q.put((jpg, b - a + 1))
+                                await _put_frame((jpg, b - a + 1))
+                        await _put_frame(None)
+
+                    async def _pipeline() -> None:
+                        producer = asyncio.create_task(_produce())
+                        writer = asyncio.create_task(_write_frames())
+                        try:
+                            done, _ = await asyncio.wait(
+                                {producer, writer}, return_when=asyncio.FIRST_EXCEPTION
+                            )
+                            for task in done:
+                                if task.cancelled():
+                                    continue
+                                error = task.exception()
+                                if error is not None:
+                                    raise error
+                            await producer
+                            await writer
+                        except BaseException:
+                            for task in (producer, writer):
+                                task.cancel()
+                            await asyncio.gather(producer, writer, return_exceptions=True)
+                            raise
+
+                    try:
+                        await _pipeline()
+                        _close_ffmpeg_stdin(ffmpeg)
+                        try:
+                            returncode = await asyncio.wait_for(ffmpeg.wait(), timeout=timeout)
+                        except TimeoutError as error:
+                            raise RenderError(
+                                f"ffmpeg stalled finishing video.mp4 after {timeout:g}s"
+                            ) from error
+                        if returncode != 0:
+                            raise RenderError("ffmpeg failed while encoding video.mp4")
                     finally:
-                        frames_q.put(None)
-                        writer.join()
-                        with contextlib.suppress(OSError):
-                            ffmpeg_in.close()
-                    if ffmpeg.wait() != 0:
-                        raise RenderError("ffmpeg failed while encoding video.mp4")
-                    if write_error:
-                        raise RenderError(f"ffmpeg input failed: {write_error[0]}")
+                        if ffmpeg.returncode is None:
+                            await _stop_ffmpeg(ffmpeg, teardown)
                 finally:
                     with contextlib.suppress(OSError):
                         os.unlink(ov_path)
@@ -658,7 +849,8 @@ async def _record_async(
             return warnings
         finally:
             for target in browsers:
-                await target.close()
+                with contextlib.suppress(Exception):
+                    await asyncio.wait_for(target.close(), timeout=teardown)
 
 
 def _render_cache_root() -> Path | None:
@@ -671,14 +863,27 @@ def _render_cache_root() -> Path | None:
 
 
 @contextlib.contextmanager
-def _cache_lock(path: Path) -> Iterator[None]:
+def _cache_lock(path: Path, timeout: float | None = None) -> Iterator[None]:
     try:
         import fcntl
     except ImportError:  # pragma: no cover - Windows has no fcntl; tests skip video.
         yield
         return
+    wait = _lock_timeout() if timeout is None else timeout
+    deadline = time.monotonic() + wait
     with path.open("a") as handle:
-        fcntl.flock(handle, fcntl.LOCK_EX)
+        while True:
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise RenderError(
+                        f"render cache lock {path.name} stayed busy for {wait:g}s; "
+                        "another render may be stalled"
+                    ) from None
+                time.sleep(min(0.05, remaining))
         try:
             yield
         finally:
