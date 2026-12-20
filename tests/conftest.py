@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import atexit
 import contextlib
 import os
@@ -7,7 +8,7 @@ import shutil
 import sys
 import tempfile
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -62,6 +63,17 @@ def make_source(tmp_path: Path) -> Callable[[str], tuple[FixtureSource, PrRef]]:
 _shared_state: dict[str, Any] = {}
 
 
+@contextlib.contextmanager
+def _playwright_running_loop(loop: Any) -> Iterator[None]:
+    events = asyncio.events
+    previous = events._get_running_loop()
+    events._set_running_loop(loop)
+    try:
+        yield
+    finally:
+        events._set_running_loop(previous)
+
+
 def _shared_browser() -> Any:
     if "browser" not in _shared_state:
         pytest.importorskip("playwright.sync_api")
@@ -72,38 +84,46 @@ def _shared_browser() -> Any:
             sync_api = importlib.import_module("playwright.sync_api")
             real_sync_playwright = sync_api.sync_playwright
 
-        pw = real_sync_playwright().start()
-        metal = (
-            [
-                "--use-gl=angle",
-                "--use-angle=metal",
-                "--enable-gpu-rasterization",
-                "--ignore-gpu-blocklist",
-            ]
-            if sys.platform == "darwin"
-            else []
-        )
+        events = asyncio.events
+        previous = events._get_running_loop()
         try:
-            browser = pw.chromium.launch(args=["--mute-audio", *metal])
-        except Exception as error:  # noqa: BLE001
-            pw.stop()
-            raise RuntimeError(
-                f"Chromium cannot launch here: {str(error).splitlines()[0]}"
-            ) from error
-        _shared_state["pw"] = pw
-        _shared_state["browser"] = browser
+            pw = real_sync_playwright().start()
+            metal = (
+                [
+                    "--use-gl=angle",
+                    "--use-angle=metal",
+                    "--enable-gpu-rasterization",
+                    "--ignore-gpu-blocklist",
+                ]
+                if sys.platform == "darwin"
+                else []
+            )
+            try:
+                browser = pw.chromium.launch(args=["--mute-audio", *metal])
+            except Exception as error:  # noqa: BLE001
+                pw.stop()
+                raise RuntimeError(
+                    f"Chromium cannot launch here: {str(error).splitlines()[0]}"
+                ) from error
+            _shared_state["pw"] = pw
+            _shared_state["browser"] = browser
+        finally:
+            events._set_running_loop(previous)
     return _shared_state["browser"]
 
 
 def _stop_shared_browser() -> None:
     browser = _shared_state.pop("browser", None)
     pw = _shared_state.pop("pw", None)
-    if browser is not None:
-        with contextlib.suppress(Exception):
-            browser.close()
-    if pw is not None:
-        with contextlib.suppress(Exception):
-            pw.stop()
+    loop = getattr(getattr(pw, "_impl_obj", None), "_loop", None)
+    guard = _playwright_running_loop(loop) if loop is not None else contextlib.nullcontext()
+    with guard:
+        if browser is not None:
+            with contextlib.suppress(Exception):
+                browser.close()
+        if pw is not None:
+            with contextlib.suppress(Exception):
+                pw.stop()
 
 
 atexit.register(_stop_shared_browser)
@@ -158,13 +178,18 @@ class _DriverProxy:
 class _SyncPlaywrightProxy:
     def __init__(self) -> None:
         self._proxies: list[_BrowserProxy] = []
+        self._previous_running_loop: Any = None
 
     def __enter__(self) -> _DriverProxy:
+        self._previous_running_loop = asyncio.events._get_running_loop()
         return _DriverProxy(self._proxies)
 
     def __exit__(self, *exc: object) -> None:
-        for proxy in self._proxies:
-            proxy.close()
+        try:
+            for proxy in self._proxies:
+                proxy.close()
+        finally:
+            asyncio.events._set_running_loop(self._previous_running_loop)
 
 
 def _patch_playwright() -> None:
@@ -183,29 +208,46 @@ def _patch_playwright() -> None:
     module: Any = sync_api
     _shared_state["real_sync_playwright"] = module.sync_playwright
     module.sync_playwright = shared_sync_playwright
-    _patch_asyncio_run()
+    _isolate_sync_playwright_loop()
     _shared_state["patched"] = True
 
 
-def _patch_asyncio_run() -> None:
-    import asyncio
+def _isolate_sync_playwright_loop() -> None:
+    # Playwright's sync API runs its own asyncio loop in a greenlet and marks
+    # that loop as running after every call. Pin the loop only inside those
+    # Playwright call boundaries so asyncio.run keeps its real semantics in
+    # test and production code.
+    from playwright._impl import _disposable, _sync_base, _waiter
 
-    events = asyncio.events
-    get_running_loop = events._get_running_loop
-    set_running_loop = events._set_running_loop
-    real_run = asyncio.run
+    real_sync = _sync_base.SyncBase._sync
 
-    def run_with_sync_playwright(coro: Any, *, debug: Any = None, loop_factory: Any = None) -> Any:
-        running = get_running_loop()
-        if running is None:
-            return real_run(coro, debug=debug, loop_factory=loop_factory)
-        set_running_loop(None)
-        try:
-            return real_run(coro, debug=debug, loop_factory=loop_factory)
-        finally:
-            set_running_loop(running)
+    def sync_with_isolated_loop(self: Any, coro: Any) -> Any:
+        with _playwright_running_loop(self._loop):
+            return real_sync(self, coro)
 
-    asyncio.run = run_with_sync_playwright  # type: ignore[assignment]
+    real_disposable_sync = _disposable.DisposableStub._sync
+
+    def disposable_sync_with_isolated_loop(self: Any, coro: Any) -> Any:
+        with _playwright_running_loop(self._loop):
+            return real_disposable_sync(self, coro)
+
+    real_event_value = _sync_base.EventInfo.value.fget  # type: ignore[attr-defined]
+
+    def event_value_with_isolated_loop(self: Any) -> Any:
+        assert real_event_value is not None
+        with _playwright_running_loop(self._sync_base._loop):
+            return real_event_value(self)
+
+    real_waiter_init = _waiter.Waiter.__init__
+
+    def waiter_init_with_isolated_loop(self: Any, channel_owner: Any, event: str) -> None:
+        with _playwright_running_loop(channel_owner._loop):
+            real_waiter_init(self, channel_owner, event)
+
+    _sync_base.SyncBase._sync = sync_with_isolated_loop  # type: ignore[method-assign]
+    _disposable.DisposableStub._sync = disposable_sync_with_isolated_loop  # type: ignore[method-assign]
+    _sync_base.EventInfo.value = property(event_value_with_isolated_loop)  # type: ignore[assignment]
+    _waiter.Waiter.__init__ = waiter_init_with_isolated_loop  # type: ignore[method-assign]
 
 
 def pytest_configure(config: pytest.Config) -> None:

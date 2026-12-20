@@ -14,18 +14,33 @@ def load_toml(path: Path) -> dict[str, Any]:
     return tomllib.loads(path.read_text())
 
 
+def requirement_name(item: object) -> str:
+    if not isinstance(item, str):
+        return ""
+    for separator in ("[", "<", ">", "=", "!", "~", ";", " ", "@"):
+        item = item.split(separator, 1)[0]
+    return item.strip().lower()
+
+
 def test_coverage_is_a_development_dependency_with_product_wide_settings() -> None:
     project = load_toml(ROOT / "pyproject.toml")
     dev = project["dependency-groups"]["dev"]
     assert any(isinstance(item, str) and item.startswith("coverage[toml]") for item in dev), (
         "coverage[toml] must remain development-only"
     )
-    assert any(isinstance(item, str) and item.startswith("pytest-cov") for item in dev), (
-        "pytest-cov must remain development-only"
-    )
-    assert any(isinstance(item, str) and item.startswith("pytest-xdist") for item in dev), (
-        "pytest-xdist must remain development-only"
-    )
+    runtime = {requirement_name(item) for item in project["project"]["dependencies"]}
+    optional = {
+        extra: {requirement_name(item) for item in items}
+        for extra, items in project["project"]["optional-dependencies"].items()
+    }
+    for package in ("pytest-cov", "pytest-xdist"):
+        assert package in {requirement_name(item) for item in dev}, (
+            f"{package} must remain development-only"
+        )
+        assert package not in runtime, f"{package} must not be a runtime dependency"
+        assert all(package not in names for names in optional.values()), (
+            f"{package} must not be an optional dependency"
+        )
     assert project["tool"]["coverage"]["run"] == {
         "source": ["src/explico"],
         "relative_files": True,
