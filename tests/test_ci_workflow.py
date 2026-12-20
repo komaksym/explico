@@ -91,6 +91,18 @@ def test_ci_workflow_has_permissions_timeout_evidence() -> None:
     assert "upload-artifact" in text, "workflow must upload verify logs as evidence"
 
 
+def test_ci_workflow_bounds_each_job_with_ubuntu_timeout() -> None:
+    text = read_workflow()
+    ci = text.split("\n  ci:", 1)[1].split("\n  app-states:", 1)[0]
+    app_states = text.split("\n  app-states:", 1)[1].split("\n  gate:", 1)[0]
+    gate = text.split("\n  gate:", 1)[1]
+    assert "\n    timeout-minutes: 20\n" in ci, (
+        "ci must keep about 2x headroom over the optimized Ubuntu release-verification job"
+    )
+    assert "\n    timeout-minutes: 15\n" in app_states
+    assert "\n    timeout-minutes: 5\n" in gate
+
+
 def test_ci_runner_supports_zero_skip_ocr_checks() -> None:
     ci_job = read_workflow().split("\n  ci:", 1)[1].split("\n  app-states:", 1)[0]
     assert "runs-on: ubuntu-latest" in ci_job, (
