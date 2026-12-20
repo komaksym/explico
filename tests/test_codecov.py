@@ -38,7 +38,10 @@ def test_release_verifier_uses_its_existing_pytest_run_for_one_coverage_report()
     run = '-m pytest --cov --cov-report="xml:$proof/coverage.xml" "${pytest_args[@]}"'
     assert script.count(run) == 1, "reuse one full release suite under coverage"
     assert script.count("--cov-report=") == 1, "write one report for this isolated run"
-    assert 'pytest_args=(-q -n auto --dist worksteal "--junitxml=$proof/tests.xml")' in script
+    assert (
+        "pytest_args=(-v -n auto --dist worksteal -o faulthandler_timeout=300 "
+        '"--junitxml=$proof/tests.xml")' in script
+    )
     assert 'pytest_args+=(-m "not needs_recognizer")' in script
     assert " pytest -q " not in script, "run both selections under coverage"
     assert run in script
