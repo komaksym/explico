@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-import explico.explainer.jointest as jointest
+import xplico.explainer.jointest as jointest
 
 DATA = Path(__file__).resolve().parent / "data" / "explainer"
 SYN_MAP = str(DATA / "jointest" / "synthetic_map.json")

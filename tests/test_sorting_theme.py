@@ -6,9 +6,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from explico.cli import build_parser
-from explico.explainer.themes import LOOKS, look
-from explico.tones import SORTING, TONES, key_pairs
+from xplico.cli import build_parser
+from xplico.explainer.themes import LOOKS, look
+from xplico.tones import SORTING, TONES, key_pairs
 
 
 def _sorting_board() -> tuple[dict[str, Any], dict[str, Any]]:
@@ -131,9 +131,9 @@ def _sorting_board() -> tuple[dict[str, Any], dict[str, Any]]:
 def test_authored_diagram_routes_and_copies_only_selected_blocks(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board = _sorting_board()
     scene = board["scenes"][1]
@@ -197,7 +197,7 @@ def test_sorting_look_registered_and_accepted_by_cli() -> None:
     assert theme.ink == "sorting"
     assert theme.color_scheme == "dark"
     css = theme.css()
-    assert "--explico-look: sorting" in css
+    assert "--xplico-look: sorting" in css
     assert "#000000" in css
 
     pairs = key_pairs("sorting")
@@ -218,10 +218,10 @@ def test_sorting_look_registered_and_accepted_by_cli() -> None:
 def test_sorting_renders_geometric_primitives_and_seek_safe_tokens(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board = _sorting_board()
     facts = verify_board(board, m)
@@ -298,10 +298,10 @@ def test_sorting_renders_geometric_primitives_and_seek_safe_tokens(tmp_path: Pat
 def test_system_view_uses_short_labels_and_keeps_interactive_sources(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board = _sorting_board()
     scene = board["scenes"][1]
@@ -330,9 +330,9 @@ def test_system_view_uses_short_labels_and_keeps_interactive_sources(tmp_path: P
 def test_dark_look_remains_unchanged_without_sorting_svg_layer(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board = _sorting_board()
     facts = verify_board(board, m)
@@ -359,23 +359,23 @@ def test_sorting_look_recorded_in_board_json_roundtrip(tmp_path: Path) -> None:
     map_path = tmp_path / "map.json"
     board_path.write_text(json.dumps(board))
     map_path.write_text(json.dumps(m))
-    from explico.explainer.render import render_board
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.render import render_board
+    from xplico.explainer.voice import NoneBackend
 
     rendered = render_board(
         board_path, map_path, tmp_path / "out", NoneBackend(), look_name="sorting"
     )
     assert rendered.duration > 0
-    assert "--explico-look: sorting" in (tmp_path / "out" / "player.html").read_text()
+    assert "--xplico-look: sorting" in (tmp_path / "out" / "player.html").read_text()
 
 
 def test_sorting_kinetic_motion_and_label_clearance_are_seek_safe(tmp_path: Path) -> None:
     """Verify draw-on, spotlight, 3-token stream, port pulse, emblem spin, bin drop, and label clearance."""
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board = _sorting_board()
     facts = verify_board(board, m)
@@ -509,9 +509,9 @@ def _render_group_shapes(
 ) -> dict[str, str]:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, base_board = _sorting_board()
     board = {
@@ -667,9 +667,9 @@ def test_sorting_graph_nodes_classify_gate_and_bin_shapes(tmp_path: Path) -> Non
     """MAKERS.graph passes {title, shape} to sortShapeOf so gate/bin nodes don't collapse to node."""
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, _ = _sorting_board()
     m["symbols"] = [

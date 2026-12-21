@@ -1,17 +1,17 @@
-# Contributing to explico
+# Contributing to xplico
 
-Thank you for your interest in contributing to `explico`!
+Thank you for your interest in contributing to `xplico`!
 
 ## Development Setup
 
-`explico` uses Python 3.12+ and [`uv`](https://docs.astral.sh/uv/) for dependency management.
+`xplico` uses Python 3.12+ and [`uv`](https://docs.astral.sh/uv/) for dependency management.
 
 ```sh
-git clone https://github.com/komaksym/explico.git
-cd explico
+git clone https://github.com/komaksym/xplico.git
+cd xplico
 uv sync --extra video
 uv run playwright install chromium
-uv run explico doctor
+uv run xplico doctor
 ```
 
 Make sure `git`, `ffmpeg`, `ffprobe`, and `tesseract` are installed and available on `PATH` if you work on video rendering or the infographic gate. For optional Kokoro voice development (Python 3.12 only), see [docs/architecture.md](docs/architecture.md#voice-setup-and-downloads).

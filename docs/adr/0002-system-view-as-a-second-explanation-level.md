@@ -14,5 +14,5 @@ We chose this after a three-candidate arena on swarm-deploy/swarm-deploy#116. Th
 ## Consequences
 
 - Two levels now share one board check. The check still reports changed-line coverage, which reads as 0 for a System View. The page reports cited files instead.
-- A System View board can select a scene for the `storyboard-flow` infographic brief. The gate checks the cited parts and directed arrows from that scene before `explico explain` publishes the infographic.
+- A System View board can select a scene for the `storyboard-flow` infographic brief. The gate checks the cited parts and directed arrows from that scene before `xplico explain` publishes the infographic.
 - The renderer draws straight arrows and flat groups. System maps with nested packages or crossing paths need arrow routing and nested groups.

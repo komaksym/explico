@@ -2,7 +2,7 @@
 
 ## Summary
 
-The evaluation answers one question: does explico help a person understand a pull request, without telling them anything false? Agents run 90% of it. The user does one 30-minute session and spot-checks the agent graders.
+The evaluation answers one question: does xplico help a person understand a pull request, without telling them anything false? Agents run 90% of it. The user does one 30-minute session and spot-checks the agent graders.
 
 The test set is the 12 open pull requests of `komaksym/linkedin-mdp`, a public repo that the user owns (`eval/corpus/linkedin_mdp_open.json`). They run from 204 to 8,081 added lines: 4 small, 6 medium and 2 large. The 28 public agent-written PRs in `eval/corpus/public_agent_prs.json` check the computed map and diagram only.
 
@@ -45,7 +45,7 @@ Every gate is a script in `scripts/eval/`. Each one prints PASS or FAIL per PR a
 2. **Join.** For every diff scene, each row's tokens join to the diff line (`jointest.py`).
 3. **DOM text.** In the rendered page, each diff row's text equals the row text.
 4. **Layout.** The engine's layout lint reports no warnings.
-5. **Diagram.** Every edge in the `comment.md` Mermaid block exists in `map.json` with the same status, and the diagram has no more than 12 nodes. The syntax check renders the block with a pinned Mermaid build in headless Chromium. Mermaid is a download, so ask the user before you add it. Until then, a grammar test checks the subset that explico writes.
+5. **Diagram.** Every edge in the `comment.md` Mermaid block exists in `map.json` with the same status, and the diagram has no more than 12 nodes. The syntax check renders the block with a pinned Mermaid build in headless Chromium. Mermaid is a download, so ask the user before you add it. Until then, a grammar test checks the subset that xplico writes.
 6. **Card facts.** Every number on the card equals the number computed by the stat definitions in `PLAN.md` Stage 5, from `map.json` and the brief. Check it from the card's HTML before the screenshot, and with OCR at 800 px after it.
 7. **Doc links.** Every receipt link in `doc.html` points at `https://github.com/<repo>/blob/<sha>/<path>#L<n>` with the head or base sha. The text of that line in the git cache contains the receipt's `match` text.
 8. **Video file.** Use ffprobe to check 1920x1080 at 30 fps, and ffmpeg `volumedetect` to check that audio exists (unless the voice is `none`). Length is 45 to 80 s, or up to 90 s for large PRs. The skill tells the writer to aim for 60 s. The prototype mdp17b render is 75.4 s (measured).
@@ -65,7 +65,7 @@ The metric is confirmed false statements per PR. The target is 0. Fix each one a
 
 ### Questions
 
-Write the questions before any scored output exists (decision D20). For each PR, one writer agent (opus, high effort) reads the PR description, the diff and the head code from git. It never sees a explico output. It writes `eval/questions/pr<N>.json` with 8 questions from this template:
+Write the questions before any scored output exists (decision D20). For each PR, one writer agent (opus, high effort) reads the PR description, the diff and the head code from git. It never sees a xplico output. It writes `eval/questions/pr<N>.json` with 8 questions from this template:
 
 | id | Asks | Answer type |
 |---|---|---|
@@ -117,7 +117,7 @@ It leaves free-text verdicts as `NEEDS_HUMAN` until an independent grader suppli
 JSON booleans and leading `True` or `False` tokens with reasons are accepted.
 `CANNOT TELL` with a reason remains an abstention.
 
-`wrong` is the worst result. A wrong answer from C1 to C5 means a explico output misled the reader. Count it on its own as **misleading answers**. The target is 0. Trace each one to the output that caused it.
+`wrong` is the worst result. A wrong answer from C1 to C5 means a xplico output misled the reader. Count it on its own as **misleading answers**. The target is 0. Trace each one to the output that caused it.
 
 ### Targets
 
@@ -180,5 +180,5 @@ The MVP passes when all of these hold:
 - the judge check is valid, and there are 0 confirmed false statements;
 - every comprehension target is met, with 0 misleading answers;
 - OCR at 800 px is 31/31;
-- in the human session, the user would put explico on at least 2 of the 3 PRs;
+- in the human session, the user would put xplico on at least 2 of the 3 PRs;
 - grader agreement is at least 8/10.

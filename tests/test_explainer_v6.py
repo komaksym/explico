@@ -78,7 +78,7 @@ def _tiny() -> tuple[dict[str, Any], dict[str, Any]]:
 
 
 def test_group_without_caption_fails() -> None:
-    from explico.explainer.check import verify_board
+    from xplico.explainer.check import verify_board
 
     m, board = _tiny()
     del board["scenes"][1]["groups"][0]["sub"]
@@ -88,7 +88,7 @@ def test_group_without_caption_fails() -> None:
 
 
 def test_slot_without_fill_label_fails() -> None:
-    from explico.explainer.check import verify_board
+    from xplico.explainer.check import verify_board
 
     m, board = _tiny()
     board["scenes"][1]["groups"][1]["items"][0] = {
@@ -104,7 +104,7 @@ def test_slot_without_fill_label_fails() -> None:
 
 
 def test_count_label_must_match_drawn() -> None:
-    from explico.explainer.check import verify_board
+    from xplico.explainer.check import verify_board
 
     m, board = _tiny()
     s = board["scenes"][1]
@@ -124,7 +124,7 @@ def test_count_label_must_match_drawn() -> None:
 
 
 def test_identifier_speaks_as_one_unit_without_pause() -> None:
-    from explico.explainer.speech import say_token
+    from xplico.explainer.speech import say_token
 
     assert say_token("match_names") == "match names"
     assert say_token("trace_first_dm") == "trace first dm"
@@ -137,7 +137,7 @@ def test_identifier_speaks_as_one_unit_without_pause() -> None:
 
 
 def test_identifier_gap_check_uses_word_timestamps() -> None:
-    from explico.explainer.listen import IDENT_GAP_MAX, check_identifier_gaps
+    from xplico.explainer.listen import IDENT_GAP_MAX, check_identifier_gaps
 
     assert abs(IDENT_GAP_MAX - 0.15) < 1e-9
     board = {"scenes": [{"say": ["Check match_names now"]}]}
@@ -201,9 +201,9 @@ def _diff_board(
 
 def test_callout_leaves_code_uncovered_v5a_v5b(tmp_path: Path) -> None:
     pw = pytest.importorskip("playwright.sync_api")
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board, _, ln = _diff_board()
     assert len(ln["text"]) >= 40, "need a long line to replay v5-a line 36 / v5-b line 84"
@@ -236,10 +236,10 @@ def test_callout_leaves_code_uncovered_v5a_v5b(tmp_path: Path) -> None:
 
 def test_outro_review_tip_card(tmp_path: Path) -> None:
     pw = pytest.importorskip("playwright.sync_api")
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m = json.loads((DATA / "maps" / "pr12.json").read_text())
     f = next(f for f in m["files"] if f["hunks"] and f["path"].startswith("src/"))
@@ -304,7 +304,7 @@ def test_outro_review_tip_card(tmp_path: Path) -> None:
 
 def test_hunk_drawer_overlays_and_returns_focus(tmp_path: Path) -> None:
     pw = pytest.importorskip("playwright.sync_api")
-    from explico.explainer.page import render_page
+    from xplico.explainer.page import render_page
 
     m = json.loads((DATA / "maps" / "pr12.json").read_text())
     f = next(f for f in m["files"] if f["hunks"] and f["path"].startswith("src/"))
@@ -322,9 +322,9 @@ def test_hunk_drawer_overlays_and_returns_focus(tmp_path: Path) -> None:
             },
         ]
     }
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render as _render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render as _render
+    from xplico.explainer.voice import NoneBackend
 
     facts = verify_board(board, m)
     _render(board, m, facts, tmp_path / "r", NoneBackend(), None, keys_only=True)

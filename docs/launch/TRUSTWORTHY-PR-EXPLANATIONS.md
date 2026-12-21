@@ -7,7 +7,7 @@ Public release, license, package name, push and PR creation remain separate deci
 
 ![Three fixed-revision PR cases, machine checks and the user's acceptance boundary](assets/trustworthy-pr-review.png)
 
-Each PR has its own base and head pair. That pair matches between its original diff and its Explico outputs.
+Each PR has its own base and head pair. That pair matches between its original diff and its Xplico outputs.
 The figure describes the retained inputs and verification. Human review uses the normal GitHub PR page as its baseline.
 
 ## What changed
@@ -112,7 +112,7 @@ The corrected source passed all 15 cases in 6.17 seconds.
 | D23 | Cards and video outro lines render code names consistently. |
 | D24 | Card and comment headlines use `show` text from a sentence with separate speech spelling. |
 
-The Python caption rule lives in `src/explico/captions.py`. The browser parity test guards its JavaScript counterpart.
+The Python caption rule lives in `src/xplico/captions.py`. The browser parity test guards its JavaScript counterpart.
 Proof is in `regressions/inspection-d18-d24-{red,green}.log`, `artifacts/e2e/caption-headlines` and `artifacts/e2e/caption-parity`.
 The parent viewed both card captures, the outro, all three caption captures and the document scene.
 
@@ -128,7 +128,7 @@ scripts/verify-release.sh passed at 548d8ab from an empty uv cache. The proof is
 - pytest ran 812 tests with 0 failures, 0 errors and 0 skips in 334.57 s.
 - uv filled the empty cache. sync.log has 12 download lines.
 - The installed wheel rendered the offline example outside the source checkout. The video is 1920x1080 and 41.008 s long. The browser checks logged no errors.
-- explico doctor found Python 3.12.7, ffmpeg, Chromium and say. Kokoro is not installed.
+- xplico doctor found Python 3.12.7, ffmpeg, Chromium and say. Kokoro is not installed.
 - source-archive-compare.json confirms 237 source, test, script and build-metadata paths match 548d8ab without mismatches.
 
 After that verification, two redundant comments were removed from test_doc_adds_no_new_claims.
@@ -138,8 +138,8 @@ The older b880513 proof remains historical evidence. The final acceptance packag
 Run the same check from the repository root:
 
 ```bash
-EXPLICO_FRESH_CACHE=$(mktemp -d /private/tmp/explico-trust-cold-XXXXXX)
-PLAYWRIGHT_BROWSERS_PATH=/Users/koval/dev/explico/artifacts/release/browser-cache UV_CACHE_DIR="$EXPLICO_FRESH_CACHE" bash scripts/verify-release.sh
+XPLICO_FRESH_CACHE=$(mktemp -d /private/tmp/xplico-trust-cold-XXXXXX)
+PLAYWRIGHT_BROWSERS_PATH=/Users/koval/dev/xplico/artifacts/release/browser-cache UV_CACHE_DIR="$XPLICO_FRESH_CACHE" bash scripts/verify-release.sh
 ```
 
 ## Step 1 verification
@@ -153,7 +153,7 @@ Proof is source-archive-compare.json in the release run.
 The voice extra installed from the empty package cache. The installed wheel passed the browser and Kokoro smoke checks outside the source checkout.
 Doctor reports Kokoro, Chromium and ffmpeg available. The smoke video has an audio stream and run.json records Kokoro.
 
-Explico freezes each candidate PNG before OCR. Publication uses those same bytes and their SHA-256 hash.
+Xplico freezes each candidate PNG before OCR. Publication uses those same bytes and their SHA-256 hash.
 All four Tesseract readings must succeed. Code tokens and numbers use exact matching.
 The gate records missing text and invented words together. Tool failures keep the card fallback.
 Two real CLI cases reproduce binary Tesseract output. Both now produce tool records without aborting the explanation.
@@ -172,7 +172,7 @@ The comment pass removed 20 narrative blocks. Five public contracts and the MIT 
 
 ## Current acceptance build
 
-The three Explico packages were rebuilt from the verified wheel, with Kokoro and one baoyu infographic each.
+The three Xplico packages were rebuilt from the verified wheel, with Kokoro and one baoyu infographic each.
 The original diffs and captured base/head pairs stay fixed.
 Read-only GitHub checks on 2026-10-10 confirm that all three current PR pages still have those revisions and counts.
 Proof is acceptance/github-current-step1.json. A pinned commit does not freeze the GitHub page.
@@ -219,13 +219,13 @@ The three packets are exposed practice and acceptance material, excluded from th
 GitHub code view and the retained raw diff are optional fact-check evidence during artifact acceptance.
 
 For the separate matched PR evaluation, review two similar, distinct unseen PRs once each.
-Assign one PR to GitHub plus Coldtea PR Lens CI and the other to GitHub plus Explico.
+Assign one PR to GitHub plus Coldtea PR Lens CI and the other to GitHub plus Xplico.
 Randomize assignment and reading order. Freeze equivalent questions and their answer key before viewing.
-A same-PR reread cannot isolate Explico's contribution because prior reading teaches the change.
+A same-PR reread cannot isolate Xplico's contribution because prior reading teaches the change.
 Reconcile and freeze the study size, questions, timing rules, and requested comparison arms before any scored run.
 The corrected hub does not start that study. See [Review hub methods](ACCEPTANCE-WORKSHEET-TEMPLATE.md).
 
-Each case keeps the original diff, its numstat, the provenance and the five Explico outputs for one base and head pair.
+Each case keeps the original diff, its numstat, the provenance and the five Xplico outputs for one base and head pair.
 The 548d8ab wheel built every output. Chromium opened each map, drawer, walkthrough and card, and played each video.
 The installed-package verifier compares original diffs, per-file counts and quoted code with the pinned Git objects.
 It also checks input and output hashes, board identity, provider revisions and retained merge evidence.

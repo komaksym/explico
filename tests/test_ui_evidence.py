@@ -25,7 +25,7 @@ PNG = base64.b64decode(
     ],
 )
 def test_copy_shots_rejects_non_raster_evidence(tmp_path: Path, name: str, data: bytes) -> None:
-    from explico.explainer.evidence import copy_shots
+    from xplico.explainer.evidence import copy_shots
 
     prepared = tmp_path / "prepared"
     (prepared / "evidence").mkdir(parents=True)
@@ -44,7 +44,7 @@ def test_copy_shots_rejects_non_raster_evidence(tmp_path: Path, name: str, data:
 
 def test_game_screens_and_stylesheets_count_as_ui() -> None:
     """Tuxemon #3610 changed only tuxemon/states/input.py, its player name screen."""
-    from explico.explainer.evidence import is_ui_path
+    from xplico.explainer.evidence import is_ui_path
 
     for path in (
         "tuxemon/states/input.py",
@@ -69,7 +69,7 @@ def test_game_screens_and_stylesheets_count_as_ui() -> None:
 def test_check_rejects_unknown_screens_path_and_missing_screens() -> None:
     import pytest
 
-    from explico.explainer.check import verify_board
+    from xplico.explainer.check import verify_board
 
     m = json.loads(
         (Path(__file__).resolve().parents[1] / "tests/data/explainer/maps/pr12.json").read_text()
@@ -129,11 +129,11 @@ def test_before_and_after_shots_load_on_the_page_and_in_the_video_player(tmp_pat
     """The real pipeline: verify, render (player), render_page; both images load in both."""
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
     from test_explainer_page import _change
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board, _ = _change()
     prepared = tmp_path / "prepared"
@@ -207,8 +207,8 @@ def test_before_and_after_shots_load_on_the_page_and_in_the_video_player(tmp_pat
 
 def test_board_check_cli_reads_evidence_beside_the_map(tmp_path: Path, capsys: Any) -> None:
     """A board that drops the screens scene passes without evidence and fails with it."""
-    from explico.cli import main
     from test_explainer_page import _change
+    from xplico.cli import main
 
     m, board, _ = _change()
     (tmp_path / "map.json").write_text(json.dumps(m))
@@ -278,11 +278,11 @@ def test_a_screenshot_fills_the_frame_without_white_bars(
     1640 x 600 white box, with wide white bars on both sides."""
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
     from test_explainer_page import _change
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board, _ = _change()
     prepared = tmp_path / "prepared"
@@ -366,11 +366,11 @@ def test_sorting_group_titles_outrank_their_subtitles_and_fit_their_group(tmp_pa
     """Group titles outrank their subtitles, read clearly on the dark canvas, and fit their group."""
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
     from test_explainer_page import _groups_change
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board, _ = _groups_change()
     board["scenes"][1]["groups"][0]["title"] = "Panel two with a long group title"
@@ -418,11 +418,11 @@ def test_an_archived_before_shot_names_its_own_source(tmp_path: Path) -> None:
     archive.org copy of pypi.org. The source line must name the archive, never only "PR description"."""
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
     from test_explainer_page import _change
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board, _ = _change()
     prepared = tmp_path / "prepared"

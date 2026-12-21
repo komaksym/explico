@@ -15,8 +15,8 @@ from typing import Any
 
 import pytest
 
-from explico.explainer import media
-from explico.explainer.media import FPS, SAMPLE_RATE, verify_media
+from xplico.explainer import media
+from xplico.explainer.media import FPS, SAMPLE_RATE, verify_media
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -158,7 +158,7 @@ def test_verify_media_runs_tools_noninteractively_even_with_open_stdin(
     video.write_bytes(b"placeholder")
     code = (
         "from pathlib import Path\n"
-        "from explico.explainer.media import verify_media\n"
+        "from xplico.explainer.media import verify_media\n"
         f"verify_media(Path({str(video)!r}), Path({str(narration)!r}), 1.0)\n"
     )
     env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}"}

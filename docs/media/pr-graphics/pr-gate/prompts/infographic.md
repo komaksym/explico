@@ -13,7 +13,7 @@ Center: a large hexagon node labeled "gate" with a small caption "the only check
 
 Left side, a box labeled "Shared checks (pr-gate checks.yml)" containing five small rows with icons: "title", "actionlint", "zizmor", "secrets", "test (npm, optional)". An arrow goes from this box into the gate hexagon.
 
-Below-left, a box labeled "Repo jobs" with two rows: "explico: ci on macOS" and "music-saver: e2e". An arrow goes from this box into the gate hexagon.
+Below-left, a box labeled "Repo jobs" with two rows: "xplico: ci on macOS" and "music-saver: e2e". An arrow goes from this box into the gate hexagon.
 
 Right side, a box labeled "Ruleset pr-gate on main" with four rows: "require gate", "squash only", "threads resolved", "no up-to-date rule". A teal arrow goes from the gate hexagon to this box, labeled "blocks merge".
 

@@ -4,7 +4,7 @@
     "Checked facts",
     "from the code",
     "Label list",
-    "Explico writes every label",
+    "Xplico writes every label",
     "baoyu-infographic",
     "agent draws the image",
     "Label check",
@@ -15,7 +15,7 @@
     "Redraw, never paint over",
     "up to 2 redraws",
     "Still failing: card only, recorded in run.json",
-    "The model picks the look. Explico owns every word."
+    "The model picks the look. Xplico owns every word."
   ],
   "title": "How a PR infographic gets made"
 }

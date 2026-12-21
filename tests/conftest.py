@@ -20,18 +20,18 @@ os.environ.setdefault("PYTEST_XDIST_AUTO_NUM_WORKERS", str(min(8, os.cpu_count()
 
 # Each pytest run owns a fresh, cleaned-up cache shared by its xdist workers only.
 _RUN_UID = os.environ.get("PYTEST_XDIST_TESTRUNUID") or uuid.uuid4().hex
-_ocr_cache = Path(tempfile.gettempdir()) / f"explico-ocr-cache-{_RUN_UID}"
-os.environ["EXPLICO_OCR_CACHE_DIR"] = str(_ocr_cache)
+_ocr_cache = Path(tempfile.gettempdir()) / f"xplico-ocr-cache-{_RUN_UID}"
+os.environ["XPLICO_OCR_CACHE_DIR"] = str(_ocr_cache)
 _ocr_cache.mkdir(parents=True, exist_ok=True)
-os.environ.setdefault("EXPLICO_X264_PRESET", "ultrafast")
-os.environ.setdefault("EXPLICO_TORCH_THREADS", "1")
+os.environ.setdefault("XPLICO_X264_PRESET", "ultrafast")
+os.environ.setdefault("XPLICO_TORCH_THREADS", "1")
 os.environ.setdefault("OMP_NUM_THREADS", "1")
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 os.environ.setdefault("MKL_NUM_THREADS", "1")
 
-from explico.fixture_source import FIXTURE_EPOCH, FixtureSource  # noqa: E402
-from explico.model import PrRef  # noqa: E402
-from explico.scenarios import SCENARIOS  # noqa: E402
+from xplico.fixture_source import FIXTURE_EPOCH, FixtureSource  # noqa: E402
+from xplico.model import PrRef  # noqa: E402
+from xplico.scenarios import SCENARIOS  # noqa: E402
 
 
 class FakeClock:
@@ -262,7 +262,7 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     if not os.environ.get("PYTEST_XDIST_WORKER"):
         shutil.rmtree(_ocr_cache, ignore_errors=True)
         shutil.rmtree(
-            Path(tempfile.gettempdir()) / f"explico-render-cache-{_RUN_UID}",
+            Path(tempfile.gettempdir()) / f"xplico-render-cache-{_RUN_UID}",
             ignore_errors=True,
         )
 

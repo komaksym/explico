@@ -2,17 +2,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from explico.brief import build_brief
-from explico.capture import capture_bundle
-from explico.changemap import ChangeMap, Symbol, build_change_map
-from explico.explainer.check import tests_added as count_tests
-from explico.fixture_source import FixtureSource, build_source
-from explico.gitutil import list_paths
-from explico.identity import to_jsonable
-from explico.model import PrRef
-from explico.scenarios import FILE, SCENARIOS
-from explico.snapshot import build_snapshot
-from explico.verification import EligibilityPolicy
+from xplico.brief import build_brief
+from xplico.capture import capture_bundle
+from xplico.changemap import ChangeMap, Symbol, build_change_map
+from xplico.explainer.check import tests_added as count_tests
+from xplico.fixture_source import FixtureSource, build_source
+from xplico.gitutil import list_paths
+from xplico.identity import to_jsonable
+from xplico.model import PrRef
+from xplico.scenarios import FILE, SCENARIOS
+from xplico.snapshot import build_snapshot
+from xplico.verification import EligibilityPolicy
 
 from conftest import FakeClock
 
@@ -464,8 +464,8 @@ def test_tour_has_one_test_step_with_at_most_six_tests(tmp_path: Path) -> None:
 
 
 def test_object_handler_change_links_imported_test_caller(tmp_path: Path) -> None:
-    from explico.facts import compute_facts
-    from explico.identity import to_jsonable
+    from xplico.facts import compute_facts
+    from xplico.identity import to_jsonable
 
     base = {"command.ts": b"export const command = { exec() { return 0; } };\n"}
     head = {
@@ -491,8 +491,8 @@ def test_object_handler_change_links_imported_test_caller(tmp_path: Path) -> Non
 def test_quoted_property_change_has_no_nested_test_evidence(tmp_path: Path) -> None:
     import json
 
-    from explico.facts import compute_facts
-    from explico.identity import to_jsonable
+    from xplico.facts import compute_facts
+    from xplico.identity import to_jsonable
 
     base = {
         "command.ts": (
@@ -528,8 +528,8 @@ def test_quoted_property_change_has_no_nested_test_evidence(tmp_path: Path) -> N
 def test_literal_backslash_key_change_has_no_exact_test_evidence(tmp_path: Path) -> None:
     import json
 
-    from explico.facts import compute_facts
-    from explico.identity import to_jsonable
+    from xplico.facts import compute_facts
+    from xplico.identity import to_jsonable
 
     base = {
         "command.js": rb'export const command = { "\\u0072un": () => 1 };',
@@ -554,10 +554,10 @@ def test_literal_backslash_key_change_has_no_exact_test_evidence(tmp_path: Path)
 def test_large_text_files_with_small_diffs_preserve_hunks_priorities_highlight_and_infographic(
     tmp_path: Path,
 ) -> None:
-    from explico.explainer.highlight import paint_map
-    from explico.explainer.page import render_page
-    from explico.explainer.review import review
-    from explico.presentation import review_graphic
+    from xplico.explainer.highlight import paint_map
+    from xplico.explainer.page import render_page
+    from xplico.explainer.review import review
+    from xplico.presentation import review_graphic
 
     pad_src = "".join(f"CONST_{i} = {i}\n" for i in range(4500))
     pad_test = "".join(f"TEST_CONST_{i} = {i}\n" for i in range(5000))

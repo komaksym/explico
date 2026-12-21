@@ -1,5 +1,5 @@
 [project]
-name = "explico"
+name = "xplico"
 version = "0.2.0"
 description = "Local pull request maps and checked explainers"
 readme = "README.md"
@@ -38,13 +38,13 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/komaksym/explico"
-Repository = "https://github.com/komaksym/explico"
-Issues = "https://github.com/komaksym/explico/issues"
-Changelog = "https://github.com/komaksym/explico/releases"
+Homepage = "https://github.com/komaksym/xplico"
+Repository = "https://github.com/komaksym/xplico"
+Issues = "https://github.com/komaksym/xplico/issues"
+Changelog = "https://github.com/komaksym/xplico/releases"
 
 [project.scripts]
-explico = "explico.cli:main"
+xplico = "xplico.cli:main"
 
 [project.optional-dependencies]
 video = [
@@ -76,10 +76,10 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/explico"]
+packages = ["src/xplico"]
 
 [tool.hatch.build.targets.sdist]
-only-include = ["src/explico", "pyproject.toml", "README.md", "uv.lock", ".python-version"]
+only-include = ["src/xplico", "pyproject.toml", "README.md", "uv.lock", ".python-version"]
 
 [tool.ruff]
 line-length = 100
@@ -91,7 +91,7 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 ignore = ["E501"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["explico"]
+known-first-party = ["xplico"]
 known-local-folder = ["conftest"]
 
 [tool.mypy]
@@ -107,6 +107,6 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["src/explico"]
+source = ["src/xplico"]
 relative_files = true
 core = "sysmon"

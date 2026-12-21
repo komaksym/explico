@@ -46,7 +46,7 @@ def _change() -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
 
 
 def _data(page: str) -> dict[str, Any]:
-    found = re.search(r"<script>window\.EXPLICO=(.*?);</script>", page)
+    found = re.search(r"<script>window\.XPLICO=(.*?);</script>", page)
     assert found
     return json.loads(found.group(1).replace("<\\/", "</"))  # type: ignore[no-any-return]
 
@@ -59,10 +59,10 @@ def _blob(m: dict[str, Any], path: str, line: int, removed: bool = False) -> str
 def test_hunk_context_numbers_link_to_their_own_snapshots(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import files_url, render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import files_url, render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board, line = _change()
     path = board["scenes"][1]["file"]
@@ -102,7 +102,7 @@ def test_hunk_context_numbers_link_to_their_own_snapshots(tmp_path: Path) -> Non
 
 
 def test_files_url_points_at_the_line_in_the_pr_files_view() -> None:
-    from explico.explainer.page import files_url
+    from xplico.explainer.page import files_url
 
     anchor = hashlib.sha256(b"src/a.py").hexdigest()
     base = "https://github.com/acme/shop/pull/12/files#diff-" + anchor
@@ -112,7 +112,7 @@ def test_files_url_points_at_the_line_in_the_pr_files_view() -> None:
 
 
 def test_system_view_counts_files_cited_by_group_boxes() -> None:
-    from explico.explainer.page import not_covered
+    from xplico.explainer.page import not_covered
 
     mapping = {"pr": "acme/shop#12", "files": [{"path": "loader.go"}, {"path": "errors.go"}]}
     board = {
@@ -129,7 +129,7 @@ def test_system_view_counts_files_cited_by_group_boxes() -> None:
 
 
 def test_system_view_counts_files_cited_by_receipt_rows() -> None:
-    from explico.explainer.page import not_covered
+    from xplico.explainer.page import not_covered
 
     mapping = {"pr": "acme/shop#12", "files": [{"path": "loader.go"}, {"path": "errors.go"}]}
     board = {"scenes": [{"type": "list", "items": [], "rows": [{"line": "errors.go:3"}]}]}
@@ -141,7 +141,7 @@ def test_system_view_counts_files_cited_by_receipt_rows() -> None:
 
 
 def test_page_carries_the_board_and_one_hunk_target_per_code_row(tmp_path: Path) -> None:
-    from explico.explainer.page import render_page
+    from xplico.explainer.page import render_page
 
     m, board, line = _change()
     path = board["scenes"][1]["file"]
@@ -169,8 +169,8 @@ def test_page_carries_the_board_and_one_hunk_target_per_code_row(tmp_path: Path)
 def test_play_works_after_moving_only_the_page(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.page import render_page
-    from explico.explainer.render import silence
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import silence
 
     m, board, _ = _change()
     for i, scene in enumerate(board["scenes"]):
@@ -195,7 +195,7 @@ def test_play_works_after_moving_only_the_page(tmp_path: Path) -> None:
 
 
 def test_page_without_video_or_infographic_has_no_audio_source_or_dialog(tmp_path: Path) -> None:
-    from explico.explainer.page import render_page
+    from xplico.explainer.page import render_page
 
     m, board, _ = _change()
     page = render_page(board, m, tmp_path, 0.0, has_video=False, infographic=None)
@@ -206,10 +206,10 @@ def test_page_without_video_or_infographic_has_no_audio_source_or_dialog(tmp_pat
 def test_outro_hands_off_to_github_in_video_and_clickable_page(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board, _ = _change()
     board["scenes"].append(
@@ -235,7 +235,7 @@ def test_outro_hands_off_to_github_in_video_and_clickable_page(tmp_path: Path) -
         page.wait_for_function("window.ready === true")
         page.evaluate("window.seek(window.BOARD.scenes.at(-1).end - 0.5)")
         assert page.locator(".outro .cmd").inner_text().startswith("Review on GitHub ")
-        assert "explico map" not in page.locator(".outro").inner_text()
+        assert "xplico map" not in page.locator(".outro").inner_text()
         page.screenshot(path=str(tmp_path / "video-outro.png"))
         page.goto((tmp_path / "page.html").as_uri())
         page.locator("#strip button").last.click()
@@ -304,10 +304,10 @@ def _groups_change() -> tuple[dict[str, Any], dict[str, Any], list[tuple[str, in
 def test_page_footer_receipts_open_their_lines_on_github(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board, picks = _groups_change()
     facts = verify_board(board, m)
@@ -346,10 +346,10 @@ def test_page_footer_receipts_open_their_lines_on_github(tmp_path: Path) -> None
 def test_url_in_a_code_row_opens_its_line_on_github(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     url = "https://mvgzdcqhdruhjoexbdqp.supabase.co"
     m, board, line = _change()
@@ -378,10 +378,10 @@ def test_url_in_a_code_row_opens_its_line_on_github(tmp_path: Path) -> None:
 def test_commit_sha_and_file_line_in_a_code_row_open_the_line(tmp_path: Path) -> None:
     # 2026-10-15 click audit on linkedin-mdp #5: action pins and a `client.py:124` note
     # in changed lines showed as bare references.
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     sha = "11d5960a326750d5838078e36cf38b85af677262"
     m, board, line = _change()
@@ -401,9 +401,9 @@ def test_arrow_points_from_source_edge_to_target_edge_and_renames_nothing(
 ) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board, picks = _groups_change()
     facts = verify_board(board, m)
@@ -454,10 +454,10 @@ def test_arrow_points_from_source_edge_to_target_edge_and_renames_nothing(
 def test_list_scene_cites_open_their_lines_on_github(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board, picks = _groups_change()
     board["scenes"].append(
@@ -511,11 +511,11 @@ def test_group_boxes_open_their_lines_and_the_reading_path_links_every_unit(
     """The v4-a review: boxes on the first scenes were dead, and the page skipped most units."""
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import files_url, render_page
-    from explico.explainer.render import render
-    from explico.explainer.units import units
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import files_url, render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.units import units
+    from xplico.explainer.voice import NoneBackend
 
     m, board, picks = _groups_change()
     all_units = units(m)
@@ -586,11 +586,11 @@ def test_scene_tabs_name_each_scene_and_the_key_reads_the_same_on_page_and_stage
 
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
-    from explico.tones import TONES
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
+    from xplico.tones import TONES
 
     m, board, _ = _groups_change()
     again = copy.deepcopy(board["scenes"][1])
@@ -619,7 +619,7 @@ def test_scene_tabs_name_each_scene_and_the_key_reads_the_same_on_page_and_stage
 
 
 def test_scene_names_suffix_collision_picks_smallest_free_suffix() -> None:
-    from explico.explainer.page import scene_names
+    from xplico.explainer.page import scene_names
 
     board = {
         "scenes": [
@@ -636,8 +636,8 @@ def test_reading_fold_reads_like_a_github_hunk() -> None:
 
     The fold now keeps diff order with the unchanged lines between, an old and a new number
     column, and each unit line once."""
-    from explico.explainer.page import reading_html
-    from explico.explainer.units import key, units
+    from xplico.explainer.page import reading_html
+    from xplico.explainer.units import key, units
 
     m = json.loads((ROOT / "tests/data/explainer/maps/pr14.json").read_text())
     u = next(u for u in units(m) if u["id"].endswith("collect_private_source.py::collect_sources"))
@@ -673,7 +673,7 @@ def test_fold_shows_only_its_unit_with_github_context_and_counted_gaps() -> None
     bare "⋯" hid lines between hunks without a count."""
     import re as _re
 
-    from explico.explainer.page import fold_rows
+    from xplico.explainer.page import fold_rows
 
     first = [_ln(" ", n, f"ctx {n}") for n in range(1, 8)]
     first += [_ln("+", 8, "return _call("), _ln("+", 9, "self._client,")]
@@ -703,7 +703,7 @@ def test_fold_shows_only_its_unit_with_github_context_and_counted_gaps() -> None
 
 def test_fold_draws_nested_helper_lines_as_its_own() -> None:
     """A nested handler showed twice: grey inside its test, then again as its own card."""
-    from explico.explainer.page import fold_rows
+    from xplico.explainer.page import fold_rows
 
     lines = [_ln("+", n, f"line {n}") for n in range(1, 10)]
     f = {"path": "tests/t.py", "hunks": [{"lines": lines}]}
@@ -719,8 +719,8 @@ def test_fold_rows_carry_the_video_syntax_colors_and_keep_links() -> None:
     read the same. The page now paints rows with the video's highlighter."""
     import re as _re
 
-    from explico.explainer.highlight import paint_map
-    from explico.explainer.page import fold_rows
+    from xplico.explainer.highlight import paint_map
+    from xplico.explainer.page import fold_rows
 
     line = {"op": "+", "new": 1, "text": "def fetch(n: int) -> str:  # one call"}
     url = {"op": "+", "new": 2, "text": '    return "https://example.com/x" * 2'}
@@ -744,7 +744,7 @@ def test_fold_rows_carry_the_video_syntax_colors_and_keep_links() -> None:
 def test_blank_changed_lines_never_draw_grey() -> None:
     """2026-10-16 review: removed blank lines 152-153 drew grey, so the caption claimed another
     card explained them. Blank lines belong to no card."""
-    from explico.explainer.page import fold_rows
+    from xplico.explainer.page import fold_rows
 
     lines = [
         _ln("-", 1, "def gone():"),
@@ -763,8 +763,8 @@ def test_fold_summary_counts_bright_rows_including_nested_helper() -> None:
     summary must count the bright rows the reader sees, never another card's dimmed lines."""
     import re as _re
 
-    from explico.explainer.page import _unit_html
-    from explico.explainer.units import key as unit_key
+    from xplico.explainer.page import _unit_html
+    from xplico.explainer.units import key as unit_key
 
     own = [_ln("+", n, f"own {n}") for n in (10, 11, 12)]
     helper = [_ln("+", n, f"helper {n}") for n in (13, 14)]
@@ -814,7 +814,7 @@ def test_added_image_file_renders_inline_with_github_link(tmp_path: Path) -> Non
     import re as _re
     import subprocess as _sp
 
-    from explico.explainer.page import _unit_html, files_url
+    from xplico.explainer.page import _unit_html, files_url
 
     png = _b64.b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
@@ -861,7 +861,7 @@ def test_changed_file_without_lines_says_why_and_links_its_lines_on_github() -> 
     """2026-10-20 pythonarcade/arcade#2977: CHANGELOG.md (72 KB, +1 line) read "binary or empty"."""
     import re as _re
 
-    from explico.explainer.page import _unit_html, files_url
+    from xplico.explainer.page import _unit_html, files_url
 
     u: dict[str, Any] = {
         "id": "CHANGELOG.md",
@@ -895,7 +895,7 @@ def test_changed_file_without_lines_says_why_and_links_its_lines_on_github() -> 
 
 def test_long_scene_tab_name_ends_on_a_clause_and_keeps_lists_whole() -> None:
     """2026-10-16 PR #43: the tab read \"checks connect errors, size...\", cut inside a list."""
-    from explico.explainer.page import scene_names
+    from xplico.explainer.page import scene_names
 
     say = (
         "Now `_call` hands each request to `safe_transport_call`, "
@@ -913,7 +913,7 @@ def test_long_scene_tab_name_ends_on_a_clause_and_keeps_lists_whole() -> None:
 
 def test_scene_tab_keeps_quotes_on_a_plain_word_code_span() -> None:
     """2026-10-16 PR #5: the tab read \"the text old\" after the backticks were dropped."""
-    from explico.explainer.page import scene_names
+    from xplico.explainer.page import scene_names
 
     say = "The test Doc has a note, a begin marker, the text `old`, an end marker and `_call`."
     (name,) = scene_names({"scenes": [{"type": "groups", "say": [say]}]})
@@ -926,11 +926,11 @@ def test_long_code_lines_wrap_inside_their_reading_fold(tmp_path: Path) -> None:
     "the current revi", with no scroll cue, in the dark and lab sheet pages."""
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.units import units
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.units import units
+    from xplico.explainer.voice import NoneBackend
 
     m, board, _ = _groups_change()
     tail = "  # " + " ".join(["the current revision does not match"] * 8) + " " + "y" * 160
@@ -968,10 +968,10 @@ def test_a_title_code_span_reads_as_code_never_as_backticks(tmp_path: Path) -> N
     """2026-10-19 nicegui #6380: "Fix `ui.scene` objects" showed its backticks on the page."""
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board, _ = _groups_change()
     m["title"] = "Fix `ui.scene` objects created early"
@@ -991,7 +991,7 @@ def test_a_title_code_span_reads_as_code_never_as_backticks(tmp_path: Path) -> N
 
 def test_tabs_start_with_a_capital_and_count_scenes_name_what_they_count() -> None:
     """2026-10-19 v14: tabs read "lines added", "new tests" and "core: queue moves"."""
-    from explico.explainer.page import scene_names
+    from xplico.explainer.page import scene_names
 
     board = {
         "scenes": [
@@ -1016,10 +1016,10 @@ def test_tabs_start_with_a_capital_and_count_scenes_name_what_they_count() -> No
 def test_code_line_under_a_callout_opens_its_hunk(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board, line = _change()
     board["scenes"][1]["cues"].append(
@@ -1042,7 +1042,7 @@ def test_code_line_under_a_callout_opens_its_hunk(tmp_path: Path) -> None:
 
 
 def test_code_html_drops_token_classes_the_highlighter_never_emits() -> None:
-    from explico.explainer.page import _code_html
+    from xplico.explainer.page import _code_html
 
     out = _code_html("x = 1", "https://github.com/o/r/blob/s/a.py#L1", [
         {"text": "x", "cls": "k' onmouseover='alert(1)"},
@@ -1057,7 +1057,7 @@ def test_code_html_drops_token_classes_the_highlighter_never_emits() -> None:
 def test_oversized_image_is_never_read_into_memory(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from explico.explainer import page
+    from xplico.explainer import page
 
     work = tmp_path / "work"
     work.mkdir()
@@ -1083,10 +1083,10 @@ def test_oversized_image_is_never_read_into_memory(
 def test_seek_mounts_the_scene_that_holds_the_time(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, board, _ = _change()
     facts = verify_board(board, m)
@@ -1096,10 +1096,10 @@ def test_seek_mounts_the_scene_that_holds_the_time(tmp_path: Path) -> None:
         browser = driver.chromium.launch()
         page = browser.new_page(viewport={"width": 1280, "height": 800})
         page.goto((tmp_path / "page.html").as_uri())
-        page.wait_for_function("window.explicoPage !== undefined")
-        second = page.evaluate("window.EXPLICO.board.scenes[1].start")
-        page.evaluate(f"window.explicoPage.seek({second} + 0.01)")
-        assert page.evaluate("window.explicoPage.scene()") == 1
+        page.wait_for_function("window.xplicoPage !== undefined")
+        second = page.evaluate("window.XPLICO.board.scenes[1].start")
+        page.evaluate(f"window.xplicoPage.seek({second} + 0.01)")
+        assert page.evaluate("window.xplicoPage.scene()") == 1
         assert page.locator("#strip button").nth(1).get_attribute("aria-current") == "step"
         browser.close()
 
@@ -1107,7 +1107,7 @@ def test_seek_mounts_the_scene_that_holds_the_time(tmp_path: Path) -> None:
 def test_operations_source_chips_carry_visible_non_numeric_labels(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.page import render_page
+    from xplico.explainer.page import render_page
 
     m = {
         "pr": "org/repo#29",
@@ -1208,7 +1208,7 @@ def test_operations_source_chips_carry_visible_non_numeric_labels(tmp_path: Path
 
 def _long_hunk_page(tmp_path: Path) -> Path:
     """A groups page whose one target sits at the end of a 60-line hunk."""
-    from explico.explainer.page import render_page
+    from xplico.explainer.page import render_page
 
     lines: list[dict[str, Any]] = [
         {"op": " ", "old": n, "new": n, "text": f"value_{n} = {n}"} for n in range(1, 59)
@@ -1313,7 +1313,7 @@ def test_stage_labels_are_legible_at_mobile_width(tmp_path: Path) -> None:
 
 
 def test_page_title_override_labels_the_pr_title_as_metadata(tmp_path: Path) -> None:
-    from explico.explainer.page import render_page
+    from xplico.explainer.page import render_page
 
     m, board, _ = _change()
     m["title"] = "Add a `thing` parameter"
@@ -1344,7 +1344,7 @@ def test_page_title_override_labels_the_pr_title_as_metadata(tmp_path: Path) -> 
 
 
 def test_panel_close_button_does_not_wrap_on_mobile() -> None:
-    from explico.explainer.page import ASSETS
+    from xplico.explainer.page import ASSETS
 
     css = (ASSETS / "page.css").read_text()
     assert "white-space: nowrap" in css

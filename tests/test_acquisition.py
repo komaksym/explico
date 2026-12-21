@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pytest
 
-from explico.capture import capture_bundle
-from explico.fixture_source import Entry, FixtureSource, build_source
-from explico.identity import canonical_json, content_id
-from explico.model import PrRef
-from explico.snapshot import build_basis, build_snapshot
-from explico.verification import EligibilityPolicy
+from xplico.capture import capture_bundle
+from xplico.fixture_source import Entry, FixtureSource, build_source
+from xplico.identity import canonical_json, content_id
+from xplico.model import PrRef
+from xplico.snapshot import build_basis, build_snapshot
+from xplico.verification import EligibilityPolicy
 
 from conftest import FakeClock
 

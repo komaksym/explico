@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 
-from explico.brief import Brief, Check, Delta, Mismatch, brief_of, path_tokens, units_of
-from explico.gitutil import list_paths
-from explico.presentation.render_brief import MARKER, render_brief, span
+from xplico.brief import Brief, Check, Delta, Mismatch, brief_of, path_tokens, units_of
+from xplico.gitutil import list_paths
+from xplico.presentation.render_brief import MARKER, render_brief, span
 
 
 def delta(path: str, diff: str = "", head: str = "", added: int = 1, removed: int = 0) -> Delta:

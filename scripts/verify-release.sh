@@ -6,7 +6,7 @@
 set -euo pipefail
 
 offline=false
-WITH_WHISPER="${EXPLICO_VERIFY_WITH_WHISPER:-0}"
+WITH_WHISPER="${XPLICO_VERIFY_WITH_WHISPER:-0}"
 WHISPER_REQUIREMENT="openai-whisper==20250625"
 if [ "${1:-}" = "--offline" ]; then
   offline=true
@@ -18,7 +18,7 @@ if [ "$#" -ne 0 ]; then
 fi
 
 if [ "$offline" = true ]; then
-  export UV_OFFLINE=true HF_HUB_OFFLINE=1 EXPLICO_WHISPER_OFFLINE=1
+  export UV_OFFLINE=true HF_HUB_OFFLINE=1 XPLICO_WHISPER_OFFLINE=1
   cache_dir="$(uv cache dir 2>/dev/null || true)"
   if [ -z "$cache_dir" ] || [ ! -d "$cache_dir" ] || [ -z "$(ls -A "$cache_dir" 2>/dev/null)" ]; then
     echo "verify-release.sh --offline needs a warm uv cache (empty or missing: ${cache_dir:-unknown}); run without --offline once to populate it from uv.lock." >&2
@@ -30,7 +30,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 proof_root="$root/artifacts/release/verify"
 mkdir -p "$proof_root"
 proof=$(mktemp -d "$proof_root/run-XXXXXX")
-checkout=$(mktemp -d "${TMPDIR:-/tmp}/explico-release-XXXXXX")
+checkout=$(mktemp -d "${TMPDIR:-/tmp}/xplico-release-XXXXXX")
 bash "$root/scripts/check-hygiene.sh"
 printf '%s\n' "$proof" > "$proof_root/latest-attempt.txt"
 python3 - "$root" "$checkout" <<'PY'
@@ -65,7 +65,7 @@ pytest_args=(-v -n auto --dist worksteal -o faulthandler_timeout=300 "--junitxml
 if [ "$WITH_WHISPER" = 1 ]; then
   uv pip install --python .venv/bin/python "$WHISPER_REQUIREMENT" > "$proof/whisper-install.log" 2>&1
 fi
-if ! .venv/bin/python -c 'from explico.explainer.listen import find_engine; print(find_engine().name)' > "$proof/recognizer.log" 2>&1; then
+if ! .venv/bin/python -c 'from xplico.explainer.listen import find_engine; print(find_engine().name)' > "$proof/recognizer.log" 2>&1; then
   if [ "$offline" = true ] || [ "$WITH_WHISPER" = 1 ]; then
     echo "verify-release.sh needs a speech recognizer to run the listening E2E: Muesli's muesli-cli or openai-whisper." >&2
     exit 2
@@ -105,13 +105,13 @@ export PLAYWRIGHT_BROWSERS_PATH
 cp -R artifacts/e2e "$proof/e2e"
 printf 'Verified isolated release copy at %s\n' "$checkout"
 # Keep the wheel virtualenv out of the proof directory so CI artifact uploads stay small.
-wheel_env=$(mktemp -d "${TMPDIR:-/tmp}/explico-wheel-env-XXXXXX")
+wheel_env=$(mktemp -d "${TMPDIR:-/tmp}/xplico-wheel-env-XXXXXX")
 trap 'rm -rf "$wheel_env"' EXIT
 uv venv --python "$checkout/.venv/bin/python" "$wheel_env" > "$proof/wheel-env.log" 2>&1
 uv export --frozen --no-dev --extra video --extra voice --group voice-model --no-hashes --no-emit-project --output-file "$proof/dist/wheel-requirements.txt" > "$proof/wheel-export.log" 2>&1
-wheels=("$proof/dist"/explico-*-py3-none-any.whl)
+wheels=("$proof/dist"/xplico-*-py3-none-any.whl)
 if [ "${#wheels[@]}" -ne 1 ] || [ ! -f "${wheels[0]}" ]; then
-  echo "verify-release.sh expected exactly one built explico wheel under $proof/dist" >&2
+  echo "verify-release.sh expected exactly one built xplico wheel under $proof/dist" >&2
   exit 2
 fi
 uv pip install --python "$wheel_env/bin/python" --requirement "$proof/dist/wheel-requirements.txt" "${wheels[0]}[video,voice]" > "$proof/wheel-install.log" 2>&1
@@ -133,7 +133,7 @@ elif [ "$offline" = true ]; then
   echo "verify-release.sh --offline found no cached hexgrad/Kokoro-82M weights under $hf_hub; warm the cache once with network access instead of downloading during an offline check." >&2
   exit 2
 fi
-"$wheel_env/bin/explico" doctor > "$proof/doctor.log"
+"$wheel_env/bin/xplico" doctor > "$proof/doctor.log"
 python3 - "$checkout/tests/data/boards/shop.json" "$proof/board-code-names.json" <<'PY'
 import json
 import sys
@@ -142,10 +142,10 @@ board = json.load(open(sys.argv[1]))
 board['scenes'][-1]['say'].append('Start review at `apply_discount` in cart.py, with the WELCOME10 code.')
 json.dump(board, open(sys.argv[2], 'w'))
 PY
-"$wheel_env/bin/explico" explain --source fixture:shop --board "$proof/board-code-names.json" --voice kokoro --infographic "$checkout/tests/data/infographic/shop-brief.png" --out "$proof/wheel-output" > "$proof/wheel-cli.json" 2> "$proof/wheel-cli.log"
-export EXPLICO_RELEASE_LISTEN=0
-if "$wheel_env/bin/python" -c 'from explico.explainer.listen import find_engine; print(find_engine().name)' > "$proof/wheel-recognizer.log" 2>&1; then
-  export EXPLICO_RELEASE_LISTEN=1
+"$wheel_env/bin/xplico" explain --source fixture:shop --board "$proof/board-code-names.json" --voice kokoro --infographic "$checkout/tests/data/infographic/shop-brief.png" --out "$proof/wheel-output" > "$proof/wheel-cli.json" 2> "$proof/wheel-cli.log"
+export XPLICO_RELEASE_LISTEN=0
+if "$wheel_env/bin/python" -c 'from xplico.explainer.listen import find_engine; print(find_engine().name)' > "$proof/wheel-recognizer.log" 2>&1; then
+  export XPLICO_RELEASE_LISTEN=1
 elif [ "$offline" = true ] || [ "$WITH_WHISPER" = 1 ]; then
   echo "verify-release.sh needs a speech recognizer to run the listening gate on the installed wheel." >&2
   exit 2
@@ -163,7 +163,7 @@ from playwright.sync_api import sync_playwright
 
 proof = Path(sys.argv[1])
 wheel_env = Path(sys.argv[2])
-package = importlib.util.find_spec('explico')
+package = importlib.util.find_spec('xplico')
 assert package and package.origin and str(wheel_env) in package.origin
 result = json.loads((proof / 'wheel-cli.json').read_text())
 folder = Path(result['out'])
@@ -192,9 +192,9 @@ audio = [s for s in media['streams'] if s.get('codec_type') == 'audio']
 assert audio, 'video.mp4 has no audio stream'
 assert audio[0].get('duration'), 'audio stream reports no duration'
 assert abs(float(audio[0]['duration']) - video_dur) <= 0.5, (audio[0]['duration'], video_dur)
-if os.environ.get('EXPLICO_RELEASE_LISTEN') == '1':
+if os.environ.get('XPLICO_RELEASE_LISTEN') == '1':
     heard = subprocess.run(
-        [str(wheel_env / 'bin' / 'explico'), 'listen', str(folder)],
+        [str(wheel_env / 'bin' / 'xplico'), 'listen', str(folder)],
         capture_output=True, text=True,
     )
     assert heard.returncode == 0, heard.stdout + heard.stderr
@@ -210,7 +210,7 @@ with sync_playwright() as driver:
     page = browser.new_page(viewport={'width': 1280, 'height': 800})
     page.on('pageerror', lambda error: errors.append(str(error)))
     page.goto((folder / 'page.html').as_uri())
-    page.wait_for_function('window.explicoPage !== undefined')
+    page.wait_for_function('window.xplicoPage !== undefined')
     page.screenshot(path=str(screenshots / 'page.png'))
     page.click(f'#strip button:nth-child({diff + 1})')
     page.locator('#scale .pg-hit').first.click()

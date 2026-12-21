@@ -1,0 +1,13 @@
+{
+  "skill": "baoyu-infographic",
+  "style": "craft-handmade",
+  "layout": "bento-grid",
+  "aspect_ratio": "16:9",
+  "prompt_path": "prompts/xplico-rename-pr50.md",
+  "prompt_sha256": "15a7507388524f5b729e8ef0cbb47b5aaafff869e4f287609e872d57cf182efe",
+  "image_path": "infographic/xplico-rename-pr50.png",
+  "image_sha256": "13ce76b776c3ea2960d6a48b10c45d48290e77a7dff393cb0cfe6abe46007edd",
+  "word_count": 11,
+  "purpose": "Summarize the global xplico rename across repo and CLI, GitHub metadata, and live PyPI package.",
+  "visual_note": "Cream paper canvas with torn banner 'Xplico Global Rename' and three pastel panels: teal 'Repo & CLI' with '100%' badge, peach 'GitHub Repo', and butter 'PyPI Live'."
+}

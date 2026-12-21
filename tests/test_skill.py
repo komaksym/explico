@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from explico import cli
-from explico.explainer import doctor
+from xplico import cli
+from xplico.explainer import doctor
 
 SENTINEL_TOKEN = "ghp_TESTSENTINEL9x8y7z"
 
@@ -22,7 +22,7 @@ def test_installed_skill_reports_the_three_product_outputs(tmp_path: Path) -> No
         [
             sys.executable,
             "-m",
-            "explico.cli",
+            "xplico.cli",
             "skill",
             "install",
             "claude",
@@ -34,7 +34,7 @@ def test_installed_skill_reports_the_three_product_outputs(tmp_path: Path) -> No
         check=False,
     )
     assert installed.returncode == 0, installed.stderr
-    text = (tmp_path / "explico-explain/SKILL.md").read_text()
+    text = (tmp_path / "xplico-explain/SKILL.md").read_text()
     handoff = text.split("## 9.", 1)[1]
     for name in ("video.mp4", "page.html", "infographic.png"):
         assert name in handoff, name
@@ -49,14 +49,14 @@ def _install(*argv: str) -> int:
 def test_install_claude_keeps_frontmatter(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from explico import skill
+    from xplico import skill
 
     assert _install("claude", "--dest", str(tmp_path)) == 0
 
-    written = tmp_path / "explico-explain" / "SKILL.md"
+    written = tmp_path / "xplico-explain" / "SKILL.md"
     assert written.is_file()
     assert written.read_text().startswith(
-        skill.skill_source().read_text().split("# explico-explain")[0]
+        skill.skill_source().read_text().split("# xplico-explain")[0]
     )
     assert str(written) in capsys.readouterr().out
 
@@ -64,7 +64,7 @@ def test_install_claude_keeps_frontmatter(
 @pytest.mark.parametrize("agent", ["claude", "codex"])
 def test_installed_adapter_guides_local_system_view(tmp_path: Path, agent: str) -> None:
     assert _install(agent, "--dest", str(tmp_path)) == 0
-    path = "AGENTS.md" if agent == "codex" else "explico-explain/SKILL.md"
+    path = "AGENTS.md" if agent == "codex" else "xplico-explain/SKILL.md"
     text = (tmp_path / path).read_text()
     assert "System View" in text and "short label" in text and "24 characters" in text
     assert "zero diff scenes" in text
@@ -80,8 +80,8 @@ def test_install_claude_reinstall_is_clean(tmp_path: Path) -> None:
     assert _install("claude", "--dest", str(tmp_path)) == 0
     assert _install("claude", "--dest", str(tmp_path)) == 0
 
-    assert [p for p in (tmp_path / "explico-explain").iterdir()] == [
-        tmp_path / "explico-explain" / "SKILL.md"
+    assert [p for p in (tmp_path / "xplico-explain").iterdir()] == [
+        tmp_path / "xplico-explain" / "SKILL.md"
     ]
 
 
@@ -93,8 +93,8 @@ def test_install_codex_writes_agents_section(
     written = tmp_path / "AGENTS.md"
     assert written.is_file()
     text = written.read_text()
-    assert "explico-explain" in text
-    assert "explico board check" in text
+    assert "xplico-explain" in text
+    assert "xplico board check" in text
     assert str(written) in capsys.readouterr().out
 
 
@@ -107,8 +107,8 @@ def test_install_codex_preserves_existing_file_and_stays_idempotent(tmp_path: Pa
 
     text = agents.read_text()
     assert text.startswith("# My project\n\nNotes.\n")
-    assert text.count("explico-explain:start") == 1
-    assert text.count("explico-explain:end") == 1
+    assert text.count("xplico-explain:start") == 1
+    assert text.count("xplico-explain:end") == 1
 
 
 def test_install_without_dest_writes_nothing(
@@ -129,7 +129,7 @@ def test_install_without_dest_yes_uses_home(
     monkeypatch.setattr(sys, "stdin", io.StringIO("y\n"))
 
     assert _install("claude") == 0
-    assert (tmp_path / ".claude" / "skills" / "explico-explain" / "SKILL.md").is_file()
+    assert (tmp_path / ".claude" / "skills" / "xplico-explain" / "SKILL.md").is_file()
 
 
 def test_install_rejects_unknown_agent() -> None:
@@ -138,18 +138,18 @@ def test_install_rejects_unknown_agent() -> None:
 
 
 def test_skill_text_follows_the_nine_plan_steps() -> None:
-    from explico import skill
+    from xplico import skill
 
     text = skill.skill_source().read_text()
     for step in range(1, 10):
         assert re.search(rf"^##?\s*{step}\.", text, re.MULTILINE), f"step {step}"
 
     for anchor in (
-        "explico explain --source",
-        "explico board guide",
-        "explico board show",
-        "explico board check",
-        "explico board coverage",
+        "xplico explain --source",
+        "xplico board guide",
+        "xplico board show",
+        "xplico board check",
+        "xplico board coverage",
         "--board",
         "--out",
         "posted nothing",
@@ -220,8 +220,8 @@ def test_doctor_command_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
 def test_doctor_never_recommends_pypi_pip_install(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "playwright.sync_api", None)
     chromium = doctor._chromium()
-    assert "pip install 'explico[video]'" not in chromium
-    assert 'uv tool install "explico[video] @ git+https://github.com/komaksym/explico"' in chromium
+    assert "pip install 'xplico[video]'" not in chromium
+    assert 'uv tool install "xplico[video] @ git+https://github.com/komaksym/xplico"' in chromium
     assert "uv sync --extra video" in chromium
     assert "playwright install chromium" in chromium
 
@@ -229,7 +229,7 @@ def test_doctor_never_recommends_pypi_pip_install(monkeypatch: pytest.MonkeyPatc
 def test_doctor_uses_linux_apt_and_cpu_torch_hints(monkeypatch: pytest.MonkeyPatch) -> None:
     import shutil
 
-    from explico.presentation import infographic
+    from xplico.presentation import infographic
 
     monkeypatch.setattr(sys, "platform", "linux")
     monkeypatch.setattr(shutil, "which", lambda _name: None)
@@ -244,7 +244,7 @@ def test_doctor_uses_linux_apt_and_cpu_torch_hints(monkeypatch: pytest.MonkeyPat
 def test_doctor_uses_macos_brew_hints(monkeypatch: pytest.MonkeyPatch) -> None:
     import shutil
 
-    from explico.presentation import infographic
+    from xplico.presentation import infographic
 
     monkeypatch.setattr(sys, "platform", "darwin")
     monkeypatch.setattr(shutil, "which", lambda _name: None)
@@ -266,19 +266,19 @@ def test_cli_help_prints_user_facing_description() -> None:
 def test_installed_skill_matches_board_tool_names(tmp_path: Path) -> None:
     assert _install("claude", "--dest", str(tmp_path)) == 0
 
-    text = (tmp_path / "explico-explain" / "SKILL.md").read_text()
-    assert "explico board find" in text
-    assert "`explico doctor`" in text
+    text = (tmp_path / "xplico-explain" / "SKILL.md").read_text()
+    assert "xplico board find" in text
+    assert "`xplico doctor`" in text
 
 
 def test_skill_source_lives_beside_the_installer() -> None:
-    from explico import skill
+    from xplico import skill
 
     assert skill.skill_source().parent == Path(skill.__file__).parent
 
 
 def test_board_guide_matches_installed_defaults() -> None:
-    from explico.explainer.boards import guide
+    from xplico.explainer.boards import guide
 
     text = guide()
     assert "review_question" in text and "120 seconds" in text
@@ -286,7 +286,7 @@ def test_board_guide_matches_installed_defaults() -> None:
 
 
 def test_explain_defaults_to_narrated_local_board(monkeypatch: pytest.MonkeyPatch) -> None:
-    from explico.pipeline import ExplainCheckError
+    from xplico.pipeline import ExplainCheckError
 
     options: dict[str, object] = {}
 

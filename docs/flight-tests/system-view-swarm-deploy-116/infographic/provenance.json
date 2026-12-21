@@ -2,7 +2,7 @@
   "skill": "baoyu-infographic",
   "backend": "codex-imagegen",
   "image_sha256": "c5d75d9e05fc99cc399e32f23330b35a14a5b20a6bc9a9a9dae677200b0fd918",
-  "prompt_sha256": "9bc93ae366d67bb12eddd227a397f7deb67e686cb5d789ad70d3a59d29a0470d",
+  "prompt_sha256": "e96dae327c30b5db06a1b390c02463b8d95181ac418a56e6fc20bff26eceac03",
   "purpose": "The System View infographic traces the init job check through the Compose loader to typed main-file errors.",
   "visual_note": "I saw “Main Compose file errors now carry a type and the file path.” and the labels “init job check”, “compose loader” and “compose errors”, connected by two right-pointing amber arrows.",
   "created_at": "2026-11-29T16:21:33.336608+00:00"

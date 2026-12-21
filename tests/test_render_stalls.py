@@ -16,7 +16,7 @@ from typing import Any
 
 import pytest
 
-from explico.explainer import render
+from xplico.explainer import render
 
 
 def _require_posix() -> None:
@@ -198,8 +198,8 @@ def _record(out: Path, narration: Path) -> Any:
 def test_stopped_driver_cancellation_and_exit_are_bounded(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "0.3")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "0.3")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     state = _install_fake_playwright(
         monkeypatch,
         runs=[[0, 0]],
@@ -242,8 +242,8 @@ def test_stopped_driver_cancellation_and_exit_are_bounded(
 def test_ffmpeg_exit_fails_while_capture_is_stuck(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "5.0")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "5.0")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     state = _install_fake_playwright(monkeypatch, runs=[[0, 0]], capture_stuck=True)
     out = tmp_path / "out"
     out.mkdir()
@@ -270,8 +270,8 @@ def test_ffmpeg_exit_fails_while_capture_is_stuck(
 
 
 def test_normal_ffmpeg_eof_still_succeeds(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "2.0")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "2.0")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     state = _install_fake_playwright(monkeypatch, runs=[[0, 0]])
     out = tmp_path / "out"
     out.mkdir()
@@ -293,8 +293,8 @@ def test_normal_ffmpeg_eof_still_succeeds(tmp_path: Path, monkeypatch: pytest.Mo
 def test_premature_zero_exit_fails_when_pipeline_tasks_finish_together(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "2.0")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "2.0")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     state = _install_fake_playwright(monkeypatch, runs=[[0, 0]])
     real_wait = asyncio.wait
 
@@ -328,8 +328,8 @@ def test_premature_zero_exit_fails_when_pipeline_tasks_finish_together(
 def test_manager_teardown_error_fails_and_reaps_only_owned_driver(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     state = _install_fake_playwright(
         monkeypatch,
         runs=[[0, 0]],
@@ -369,8 +369,8 @@ def test_manager_teardown_error_fails_and_reaps_only_owned_driver(
 def test_primary_render_error_survives_teardown_error_and_reaps_driver(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     state = _install_fake_playwright(
         monkeypatch,
         runs=[[0, 0]],
@@ -408,8 +408,8 @@ def test_primary_render_error_survives_teardown_error_and_reaps_driver(
 def test_browser_close_error_fails_and_reaps_only_owned_driver(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     state = _install_fake_playwright(
         monkeypatch,
         runs=[[0, 0]],

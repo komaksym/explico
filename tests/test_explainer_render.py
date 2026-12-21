@@ -23,15 +23,15 @@ from typing import Any
 
 import pytest
 
-from explico.explainer import doctor, render, voice
-from explico.explainer.check import find_phrase, spoken
-from explico.explainer.themes import DEFAULT_LOOK, look
-from explico.explainer.timing import at as cue_at
-from explico.explainer.timing import estimate, predict
-from explico.explainer.voice import KokoroBackend, NoneBackend, available, estimate_seconds, select
-from explico.model import PrRef
-from explico.pipeline import explain_slug
-from explico.tones import key_script
+from xplico.explainer import doctor, render, voice
+from xplico.explainer.check import find_phrase, spoken
+from xplico.explainer.themes import DEFAULT_LOOK, look
+from xplico.explainer.timing import at as cue_at
+from xplico.explainer.timing import estimate, predict
+from xplico.explainer.voice import KokoroBackend, NoneBackend, available, estimate_seconds, select
+from xplico.model import PrRef
+from xplico.pipeline import explain_slug
+from xplico.tones import key_script
 
 DATA = Path(__file__).resolve().parent / "data" / "explainer"
 
@@ -49,7 +49,7 @@ def test_voice_prediction_counts_measured_sentences_and_pauses() -> None:
 
 def test_diff_notes_stay_clear_of_code_during_row_reveal(tmp_path: Path) -> None:
     playwright = pytest.importorskip("playwright.sync_api")
-    assets = files("explico.explainer") / "assets"
+    assets = files("xplico.explainer") / "assets"
     with playwright.sync_playwright() as driver, driver.chromium.launch(headless=True) as browser:
         page = browser.new_page(viewport={"width": 1920, "height": 1080})
         page.set_content('<div id="root"></div>' + key_script())
@@ -60,7 +60,7 @@ def test_diff_notes_stay_clear_of_code_during_row_reveal(tmp_path: Path) -> None
                 ref, num, op, tokens: [{text}], motion: {reveal: [1, 2], enter: [0, 0.1]},
             });
             const note = text => ({do: 'note', line: 'here', t: 0.5, text});
-            window.seek = explicoMount(document.getElementById('root'), {
+            window.seek = xplicoMount(document.getElementById('root'), {
                 header: 'Diff notes', duration: 6, scenes: [{
                     type: 'diff', file: 'notes.py', start: 0, end: 6, fade: [5, 1],
                     sentences: [], layout: {font: 28, row_height: 44, top: 100},
@@ -792,8 +792,8 @@ def _record(
 def test_stuck_capture_is_bounded(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stage: str
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     state = _install_fake_playwright(
         monkeypatch,
         stuck_capture=stage == "capture",
@@ -822,8 +822,8 @@ def test_stuck_capture_is_bounded(
 def test_stuck_pipe_does_not_block_event_loop_and_is_reaped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     runs = [[i, i] for i in range(100)]
     state = _install_fake_playwright(monkeypatch, runs=runs, jpg=b"x" * 200_000)
     out = tmp_path / "out"
@@ -860,8 +860,8 @@ def test_stuck_pipe_does_not_block_event_loop_and_is_reaped(
 def test_failed_writer_fails_fast_and_cancels_stuck_capture(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "5.0")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "5.0")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     runs = [[i, i] for i in range(10)]
     state = _install_fake_playwright(monkeypatch, runs=runs, capture_delay=0.3)
     out = tmp_path / "out"
@@ -885,8 +885,8 @@ def test_failed_writer_fails_fast_and_cancels_stuck_capture(
 def test_ffmpeg_wait_after_eof_is_bounded_and_reaped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     state = _install_fake_playwright(monkeypatch)
     out = tmp_path / "out"
     out.mkdir()
@@ -909,8 +909,8 @@ def test_ffmpeg_wait_after_eof_is_bounded_and_reaped(
 def test_stuck_browser_close_is_bounded_after_capture_timeout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     state = _install_fake_playwright(monkeypatch, stuck_capture=True, close_hangs=True)
     out = tmp_path / "out"
     out.mkdir()
@@ -933,8 +933,8 @@ def test_stuck_browser_close_is_bounded_after_capture_timeout(
 def test_healthy_long_video_is_not_capped_by_inactivity_timeout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     runs = [[i, i] for i in range(24)]
     state = _install_fake_playwright(monkeypatch, runs=runs, capture_delay=0.06)
     out = tmp_path / "out"
@@ -981,9 +981,9 @@ def test_render_slot_wait_is_bounded_and_released(
 ) -> None:
     fcntl = pytest.importorskip("fcntl")
     monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw-test")
-    monkeypatch.setenv("EXPLICO_RENDER_SLOTS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_SLOTS", "1")
     monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
-    held = (tmp_path / "explico-render-0.lock").open("a")
+    held = (tmp_path / "xplico-render-0.lock").open("a")
     fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
     try:
         started = time.monotonic()
@@ -1006,10 +1006,10 @@ def test_stalled_render_releases_cache_and_slot_locks(
     fcntl = pytest.importorskip("fcntl")
     monkeypatch.setenv("PYTEST_XDIST_WORKER", "gw-test")
     monkeypatch.setenv("PYTEST_XDIST_TESTRUNUID", "stall-cache-test")
-    monkeypatch.setenv("EXPLICO_RENDER_SLOTS", "1")
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
-    monkeypatch.setenv("EXPLICO_RENDER_LOCK_TIMEOUT", "0.5")
-    monkeypatch.setenv("EXPLICO_RENDER_WORKERS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_SLOTS", "1")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("XPLICO_RENDER_LOCK_TIMEOUT", "0.5")
+    monkeypatch.setenv("XPLICO_RENDER_WORKERS", "1")
     monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
     state = _install_fake_playwright(monkeypatch, stuck_capture=True)
     out = tmp_path / "out"
@@ -1041,7 +1041,7 @@ def test_stalled_render_releases_cache_and_slot_locks(
 def test_stuck_narration_ffmpeg_is_bounded_and_reaped(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "1.0")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "1.0")
     with _fake_ffmpeg(monkeypatch, tmp_path, "time.sleep(60)") as pidfile:
         started = time.monotonic()
         with pytest.raises(render.RenderError, match="(?i)ffmpeg|stalled|timed out") as exc:
@@ -1063,7 +1063,7 @@ def test_stuck_narration_ffmpeg_is_bounded_and_reaped(
 def test_healthy_long_audio_is_not_capped_by_stall_floor(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("EXPLICO_RENDER_STALL_TIMEOUT", "0.2")
+    monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "0.2")
     with _fake_ffmpeg(monkeypatch, tmp_path, "time.sleep(0.5)") as pidfile:
         render.silence(3600.0, tmp_path / "narration.wav")
         assert pidfile.exists()

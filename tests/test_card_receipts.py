@@ -6,8 +6,8 @@ from typing import Any
 
 import pytest
 
-from explico.explainer.check import verify_board
-from explico.presentation import card
+from xplico.explainer.check import verify_board
+from xplico.presentation import card
 
 
 def _sym(

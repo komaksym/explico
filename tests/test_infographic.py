@@ -12,10 +12,10 @@ import numpy as np
 import numpy.typing as npt
 import pytest
 
-from explico import facts
-from explico.presentation import card, diagram
-from explico.presentation import infographic as gate
-from explico.presentation.comment import render_comment
+from xplico import facts
+from xplico.presentation import card, diagram
+from xplico.presentation import infographic as gate
+from xplico.presentation.comment import render_comment
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "tests" / "data" / "infographic"
@@ -213,8 +213,8 @@ def test_infobrief_caps_drop_risky_then_look() -> None:
 def test_gate_exact_text_passes() -> None:
     brief = tiny_brief()
     reads = (
-        read("Cart totals 2 files Infographic drawn by AI Words from explico", "psm-3"),
-        read("Cart totals 2 files Infographic drawn by AI Words from explico", "psm-11"),
+        read("Cart totals 2 files Infographic drawn by AI Words from xplico", "psm-3"),
+        read("Cart totals 2 files Infographic drawn by AI Words from xplico", "psm-11"),
     )
     assert gate.score_ocr(reads, brief).verdict == "pass"
 
@@ -222,8 +222,8 @@ def test_gate_exact_text_passes() -> None:
 def test_gate_missing_word_fails() -> None:
     brief = tiny_brief()
     reads = (
-        read("Cart 2 files Infographic drawn by AI Words from explico", "psm-3"),
-        read("Cart 2 files Infographic drawn by AI Words from explico", "psm-11"),
+        read("Cart 2 files Infographic drawn by AI Words from xplico", "psm-3"),
+        read("Cart 2 files Infographic drawn by AI Words from xplico", "psm-11"),
     )
     decision = gate.score_ocr(reads, brief)
     assert decision.verdict == "missing"
@@ -234,11 +234,11 @@ def test_gate_invented_word_fails() -> None:
     brief = tiny_brief()
     reads = (
         read(
-            "Cart totals 2 files watermelon Infographic drawn by AI Words from explico",
+            "Cart totals 2 files watermelon Infographic drawn by AI Words from xplico",
             "psm-3",
             90.0,
         ),
-        read("Cart totals 2 files Infographic drawn by AI Words from explico", "psm-11"),
+        read("Cart totals 2 files Infographic drawn by AI Words from xplico", "psm-11"),
     )
     decision = gate.score_ocr(reads, brief)
     assert decision.verdict == "invented"
@@ -248,8 +248,8 @@ def test_gate_invented_word_fails() -> None:
 def test_gate_wrong_number_fails() -> None:
     brief = tiny_brief()
     reads = (
-        read("Cart totals 7 files Infographic drawn by AI Words from explico", "psm-3"),
-        read("Cart totals 7 files Infographic drawn by AI Words from explico", "psm-11"),
+        read("Cart totals 7 files Infographic drawn by AI Words from xplico", "psm-3"),
+        read("Cart totals 7 files Infographic drawn by AI Words from xplico", "psm-11"),
     )
     decision = gate.score_ocr(reads, brief)
     assert decision.verdict == "invented"
@@ -266,8 +266,8 @@ def test_standalone_zero_cannot_be_replaced_by_the_letter_o() -> None:
 def test_gate_negation_fails() -> None:
     brief = tiny_brief()
     reads = (
-        read("Cart totals 2 files not Infographic drawn by AI Words from explico", "psm-3", 90.0),
-        read("Cart totals 2 files Infographic drawn by AI Words from explico", "psm-11"),
+        read("Cart totals 2 files not Infographic drawn by AI Words from xplico", "psm-3", 90.0),
+        read("Cart totals 2 files Infographic drawn by AI Words from xplico", "psm-11"),
     )
     assert gate.score_ocr(reads, brief).verdict == "invented"
 
@@ -284,7 +284,7 @@ def test_gate_low_confidence_noise_passes() -> None:
             ("AI", 90.0),
             ("Words", 90.0),
             ("from", 90.0),
-            ("explico", 90.0),
+            ("xplico", 90.0),
         ]
     ]
     words += NOISE
@@ -314,7 +314,7 @@ def test_gate_low_confidence_counts_for_coverage() -> None:
                         ("AI", 90.0),
                         ("Words", 90.0),
                         ("from", 90.0),
-                        ("explico", 90.0),
+                        ("xplico", 90.0),
                     ]
                 )
             ),
@@ -342,7 +342,7 @@ def test_gate_merged_neighbors_pass() -> None:
 
 
 def test_gate_merge_of_words_out_of_order_fails() -> None:
-    text = "Cart totals 2 files Infographic drawn by AI Words from explico"
+    text = "Cart totals 2 files Infographic drawn by AI Words from xplico"
     reads = (read(text + " totalscart", "psm-3"), read(text, "psm-11"))
     decision = gate.score_ocr(reads, tiny_brief())
     assert decision.verdict == "invented"
@@ -350,7 +350,7 @@ def test_gate_merge_of_words_out_of_order_fails() -> None:
 
 
 def test_gate_lost_short_word_is_missing_even_beside_a_long_one() -> None:
-    text = "Cart totals 2 files Infographic drawn by Words from explico"
+    text = "Cart totals 2 files Infographic drawn by Words from xplico"
     decision = gate.score_ocr((read(text, "psm-3"), read(text, "psm-11")), tiny_brief())
     assert decision.verdict == "missing"
     assert decision.missing == ((gate.DISCLOSURE, ("ai",)),)
@@ -360,7 +360,7 @@ def test_gate_reads_capital_i_as_lowercase_l() -> None:
     brief = gate.InfographicBrief(
         "t", (gate.BriefLine("chip", "CI 4/4 passed"), gate.BriefLine("note", gate.DISCLOSURE))
     )
-    text = "Cl 4/4 passed Infographic drawn by Al. Words from explico."
+    text = "Cl 4/4 passed Infographic drawn by Al. Words from xplico."
     assert gate.score_ocr((read(text, "psm-3"), read(text, "psm-11")), brief).verdict == "pass"
 
 
@@ -484,7 +484,7 @@ CANDIDATES = {
     "v2-em-5756-candidate-01": ("pass", ()),
     "v2-swarm-116-candidate-01": ("invented", ("9",)),
     "v2-swarm-116-candidate-02": ("pass", ()),
-    "librarysync-98-candidate-01": ("missing", ("Infographic drawn by AI. Words from explico.",)),
+    "librarysync-98-candidate-01": ("missing", ("Infographic drawn by AI. Words from xplico.",)),
     "librarysync-98-candidate-02": ("pass", ()),
     "librarysync-98-candidate-03": ("pass", ()),
     "em-5756-candidate-01": ("invented", ("onccomplete",)),
@@ -621,7 +621,7 @@ def test_brief_over_max_words_keeps_no_label_without_a_row() -> None:
 
 @pytest.mark.parametrize("word", ["no", "if", "or", "we", "as", "the", "q", "zx"])
 def test_gate_foreign_short_words_and_stopwords_fail(word: str) -> None:
-    text = "Cart totals 2 files Infographic drawn by AI Words from explico"
+    text = "Cart totals 2 files Infographic drawn by AI Words from xplico"
     decision = gate.score_ocr((read(text + " " + word, "psm-3"),), tiny_brief())
     assert decision.verdict == "invented"
     assert word in dict(decision.invented)
@@ -637,7 +637,7 @@ def test_gate_code_tokens_cannot_fold_or_split(drawn: str) -> None:
 
 def test_gate_reports_foreign_words_and_missing_lines_together() -> None:
     decision = gate.score_ocr(
-        (read("Cart 2 files watermelon Infographic drawn by AI Words from explico", "psm-3"),),
+        (read("Cart 2 files watermelon Infographic drawn by AI Words from xplico", "psm-3"),),
         tiny_brief(),
     )
     assert decision.verdict == "invented"
@@ -647,7 +647,7 @@ def test_gate_reports_foreign_words_and_missing_lines_together() -> None:
 
 def test_gate_requires_every_reading(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(gate, "tesseract_version", lambda: "tesseract 5")
-    text = "Cart totals 2 files Infographic drawn by AI Words from explico"
+    text = "Cart totals 2 files Infographic drawn by AI Words from xplico"
     words = read(text, "psm-3").words
     monkeypatch.setattr(
         gate, "_read_mode", lambda _png, psm, dpi: words if (psm, dpi) == ("3", "") else None
@@ -665,7 +665,7 @@ def test_read_modes_reports_modes_that_fail_to_read(
     png.write_bytes(b"unreadable image bytes")
     monkeypatch.setattr(gate, "_OCR_CACHE", {})
     monkeypatch.setattr(gate, "_TESSERACT_VERSION", None)
-    monkeypatch.delenv("EXPLICO_OCR_CACHE_DIR", raising=False)
+    monkeypatch.delenv("XPLICO_OCR_CACHE_DIR", raising=False)
     monkeypatch.setattr(
         subprocess,
         "run",
@@ -714,7 +714,7 @@ def test_read_modes_cache_key_includes_version_and_filters(
     monkeypatch.setattr(gate, "_read_mode", fake_read)
     monkeypatch.setattr(gate, "_DEFAULT_READ_MODE", fake_read)
     monkeypatch.setattr(gate, "_OCR_CACHE", {})
-    monkeypatch.delenv("EXPLICO_OCR_CACHE_DIR", raising=False)
+    monkeypatch.delenv("XPLICO_OCR_CACHE_DIR", raising=False)
     version = {"value": "tesseract 5.3"}
     monkeypatch.setattr(gate, "_cached_tesseract_version", lambda: version["value"])
 
@@ -745,11 +745,11 @@ def test_infobrief_long_mandatory_content_stays_in_budget() -> None:
 
 
 def test_doctor_does_not_call_a_broken_tesseract_available(monkeypatch: pytest.MonkeyPatch) -> None:
-    from explico.explainer import doctor
+    from xplico.explainer import doctor
 
     monkeypatch.setattr(gate, "tesseract_version", lambda: "")
     assert "unavailable" in doctor._tesseract()
-    assert "`explico explain` exits 2" in doctor._tesseract()
+    assert "`xplico explain` exits 2" in doctor._tesseract()
     assert "publishes no infographic" in doctor._tesseract()
 
 

@@ -10,7 +10,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "probe-public.sh"
 @pytest.mark.parametrize(
     ("diagnostic", "exit_code"),
     [
-        ("explico explain: no gated infographic published (status: missing).", 0),
+        ("xplico explain: no gated infographic published (status: missing).", 0),
         ("board check failed", 1),
     ],
 )

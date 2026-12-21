@@ -13,9 +13,9 @@ from unittest.mock import Mock
 
 import pytest
 
-from explico.github_source import API, GitHubSource, urllib_transport
-from explico.model import PrRef
-from explico.source import SourceError
+from xplico.github_source import API, GitHubSource, urllib_transport
+from xplico.model import PrRef
+from xplico.source import SourceError
 
 HEAD = "b" * 40
 PULL = {
@@ -86,7 +86,7 @@ def test_git_auth_header_uses_basic_x_access_token(
     import base64
     import subprocess
 
-    from explico import github_source
+    from xplico import github_source
 
     seen: list[dict[str, str]] = []
 

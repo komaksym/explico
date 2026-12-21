@@ -1,5 +1,5 @@
 name: Bug report
-description: Report a bug or unexpected behavior in explico
+description: Report a bug or unexpected behavior in xplico
 labels: ["bug"]
 body:
   - type: textarea
@@ -14,9 +14,9 @@ body:
     id: reproduction
     attributes:
       label: Steps to reproduce
-      description: Exact `explico` command and inputs needed to reproduce the issue.
+      description: Exact `xplico` command and inputs needed to reproduce the issue.
       placeholder: |
-        1. Run `explico map --source ...`
+        1. Run `xplico map --source ...`
         2. Observe ...
     validations:
       required: true
@@ -25,7 +25,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Output of `explico doctor`, Python version, and OS.
+      description: Output of `xplico doctor`, Python version, and OS.
       render: shell
     validations:
       required: false

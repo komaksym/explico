@@ -10,13 +10,13 @@ from time import perf_counter
 
 from playwright.sync_api import Error, Page, sync_playwright
 
-from explico.explainer.check import verify_board
-from explico.explainer.page import render_page
-from explico.explainer.render import fill, join_gate
-from explico.explainer.review import review as review_board
-from explico.explainer.timing import check_stamped_cues, fit_sentences
-from explico.explainer.voice import NoneBackend
-from explico.presentation import review_graphic
+from xplico.explainer.check import verify_board
+from xplico.explainer.page import render_page
+from xplico.explainer.render import fill, join_gate
+from xplico.explainer.review import review as review_board
+from xplico.explainer.timing import check_stamped_cues, fit_sentences
+from xplico.explainer.voice import NoneBackend
+from xplico.presentation import review_graphic
 
 DATA = Path(__file__).resolve().parents[1] / "tests/data"
 LOOKS = ("sorting",)
@@ -116,10 +116,10 @@ def playback(page: Page, shots: Path | None) -> list[str]:
     page.wait_for_function("t => !narr.paused && narr.currentTime > t + 0.2", arg=paused)
     assert play.inner_text() == "Pause"
     capture("Resume", "6")
-    audio.evaluate("a => a.currentTime = EXPLICO.board.scenes[0].end - 0.2")
+    audio.evaluate("a => a.currentTime = XPLICO.board.scenes[0].end - 0.2")
     page.wait_for_function("counter.textContent === 'Scene 2 of 6' && !narr.paused")
     page.wait_for_function("document.querySelector('#scale').innerText.includes('Prospect row')")
-    capture("Auto-advance", "EXPLICO.board.scenes[1].end - 2")
+    capture("Auto-advance", "XPLICO.board.scenes[1].end - 2")
     play.press("Enter")
     page.locator("#strip button").last.press("Enter")
     page.wait_for_function("!document.querySelector('.pg-ghost')")
@@ -128,7 +128,7 @@ def playback(page: Page, shots: Path | None) -> list[str]:
     page.wait_for_function("narr.ended && document.querySelector('#play').textContent === 'Play'")
     play.press("Enter")
     page.wait_for_function("""() => {
-        const start = EXPLICO.board.scenes.at(-1).start;
+        const start = XPLICO.board.scenes.at(-1).start;
         return !narr.paused && narr.currentTime > start && narr.currentTime < start + 2;
     }""")
     assert play.inner_text() == "Pause"

@@ -1,8 +1,8 @@
 """Stage 5: the PR card (card.png) and the PR comment (comment.md with Mermaid).
 
 Failure modes from docs/mvp/PLAN.md, each one a test here. Written before the
-implementation; they fail until `explico.presentation.card` and
-`explico.presentation.comment` exist.
+implementation; they fail until `xplico.presentation.card` and
+`xplico.presentation.comment` exist.
 """
 
 from __future__ import annotations
@@ -14,9 +14,9 @@ from typing import Any
 
 import pytest
 
-from explico.identity import to_jsonable
-from explico.presentation import card, comment
 from map_sample import shop_map
+from xplico.identity import to_jsonable
+from xplico.presentation import card, comment
 
 ROOT = Path(__file__).resolve().parents[1]
 MAPS = ROOT / "tests" / "data" / "explainer" / "maps"

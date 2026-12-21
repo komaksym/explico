@@ -1,4 +1,4 @@
-# Explico evidence retention policy
+# Xplico evidence retention policy
 
 Tracked evaluation and review evidence stays available for inspection. A path in `.gitignore`, a local path string, or a `.codex` directory does not by itself justify deletion, establish a secret, or prove that publication is safe. Each category below has a separate purpose and review rule.
 

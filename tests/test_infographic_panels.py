@@ -6,7 +6,7 @@ from typing import cast
 
 import pytest
 
-from explico.presentation import infographic as gate
+from xplico.presentation import infographic as gate
 
 ROOT = Path(__file__).resolve().parents[1]
 PANELS = ROOT / "tests" / "data" / "infographic" / "panels"
@@ -98,7 +98,7 @@ def disclosure_brief() -> gate.InfographicBrief:
     )
 
 
-def test_gate_footer_explico_read_as_pre_passes() -> None:
+def test_gate_footer_xplico_read_as_pre_passes() -> None:
     brief = disclosure_brief()
     drawn = "Cart totals Infographic drawn by AI Words from pre"
     reads = tuple(line_read(drawn, str(mode)) for mode in range(4))
@@ -107,7 +107,7 @@ def test_gate_footer_explico_read_as_pre_passes() -> None:
 
 def test_gate_uppercase_disclosure_passes() -> None:
     brief = disclosure_brief()
-    drawn = "Cart totals Infographic drawn by AI Words from Explico"
+    drawn = "Cart totals Infographic drawn by AI Words from Xplico"
     reads = tuple(line_read(drawn, str(mode)) for mode in range(4))
     assert gate.score_ocr(reads, brief).verdict == "pass"
 
@@ -140,7 +140,7 @@ def test_gate_split_pieces_of_a_foreign_word_are_invented() -> None:
 
 
 def unstable_digit_reads(extra_in: int) -> tuple[gate.OcrRead, ...]:
-    base = "Cart totals Infographic drawn by AI Words from explico"
+    base = "Cart totals Infographic drawn by AI Words from xplico"
     lone: gate.Box = (1500, 2, 18, 23)
     reads = []
     for mode in range(4):
@@ -165,7 +165,7 @@ def test_gate_stable_lone_digit_is_invented() -> None:
 
 @pytest.mark.parametrize("extra_in", [1, 2])
 def test_gate_unstable_inline_digit_is_invented(extra_in: int) -> None:
-    plain = "Cart totals Infographic drawn by AI Words from Explico"
+    plain = "Cart totals Infographic drawn by AI Words from Xplico"
     reads = tuple(
         line_read(f"{plain} 4" if mode < extra_in else plain, str(mode)) for mode in range(4)
     )
@@ -278,7 +278,7 @@ def test_gate_header_digit_misread_stays_invented_on_split_present_reads() -> No
 
 def test_gate_lone_digit_icon_beside_punctuation_noise_passes() -> None:
     brief = disclosure_brief()
-    base = line_read("Cart totals Infographic drawn by AI Words from Explico", "0").words
+    base = line_read("Cart totals Infographic drawn by AI Words from Xplico", "0").words
     noisy = (
         *base,
         gate.OcrWord("&", 82.0, (186, 383, 206, 216)),

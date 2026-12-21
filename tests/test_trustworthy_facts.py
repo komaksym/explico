@@ -6,13 +6,13 @@ from typing import Any
 
 import pytest
 
-from explico.brief import Delta, kind_of, sensitive_rule
-from explico.codegraph import parse_file
-from explico.facts import compute_facts
-from explico.identity import to_jsonable
-from explico.presentation.card import look_first, untested
-from explico.presentation.comment import render_comment
 from test_changemap import by_id, custom_map
+from xplico.brief import Delta, kind_of, sensitive_rule
+from xplico.codegraph import parse_file
+from xplico.facts import compute_facts
+from xplico.identity import to_jsonable
+from xplico.presentation.card import look_first, untested
+from xplico.presentation.comment import render_comment
 
 
 def test_unsupported_language_reports_limits_instead_of_no_changes(tmp_path: Path) -> None:

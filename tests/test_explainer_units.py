@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from explico.explainer.check import reading_problems
-from explico.explainer.units import key, units
+from xplico.explainer.check import reading_problems
+from xplico.explainer.units import key, units
 
 ROOT = Path(__file__).resolve().parents[1]
 MAP = ROOT / "tests/data/explainer/maps/pr12.json"
@@ -238,7 +238,7 @@ def test_code_entries_stay_in_one_file_and_hold_at_most_four_units() -> None:
 
 
 def test_cli_lists_units_with_their_ids(capsys: pytest.CaptureFixture[str]) -> None:
-    from explico.cli import main
+    from xplico.cli import main
 
     assert main(["board", "units", "--map", str(MAP)]) == 0
     out = capsys.readouterr().out
@@ -246,7 +246,7 @@ def test_cli_lists_units_with_their_ids(capsys: pytest.CaptureFixture[str]) -> N
 
 
 def test_opaque_test_file_still_classifies_under_test_role() -> None:
-    from explico.explainer.units import role
+    from xplico.explainer.units import role
 
     assert role({"path": "tests/test_source_cli.py", "kind": "opaque"}) == "test"
     assert role({"path": "pkg/tests/test_huge.py", "kind": "opaque"}) == "test"

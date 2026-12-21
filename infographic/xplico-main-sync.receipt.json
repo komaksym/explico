@@ -1,0 +1,13 @@
+{
+  "skill": "baoyu-infographic",
+  "style": "craft-handmade",
+  "layout": "bento-grid",
+  "aspect_ratio": "16:9",
+  "prompt_path": "prompts/xplico-main-sync.md",
+  "prompt_sha256": "e26553aa019dfbf598b4984e31c241a57e115360bda2d09e4f1251fc13c090dd",
+  "image_path": "infographic/xplico-main-sync.png",
+  "image_sha256": "b6f177a30248c50a5b2d21e7e0d8cd7e8a5c54752f20532550196cf88175df88",
+  "word_count": 12,
+  "purpose": "Summarize the complete prc to xplico rename across GitHub About, 231 repo files, and CI verification.",
+  "visual_note": "Cream paper canvas with title 'Xplico Everywhere Now' and three pastel paper panels: 'GitHub About Updated', '231 Files Renamed', and 'Checks Stay Green'."
+}

@@ -12,10 +12,10 @@ from typing import Any
 
 import pytest
 
-from explico.explainer import listen
-from explico.explainer.listen import ListenError, check_tokens, find_engine
-from explico.explainer.speech import code_tokens
-from explico.explainer.voice import Backend, VoiceError, available
+from xplico.explainer import listen
+from xplico.explainer.listen import ListenError, check_tokens, find_engine
+from xplico.explainer.speech import code_tokens
+from xplico.explainer.voice import Backend, VoiceError, available
 
 SHOP_BOARD = Path(__file__).resolve().parent / "data" / "boards" / "shop.json"
 
@@ -52,7 +52,7 @@ def test_offline_whisper_needs_a_local_checkpoint(
         calls.append(name)
         return SimpleNamespace(transcribe=lambda *_args, **_kwargs: {"text": "ok"})
 
-    monkeypatch.setenv("EXPLICO_WHISPER_OFFLINE", "1")
+    monkeypatch.setenv("XPLICO_WHISPER_OFFLINE", "1")
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
     monkeypatch.setitem(
         sys.modules,
@@ -122,7 +122,7 @@ def test_every_occurrence_must_be_heard() -> None:
 
 
 def test_no_engine_fails_with_install_hint(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("EXPLICO_MUESLI_CLI", "/nonexistent/muesli-cli")
+    monkeypatch.setenv("XPLICO_MUESLI_CLI", "/nonexistent/muesli-cli")
     monkeypatch.setattr(listen, "MUESLI_APP_CLI", Path("/nonexistent/app-cli"))
     monkeypatch.setattr(shutil, "which", lambda name: None)
     monkeypatch.setitem(sys.modules, "whisper", None)
@@ -215,7 +215,7 @@ def test_independent_span_groups_do_not_multiply_search(monkeypatch: pytest.Monk
 def test_inconclusive_span_search_is_recorded_in_cli_report(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from explico.cli import main
+    from xplico.cli import main
 
     board = _board("Say `alpha_bravo` and `alpha_alpha`.")
     (tmp_path / "board.json").write_text(json.dumps(board))
@@ -242,7 +242,7 @@ def test_inconclusive_span_search_is_recorded_in_cli_report(
 def test_missing_recorded_backend_is_a_cli_error(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from explico.cli import main
+    from xplico.cli import main
 
     def missing(name: str) -> Backend:
         raise VoiceError(f"{name} is unavailable")
@@ -267,7 +267,7 @@ def test_explain_then_listen_hears_every_code_name(tmp_path: Path) -> None:
         find_engine("auto")
     except ListenError as error:
         pytest.skip(str(error))
-    from explico.cli import main
+    from xplico.cli import main
 
     board = json.loads(SHOP_BOARD.read_text())
     board["scenes"][-1]["say"].append(
