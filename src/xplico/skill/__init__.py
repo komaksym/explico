@@ -57,6 +57,11 @@ def _canonical_text() -> str:
     return "\n\n".join((before.rstrip(), INDEPENDENT_REVIEW, sep + after)) + "\n"
 
 
+def skill_text() -> str:
+    """The complete board-writer instructions, including independent review."""
+    return _canonical_text()
+
+
 def codex_body_for(canonical: str) -> str:
     """The Codex section body derived from canonical SKILL.md text."""
     lines = canonical.splitlines()

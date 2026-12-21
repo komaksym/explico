@@ -118,7 +118,9 @@ def playback(page: Page, shots: Path | None) -> list[str]:
     capture("Resume", "6")
     audio.evaluate("a => a.currentTime = XPLICO.board.scenes[0].end - 0.2")
     page.wait_for_function("counter.textContent === 'Scene 2 of 6' && !narr.paused")
-    page.wait_for_function("document.querySelector('#scale').innerText.includes('Prospect row')")
+    page.wait_for_function(
+        "document.querySelector('#scale').innerText.toLowerCase().includes('prospect row')"
+    )
     capture("Auto-advance", "XPLICO.board.scenes[1].end - 2")
     play.press("Enter")
     page.locator("#strip button").last.press("Enter")

@@ -138,8 +138,8 @@ The older b880513 proof remains historical evidence. The final acceptance packag
 Run the same check from the repository root:
 
 ```bash
-XPLICO_FRESH_CACHE=$(mktemp -d /private/tmp/xplico-trust-cold-XXXXXX)
-PLAYWRIGHT_BROWSERS_PATH=/Users/koval/dev/xplico/artifacts/release/browser-cache UV_CACHE_DIR="$XPLICO_FRESH_CACHE" bash scripts/verify-release.sh
+XPLICO_FRESH_CACHE=$(mktemp -d "${TMPDIR:-/tmp}/xplico-trust-cold-XXXXXX")
+PLAYWRIGHT_BROWSERS_PATH="$PWD/artifacts/release/browser-cache" UV_CACHE_DIR="$XPLICO_FRESH_CACHE" bash scripts/verify-release.sh
 ```
 
 ## Step 1 verification

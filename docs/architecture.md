@@ -21,12 +21,17 @@ Each successful rerun replaces the full generated folder using a short lock and 
 
 `xplico explain` does not call an LLM. Your coding agent reads `map.json` and the diff, selects evidence, and writes `board.json` using the bundled [xplico-explain skill](../src/xplico/skill/SKILL.md).
 
-Install the skill for your agent (the installer asks before writing to default paths; pass `--dest` for a custom folder):
+Install the skill for your agent. The installer asks before writing to default paths; pass `--dest` explicitly for unattended setup. Claude and Codex use different destination kinds:
 
 ```sh
-xplico skill install claude   # default: ~/.claude/skills/xplico-explain/SKILL.md
-xplico skill install codex    # default: appends a section to ./AGENTS.md
+# Claude Code: --dest is a skills directory; writes ~/.claude/skills/xplico-explain/SKILL.md
+xplico skill install claude --dest ~/.claude/skills
+
+# Codex CLI: run inside the target project; --dest is that project folder and writes ./AGENTS.md
+xplico skill install codex --dest "$PWD"
 ```
+
+For Codex, `--dest` is the target project folder, not a skills directory. The installer writes or updates `AGENTS.md` there with an `xplico-explain` section. Do not pass `~/.codex/skills`; that would create `~/.codex/skills/AGENTS.md`, which is not the project instruction file Codex reads.
 
 Board authoring commands:
 
@@ -40,6 +45,28 @@ xplico board coverage board.json --map map.json
 ```
 
 `--map` uses a stored capture and skips live GitHub acquisition (`map_source: stored`, `live_head_sha: null`, `stored_head_sha` preserved). For offline full-file syntax highlighting, pass `--git-dir` pointing to a bare repository containing the captured base and head commits.
+
+### Coding-agent access, models, and billing
+
+Xplico is a local CLI with no account system, sign-in, model API key, or provider subscription. It writes local files only. The coding agent is separate: it uses its own provider account and model, reads `map.json` and the diff, and writes `board.json`. `GITHUB_TOKEN` is optional and only authenticates GitHub reads for private repositories or higher API rate limits; it is not a model credential. A ChatGPT or claude.ai chat-app account alone is not coding-agent CLI access.
+
+- **Claude Code (verified Xplico installer target):** install and authenticate using [Anthropic's official setup](https://code.claude.com/docs/en/setup) and [authentication docs](https://code.claude.com/docs/en/authentication). Anthropic requires Claude Pro, Max, Ultra, Team, or Enterprise, a Claude Console account, or a supported cloud provider such as Amazon Bedrock, Google Cloud's Agent Platform, or Microsoft Foundry. The free claude.ai plan does not include Claude Code. Subscription and Console/API billing are separate. Then run `xplico skill install claude --dest ~/.claude/skills`.
+- **Codex CLI (verified Xplico installer target):** install and authenticate using [OpenAI's official CLI docs](https://developers.openai.com/codex/cli/), [authentication docs](https://developers.openai.com/codex/auth), and [Codex pricing](https://developers.openai.com/codex/pricing). OpenAI documents two local sign-in paths: Sign in with ChatGPT on eligible plans, or an OpenAI API key billed separately at API rates. Codex pricing lists Codex CLI for ChatGPT Plus, Pro, Business, Enterprise, and Edu plans. Free and Go ChatGPT plans do not list Codex CLI access. A ChatGPT plan does not provide an API key or API credit. Then run `xplico skill install codex --dest "$PWD"` in the target project.
+- **Gemini CLI and Antigravity CLI (untested; no Xplico installer):** `xplico skill install` accepts only `claude` and `codex`. Xplico tests neither Gemini CLI nor Antigravity CLI.
+- **Other agents and models:** other agents and models, including DeepSeek, are untested. Do not describe them as supported without running and recording a verification.
+
+### Independent review and per-scene questions
+
+A complete board render writes `review-request.json` and a pending `review.json`; the CLI output includes `"independent_review": "pending"`. A passing `board check` or `check_passed: true` in `run.json` does not close this gate. A fresh independent reviewer in a separate session, different from the board writer and every earlier reviewer of the round, copies `review.json` outside the output folder, preserves `round` and `sha256`, and fills `reviewer`, `status`, `evidence` (for `claims`, `omissions`, `links`, `graphics`, and `motion`), and `findings`. Submit with the writer's session ID, then check the verdict:
+
+```sh
+xplico audit "$out" --submit "$response" --author "$writer_session"
+xplico audit "$out"
+```
+
+Both commands must exit 0 with `status: passed`. A passing `claims` field cites a changed `file:line` from `map.json`, and `motion` cites video time. Pending, self-review, reused reviewers, stale hashes, and changed artifacts fail. On `changes_requested`, fix the board, rerender, and use a new reviewer.
+
+With `--infographic local`, every source scene reached by the review must define a `review_question` about observable behavior. The question must end with `?`, contain at least three words, and not start with `Verify`, `Trace`, or `Inspect`; a top-level question alone is not enough. A missing or invalid scene question fails local generation and names the scene and file.
 
 ## What the Checker Proves
 
@@ -55,7 +82,7 @@ xplico board coverage board.json --map map.json
 
 ## Infographic Brief and OCR / Geometric Gate
 
-Successful board runs require a passing `--infographic` candidate. Every `explain` run writes `infographic/brief.json`, which defines the exact text lines a drawing may show: headline, node lines, legend, computed facts, look-first rows, risky rows, test verdict, and the disclosure `"Infographic drawn by AI. Words from xplico."`.
+Successful board runs require a passing `--infographic` candidate. Every `explain` run writes `infographic/brief.json`, which defines the exact text lines a drawing may show: headline, node lines, legend, computed facts, look-first rows, risky rows, test verdict, and the disclosure `"Infographic drawn by AI. Words from Xplico."`.
 
 - **Node lines:** Up to three exact added or removed production calls, plus an optional node counting distinct test callers with added exact calls. When unavailable, `xplico` can extract Go call-to-typed-error mappings from complete pinned head files, and Python docstring deltas (`Before docs:` / `After docs:`) from complete pinned base and head files.
 - **Relations:** `relations` lists node pairs that must be connected by arrows. Briefs with relations start with three fact chips; briefs without relations start with six.
@@ -79,7 +106,7 @@ xplico listen artifacts/explain/<run>
 
 ### Optional Kokoro Voice Setup (Python 3.12 only)
 
-Kokoro narration requires Python 3.12 (`<3.13`), PyTorch, spaCy, the `en_core_web_sm` model, and the eSpeak phonemizer runtime. First synthesis downloads `hexgrad/Kokoro-82M` from Hugging Face.
+Kokoro narration requires Python 3.12 (`<3.13`), PyTorch, spaCy, the `en_core_web_sm` model, and the eSpeak phonemizer runtime (`sudo apt-get install -y espeak-ng` on Linux). First synthesis downloads `hexgrad/Kokoro-82M` from Hugging Face. On Linux, avoid CUDA wheels by installing the `voice` extra with `uv pip install --torch-backend=cpu`; `uv tool install` and `uv sync` have no `--torch-backend` flag.
 
 From a local checkout:
 
@@ -89,14 +116,26 @@ uv run playwright install chromium
 uv run xplico doctor
 ```
 
-From a built wheel, install the `voice` extra on Python 3.12 and run `python -m spacy download en_core_web_sm` in the same environment.
+On Linux, use `uv run playwright install --with-deps chromium` instead. For a tool install, run `uv tool install --python 3.12 --with-executables-from playwright "xplico[video] @ git+https://github.com/komaksym/xplico"`, then run `playwright install chromium` (or `playwright install --with-deps chromium` on Linux).
+
+From a built wheel, install the `voice` extra on Python 3.12, then install the pinned spaCy model into that environment without pip:
+
+```sh
+uv pip install --python "$(uv tool dir)/xplico/bin/python" \
+  "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+```
+
+Use the environment's interpreter path in place of `"$(uv tool dir)/xplico/bin/python"` for a non-tool virtualenv. The spaCy CLI download helper needs pip or an active virtualenv and fails in a bare `uv venv` or tool environment.
 
 On macOS, Kokoro defaults to Homebrew eSpeak paths. For custom installations, set `ESPEAK_DATA_PATH` and `PHONEMIZER_ESPEAK_LIBRARY`.
 
 ## Other Commands
 
-- `xplico brief` — computes a text brief for a PR.
-- `xplico review`, `xplico status`, `xplico decide` — earlier review and freshness workflow commands.
 - `xplico explain` without `--board` — captures `map.json`, a comment draft, and `run.json` without rendering video or `page.html`.
+- `xplico board` — `guide`, `show`, `find`, `units`, `check`, `coverage`, and `preview` commands for maps and boards.
+- `xplico audit` — submit or check the independent review verdict.
+- `xplico doctor` — check local dependencies and print recovery commands.
+- `xplico listen` — verify narration pronunciation against planted controls.
+- `xplico skill install claude|codex` — install the bundled board-writing skill.
 
 Run `xplico --help` or `xplico <command> --help` for full flags.

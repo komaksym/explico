@@ -156,7 +156,16 @@ def test_authored_diagram_routes_and_copies_only_selected_blocks(tmp_path: Path)
             {"kind": "label", "x": 950, "y": 800, "text": "Slow path", "at": "routes failures"},
         ],
     }
-    render(board, m, verify_board(board, m), tmp_path, NoneBackend(), None, keys_only=True)
+    render(
+        board,
+        m,
+        verify_board(board, m),
+        tmp_path,
+        NoneBackend(),
+        None,
+        keys_only=True,
+        look_name="sorting",
+    )
     with sync_playwright() as driver:
         browser = driver.chromium.launch(headless=True)
         page = browser.new_page(viewport={"width": 1920, "height": 1080})
@@ -203,7 +212,7 @@ def test_sorting_look_registered_and_accepted_by_cli() -> None:
     pairs = key_pairs("sorting")
     assert [c for _, c in pairs] == [SORTING[tone] for tone in TONES]
 
-    args = build_parser().parse_args(["explain", "--source", "fixture:shop"])
+    args = build_parser().parse_args(["explain", "--source", "fixture:shop", "--look", "sorting"])
     assert args.look == "sorting"
 
     explicit_dark = build_parser().parse_args(
@@ -211,7 +220,9 @@ def test_sorting_look_registered_and_accepted_by_cli() -> None:
     )
     assert explicit_dark.look == "dark"
 
-    preview_args = build_parser().parse_args(["board", "preview", "board.json"])
+    preview_args = build_parser().parse_args(
+        ["board", "preview", "board.json", "--look", "sorting"]
+    )
     assert preview_args.look == "sorting"
 
 
@@ -309,8 +320,8 @@ def test_system_view_uses_short_labels_and_keeps_interactive_sources(tmp_path: P
     scene["groups"][2]["items"][0].pop("kind")
     scene["cues"].pop()
     facts = verify_board(board, m)
-    render(board, m, facts, tmp_path, NoneBackend(), keys_only=True)
-    render_page(board, m, tmp_path, board["duration"], has_video=False)
+    render(board, m, facts, tmp_path, NoneBackend(), keys_only=True, look_name="sorting")
+    render_page(board, m, tmp_path, board["duration"], has_video=False, look_name="sorting")
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         page = browser.new_page()
@@ -727,7 +738,7 @@ def test_sorting_graph_nodes_classify_gate_and_bin_shapes(tmp_path: Path) -> Non
 
     facts = verify_board(board, m)
     out = tmp_path / "graph-shapes"
-    render(board, m, facts, out, NoneBackend(), None, keys_only=True)
+    render(board, m, facts, out, NoneBackend(), None, keys_only=True, look_name="sorting")
     scene1 = board["scenes"][1]
     t_mid = (scene1["start"] + scene1["end"]) / 2
 

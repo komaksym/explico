@@ -3,10 +3,37 @@
    and crisp white hairlines. System View groups and edges render as geometric SVG primitives
    with seek-safe animated tokens in engine.js when --xplico-look is sorting. */
 :root {
+  color-scheme: dark;
   --xplico-look: sorting;
   --xplico-bg: #000000;
   --xplico-text: #ECECEC;
   --xplico-dim: #9A9A9A;
+  --canvas: #000000;
+  --canvas-soft: #000000;
+  --hairline: #2A2A2A;
+  --hairline-strong: #3A3A3A;
+  --ink: #ECECEC;
+  --ink-2: #ECECEC;
+  --ink-mute: #9A9A9A;
+  --primary: #F0C65A;
+  --primary-deep: #F0C65A;
+  --primary-tint: rgba(240,198,90,0.12);
+  --part-blue: #58C4DD;
+  --part-blue-soft: #000000;
+  --add-ink: #83C167;
+  --add-bg: #12261A;
+  --del-ink: #FC6255;
+  --del-bg: #2D1416;
+  --syn-k: #58C4DD;
+  --syn-s: #F0C65A;
+  --syn-n: #F0C65A;
+  --syn-c: #6A6A6A;
+  --syn-f: #83C167;
+  --syn-t: #7EE787;
+  --syn-b: #C792EA;
+  --on-primary: #000000;
+  --sans: system-ui, -apple-system, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 html, body, .emount { background: #000000; }

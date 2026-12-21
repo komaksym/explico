@@ -1,5 +1,7 @@
 # Release readiness, 2026-10-08
 
+> Historical assessment. It describes the repository at `eeaba4b` (later renamed and restructured). Current status is in [STATUS.md](../mvp/STATUS.md) and [PUBLISH.md](PUBLISH.md). Evaluation files referenced below live at the [`archive/eval-v0.2`](https://github.com/komaksym/xplico/tree/archive/eval-v0.2/eval) tag.
+
 ## Summary
 
 xplico is not ready to release as a pull request visualizer. On one Mac, a fresh clone installs and runs on public pull requests that the project has never seen. On those pull requests, xplico prints statements that the diff contradicts. No evidence shows that people find the output useful. The public repository has no license.
@@ -45,7 +47,7 @@ All six pull requests come from GitHub's Copilot coding agent, and all six are m
 
 ## Defects
 
-A defect is output that a user sees and that the diff, or other xplico output, contradicts. In each repro, "explain URL" means `uv run xplico explain --source URL --voice none --out /tmp/xplico-check` in a clone.
+A defect is output that a user sees and that the diff, or other xplico output, contradicts. In each repro, "explain URL" means `uv run xplico explain --source URL --voice none --out "$TMPDIR/xplico-check"` in a clone.
 
 ### Statements that mislead a reviewer
 
@@ -146,7 +148,7 @@ xplico does not check group titles, subtitles or notes. Trial B's final "after" 
 
 The repository's eval asks an agent reader 96 questions per output, with that output alone. Two runs were scored. Neither meets all of the frozen targets.
 
-| Output | [2026-10-06-full](../../eval/runs/2026-10-06-full/scoreboard.md) | [2026-10-08-release-check](../../eval/runs/2026-10-08-release-check/scoreboard.md) | Target |
+| Output | [2026-10-06-full](https://github.com/komaksym/xplico/blob/archive/eval-v0.2/eval/runs/2026-10-06-full/scoreboard.md) | [2026-10-08-release-check](https://github.com/komaksym/xplico/blob/archive/eval-v0.2/eval/runs/2026-10-08-release-check/scoreboard.md) | Target |
 |---|---|---|---|
 | Walkthrough (C4) | 69.8% | 46.9% | 85% |
 | Muted video frames (C3) | 46.9% | 38.5% | 70% |
@@ -157,9 +159,9 @@ The repository's eval asks an agent reader 96 questions per output, with that ou
 
 Each output must also score 30 points above the baseline, which means 62.3% or more. The baseline reader saw only the title and description, and scored 32.3%. Only the walkthrough in the 2026-10-06-full run met that target, at 69.8%. In the 2026-10-08 run, no output met it. The card met its own 35% target once, at 35.4% in the 2026-10-08 run.
 
-[ARCHIVED.md](../../eval/runs/ARCHIVED.md) lists a rebaseline, two fix rounds and a release candidate after the first scored run. None of them finished scoring. The current code has no scored run, so the numbers above describe older output ([STATUS.md](../mvp/STATUS.md)).
+[Archived run status](https://github.com/komaksym/xplico/blob/archive/eval-v0.2/eval/runs/ARCHIVED.md) lists a rebaseline, two fix rounds and a release candidate after the first scored run. None of them finished scoring. The current code has no scored run, so the numbers above describe older output ([STATUS.md](../mvp/STATUS.md)).
 
-All three human sheets in [eval/human/](../../eval/human/) are blank. No person has said whether they would put xplico's output on a pull request. The comparison sheet against CodeRabbit and Coldtea PR Lens is blank too.
+All three human sheets in the [archived eval/human folder](https://github.com/komaksym/xplico/tree/archive/eval-v0.2/eval/human) are blank. No person has said whether they would put Xplico's output on a pull request. The comparison sheet against CodeRabbit and Coldtea PR Lens is blank too.
 
 Both trial agents judged that a new reviewer would understand the main change from their video and walkthrough. The frame review for this report agrees that both videos state the main change in line with the diff. This is agent judgment. It is not evidence that people find xplico useful.
 

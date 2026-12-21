@@ -9,6 +9,7 @@ import sys
 import time
 from pathlib import Path
 
+from xplico import __version__
 from xplico.explainer.themes import DEFAULT_LOOK, LOOKS
 from xplico.fixture_source import FIXTURE_EPOCH
 from xplico.github_source import GitHubSource
@@ -68,6 +69,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="xplico",
         description="Generate local PR walkthrough videos, interactive HTML pages, and infographics.",
     )
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     explain = sub.add_parser("explain", help="render a narrated explainer video for a PR")
@@ -139,8 +141,9 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"visual look for the preview stills (default: {DEFAULT_LOOK})",
     )
 
-    skill = sub.add_parser("skill", help="install the board-writer skill for your agent")
+    skill = sub.add_parser("skill", help="install or print the board-writer skill for your agent")
     skill_sub = skill.add_subparsers(dest="skill_command", required=True)
+    skill_sub.add_parser("print", help="print the bundled xplico-explain instructions")
     install = skill_sub.add_parser("install", help="install the xplico-explain skill")
     install.add_argument("agent", choices=["claude", "codex"])
     install.add_argument(
@@ -410,6 +413,11 @@ def _main(argv: list[str] | None = None) -> int:
 
     if args.command == "skill":
         from xplico import skill as skill_pkg
+
+        if args.skill_command == "print":
+            print(skill_pkg.skill_text(), end="")
+
+            return 0
 
         if args.skill_command == "install":
             dest = args.dest

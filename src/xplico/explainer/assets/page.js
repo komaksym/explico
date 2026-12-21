@@ -68,9 +68,64 @@
     }
   }
 
+  // Group each grp with the pills that follow it, so narrow screens can stack group cards.
+  function decorate(i) {
+    scale.classList.remove('pg-reflow', 'pg-scaled');
+    stage.classList.remove('pg-scaled');
+    var scene = scale.querySelector('.scene');
+    if (!scene) { scale.classList.add('pg-reflow'); return; }
+    var groups = Array.prototype.filter.call(scene.children, function (c) {
+      return c.classList.contains('grp');
+    });
+    groups.forEach(function (grp) {
+      var wrap = document.createElement('div');
+      wrap.className = 'pg-mgroup';
+      scene.insertBefore(wrap, grp);
+      wrap.appendChild(grp);
+      var next = wrap.nextSibling;
+      while (next && next.nodeType === 1 && next.classList.contains('pill')
+        && !next.classList.contains('fly')) {
+        var after = next.nextSibling;
+        wrap.appendChild(next);
+        next = after;
+      }
+    });
+    // Marks, notes and arrow labels are appended to the scene in cue order. Move each one
+    // beside the group or pill it names, so stacked cards keep the cue attached to its target.
+    var callouts = Array.prototype.slice.call(scene.children).filter(function (c) {
+      return c.classList.contains('gmark') || c.classList.contains('gnote')
+        || c.classList.contains('galabel');
+    });
+    function takeCallout(kind) {
+      for (var k = 0; k < callouts.length; k++) {
+        if (callouts[k].classList.contains(kind)) return callouts.splice(k, 1)[0];
+      }
+      return null;
+    }
+    ((scenes[i] || {}).cues || []).forEach(function (cue) {
+      var el = null, targetId = cue.id;
+      if (cue.do === 'mark') el = takeCallout('gmark');
+      else if (cue.do === 'note') el = takeCallout('gnote');
+      else if (cue.do === 'arrow' && cue.label) { el = takeCallout('galabel'); targetId = cue.from; }
+      if (!el || !targetId) return;
+      var target = scale.querySelector('.grp[data-id="' + CSS.escape(targetId) + '"], .pill[data-id="' + CSS.escape(targetId) + '"]');
+      var wrap = target && target.closest('.pg-mgroup');
+      if (!wrap) return;
+      if (cue.do === 'arrow' && target.classList.contains('grp')) wrap.appendChild(el);
+      else target.parentNode.insertBefore(el, target.nextSibling);
+    });
+    if (scale.querySelector('.title-wrap, .diff, .list, .stats, .outro, .bars, .rc, .screens, .calc, .pg-mgroup')) {
+      scale.classList.add('pg-reflow');
+    } else {
+      scale.classList.add('pg-scaled');
+      stage.classList.add('pg-scaled');
+    }
+  }
+
   function mount(i) {
     scale.innerHTML = '';
     seek = window.xplicoMount(scale, board, i);
+    decorate(i);
     var targets = data.targets[i];
     if (targets.length && targets[0].id) {
       // Group boxes: each target names the box it opens.
@@ -95,7 +150,9 @@
     });
     hint.textContent = !regions.length ? '' : scale.querySelector('.source-dot')
       ? 'Click any labeled chip on the diagram to inspect its source diff.'
-      : targets[0].id ? 'Click a box to open its hunk.' : 'Click a code line to open its hunk.';
+      : targets[0].id ? 'Click a box to open its hunk.'
+      : scale.querySelector('.item') ? 'Click a list item to open its hunk.'
+      : 'Click a code line to open its hunk.';
     var links = (data.receipts || [])[i] || [];
     receipts.innerHTML = '';
     receipts.hidden = !links.length;
@@ -197,8 +254,113 @@
     });
   });
 
-  var infoBtn = el('info-open');
-  if (infoBtn) infoBtn.addEventListener('click', function () { el('info').showModal(); });
+  var infoBtn = el('info-open'), info = el('info'), infoView = el('info-view');
+  var infoImg = info ? info.querySelector('img') : null;
+  var infoZoom = 1, infoFit = 1, infoDrag = null;
+  function infoMetrics() {
+    var cs = getComputedStyle(info);
+    var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    var bar = info.querySelector('.pg-info-bar');
+    var barH = bar ? bar.getBoundingClientRect().height + 8 : 0;
+    return {
+      availW: Math.max(120, infoView.clientWidth),
+      availH: Math.max(160, window.innerHeight * 0.94 - padY - barH - 2)
+    };
+  }
+  function infoSetZoom(z, keepCenter) {
+    if (!infoImg || !infoImg.naturalWidth) return;
+    var cw = infoView.clientWidth, ch = infoView.clientHeight;
+    var cx = infoView.scrollWidth > cw ? (infoView.scrollLeft + cw / 2) / infoView.scrollWidth : 0.5;
+    var cy = infoView.scrollHeight > ch ? (infoView.scrollTop + ch / 2) / infoView.scrollHeight : 0.5;
+    infoZoom = Math.max(infoFit, Math.min(2.5, z));
+    infoImg.style.width = Math.round(infoImg.naturalWidth * infoZoom) + 'px';
+    infoImg.style.height = Math.round(infoImg.naturalHeight * infoZoom) + 'px';
+    if (keepCenter) {
+      infoView.scrollLeft = Math.max(0, cx * infoView.scrollWidth - cw / 2);
+      infoView.scrollTop = Math.max(0, cy * infoView.scrollHeight - ch / 2);
+    }
+  }
+  function infoMeasure() {
+    var m = infoMetrics();
+    infoView.style.maxHeight = Math.round(m.availH) + 'px';
+    infoFit = Math.min(m.availW / infoImg.naturalWidth, m.availH / infoImg.naturalHeight, 1);
+  }
+  function infoLayout(initial) {
+    if (!infoImg || !infoImg.naturalWidth) return;
+    infoMeasure();
+    if (initial) {
+      var readable = Math.min(1, Math.max(infoFit, 1080 / infoImg.naturalWidth));
+      infoZoom = window.innerWidth <= 900 ? readable : infoFit;
+      infoSetZoom(infoZoom, false);
+      infoView.scrollLeft = 0;
+      infoView.scrollTop = 0;
+    } else {
+      infoSetZoom(Math.max(infoZoom, infoFit), true);
+    }
+  }
+  function infoFitView() {
+    if (!infoImg || !infoImg.naturalWidth) return;
+    infoMeasure();
+    infoZoom = infoFit;
+    infoSetZoom(infoFit, false);
+    infoView.scrollLeft = 0;
+    infoView.scrollTop = 0;
+  }
+  if (infoBtn && info && infoView && infoImg) {
+    infoBtn.addEventListener('click', function () {
+      info.showModal();
+      var ready = function () {
+        infoLayout(true);
+        if (infoView.focus) infoView.focus({ preventScroll: true });
+      };
+      if (infoImg.complete && infoImg.naturalWidth) ready();
+      else infoImg.addEventListener('load', ready, { once: true });
+    });
+    el('info-zoom-in').addEventListener('click', function () { infoSetZoom(infoZoom * 1.25, true); });
+    el('info-zoom-out').addEventListener('click', function () { infoSetZoom(infoZoom / 1.25, true); });
+    el('info-fit').addEventListener('click', infoFitView);
+    infoView.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      infoDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, sl: infoView.scrollLeft, st: infoView.scrollTop };
+      infoView.classList.add('dragging');
+      if (infoView.setPointerCapture) infoView.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    infoView.addEventListener('pointermove', function (e) {
+      if (!infoDrag || e.pointerId !== infoDrag.id) return;
+      infoView.scrollLeft = infoDrag.sl - (e.clientX - infoDrag.x);
+      infoView.scrollTop = infoDrag.st - (e.clientY - infoDrag.y);
+    });
+    function endInfoDrag(e) {
+      if (!infoDrag || (e && e.pointerId !== undefined && e.pointerId !== infoDrag.id)) return;
+      infoDrag = null;
+      infoView.classList.remove('dragging');
+    }
+    infoView.addEventListener('pointerup', endInfoDrag);
+    infoView.addEventListener('pointercancel', endInfoDrag);
+    infoView.addEventListener('lostpointercapture', endInfoDrag);
+    infoView.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      infoSetZoom(infoZoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), true);
+    }, { passive: false });
+    infoView.addEventListener('keydown', function (e) {
+      var step = 48;
+      if (e.key === 'ArrowLeft') { infoView.scrollLeft -= step; e.preventDefault(); }
+      else if (e.key === 'ArrowRight') { infoView.scrollLeft += step; e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { infoView.scrollTop -= step; e.preventDefault(); }
+      else if (e.key === 'ArrowDown') { infoView.scrollTop += step; e.preventDefault(); }
+      else if (e.key === '+' || e.key === '=') { infoSetZoom(infoZoom * 1.25, true); e.preventDefault(); }
+      else if (e.key === '-') { infoSetZoom(infoZoom / 1.25, true); e.preventDefault(); }
+    });
+    info.addEventListener('close', function () {
+      infoDrag = null;
+      infoView.classList.remove('dragging');
+    });
+    window.addEventListener('resize', function () {
+      if (info.open) infoLayout(false);
+    });
+  }
 
   document.addEventListener('keydown', function (e) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -222,8 +384,6 @@
     strip.appendChild(b);
   });
 
-  fit();
-  show(0);
   // Seeking to a time first mounts the scene that holds it, as the audio clock does.
   function seekAny(t) {
     var i = 0;
@@ -236,5 +396,11 @@
     }
     seek(t);
   }
-  window.xplicoPage = { show: show, seek: seekAny, scene: function () { return cur; } };
+  function start() {
+    fit();
+    show(0);
+    window.xplicoPage = { show: show, seek: seekAny, scene: function () { return cur; } };
+  }
+  var fonts = window.xplicoFontsReady || Promise.resolve();
+  fonts.then(start, start);
 })();

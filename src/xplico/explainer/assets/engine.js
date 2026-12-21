@@ -9,7 +9,9 @@
   const look = getComputedStyle(document.documentElement);
   const v = (name, dflt) => look.getPropertyValue(name).trim() || dflt;
   const isSorting = v('--xplico-look', '') === 'sorting';
-  const C = { blue, green, red, gold, grey, text: v('--xplico-text', '#ECEFF4'), dim: v('--xplico-dim', '#5B6475'), bg: v('--xplico-bg', '#0E1320') };
+  const C = { blue, green, red, gold, grey, text: v('--xplico-text', '#0a2540'), dim: v('--xplico-dim', '#596980'), bg: v('--xplico-bg', '#ffffff') };
+  const sans = v('--sans', '"Plus Jakarta Sans", sans-serif');
+  const mono = v('--mono', '"JetBrains Mono", monospace');
   const STATUS = { modified: C.gold, added: C.green, context: C.grey, removed: C.red, kept: C.grey };
   const TONE = { bad: C.red, good: C.green, info: C.gold };
   const clamp = x => Math.max(0, Math.min(1, x));
@@ -448,7 +450,7 @@
   let HF = null;
   const headFonts = root => {
     if (HF) return HF;
-    const p = D('grp', '<div class="gt">Xg</div><div class="gs">Xg</div>', root);
+    const p = D('grp', '<div class="gt">Xg</div><div class="gs">Xg</div><div class="plabel">Xg</div>', root);
     p.style.visibility = 'hidden';
     const read = el => {
       const c = getComputedStyle(el), n = v => parseFloat(v) || 0;
@@ -456,7 +458,7 @@
         side: n(c.marginLeft) + n(c.marginRight) + n(c.paddingLeft) + n(c.paddingRight),
         h: el.offsetHeight + n(c.marginTop) + n(c.marginBottom) };
     };
-    HF = { gt: read(p.children[0]), gs: read(p.children[1]) };
+    HF = { gt: read(p.children[0]), gs: read(p.children[1]), pl: read(p.children[2]) };
     p.remove();
     return HF;
   };
@@ -470,8 +472,8 @@
     const cols = [];
     s.groups.forEach(g => {
       const inside = Math.max(1, g.items.filter(it => !it.outside).length), out = g.items.length - g.items.filter(it => !it.outside).length;
-      const iw = Math.max(g.row ? 150 : 220, ...g.items.map(it => Math.max(measure(it.text, '500 40px ui-monospace, Menlo, monospace') + (g.row ? 40 : 54),
-        it.label ? measure(it.label.toUpperCase(), '700 17px system-ui') + it.label.length * 1.7 + 40 : 0)));
+      const iw = Math.max(g.row ? 150 : 220, ...g.items.map(it => Math.max(measure(it.text, `500 40px ${mono}`) + (g.row ? 40 : 54),
+        it.label ? measure(HF.pl.upper ? it.label.toUpperCase() : it.label, HF.pl.font) + it.label.length * HF.pl.ls + 40 : 0)));
       g.w = g.w || Math.ceil(Math.max(g.row ? 2 * PAD + inside * iw + (inside - 1) * GAP : 2 * PAD + iw,
         textW(HF.gt, g.title), g.sub ? textW(HF.gs, g.sub) : 0));
       const iwF = g.row ? (g.w - 2 * PAD - (inside - 1) * GAP) / inside : g.w - 2 * PAD;
@@ -870,7 +872,7 @@
         const a = items[c.from], b = items[c.to], dur = c.dur || 0.9;
         // A fly copies one value: the checker refuses a fly between two different texts, so the clone never renames.
         // The clone slides its text from where the source shows it to where the target will, so the landing never doubles letters.
-        const font = '500 40px ui-monospace, Menlo, monospace';
+        const font = `500 40px ${mono}`;
         const inset = (I, text) => I.el.classList.contains('seat') ? Math.max(0, (I.w - measure(text, font)) / 2 - 3) : 24;
         const el = D('pill fly', `<span class="pt">${esc(a.it.text)}</span>`, root);
         Object.assign(el.style, { height: a.h + 'px', paddingRight: '0px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' });
@@ -906,7 +908,8 @@
             const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
             const grpList = Object.values(groups);
             const gFlare = G => (G.sortNode && G.sortNode.shape === 'diamond' ? 8 : 0);
-            const estW = measure(c.label, '600 18px Georgia, serif') + 26;
+            const lc = getComputedStyle(label);
+            const estW = measure(c.label, [lc.fontStyle, lc.fontWeight, lc.fontSize, lc.fontFamily].join(' ')) + 26;
             const hitsGrp = (lx, ly, lw, lh) => grpList.some(G => {
               const fl = gFlare(G);
               return lx < G.x + G.w + fl + 6 && lx + lw > G.x - fl - 6 && ly < G.y + G.h + 4 && ly + lh > G.y - 4;
@@ -1373,7 +1376,7 @@
       if (hangs.length) w += hangs[hangs.length - 1].getBoundingClientRect().width;
       return w;
     };
-    const fontOf = FS + 'px ui-monospace, Menlo, monospace';
+    const fontOf = FS + 'px ' + mono;
     const rowMaxW = R => {
       const toks = R.r.tokens || [];
       const brs = new Set(R.r.breaks || []);
@@ -1388,7 +1391,7 @@
       const R = byRef[c.line], tone = TONE[c.tone || 'info'];
       const el = D('dnote', fmt(c.text), box);
       el.style.color = tone; el.style.borderColor = tone;
-      const estNote = measure(c.text, '600 26px system-ui') + 44;
+      const estNote = measure(c.text, `500 26px ${sans}`) + 44;
       const lnEl = R.el.querySelector('.ln');
       const lnW = lnEl ? (lnEl.getBoundingClientRect().width || ((String(R.r.num).length + 1) * FS * 0.6)) : 60;
       const codeEnd = lnW + 56 + rowMaxW(R);

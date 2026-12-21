@@ -24,14 +24,27 @@ def _ffmpeg() -> str:
     return f"ffmpeg missing. Install it (for example `{_system_install_hint()}`)."
 
 
+def _playwright_install() -> str:
+    if sys.platform.startswith("linux"):
+        return "playwright install --with-deps chromium"
+    return "playwright install chromium"
+
+
+def _tool_install() -> str:
+    return (
+        "uv tool install --python 3.12 --with-executables-from playwright "
+        '"xplico[video] @ git+https://github.com/komaksym/xplico"'
+    )
+
+
 def _chromium() -> str:
     try:
         import playwright.sync_api  # noqa: F401
     except ImportError:
         return (
-            'chromium missing. Run `uv tool install "xplico[video] @ git+https://github.com/komaksym/xplico"` '
-            "(or `uv sync --extra video` inside a repo checkout), then run "
-            "`playwright install chromium` via the installed tool environment."
+            f"chromium missing. Run `{_tool_install()}`, then run "
+            f"`{_playwright_install()}`. In a repo checkout, run "
+            f"`uv sync --python 3.12 --extra video` and `uv run {_playwright_install()}`."
         )
 
     from playwright.sync_api import sync_playwright
@@ -40,9 +53,7 @@ def _chromium() -> str:
         with sync_playwright() as driver:
             driver.chromium.launch().close()
     except Exception as error:  # noqa: BLE001
-        return (
-            f"chromium missing ({str(error).splitlines()[0]}). Run `playwright install chromium`."
-        )
+        return f"chromium missing ({str(error).splitlines()[0]}). Run `{_playwright_install()}`."
 
     return "chromium ok"
 
@@ -52,7 +63,10 @@ def _voice() -> str:
 
     kokoro_hint = KOKORO_INSTALL_HINT
     if sys.platform.startswith("linux"):
-        kokoro_hint += " On CPU-only Linux, pass `--torch-backend=cpu` to avoid CUDA wheels."
+        kokoro_hint += (
+            " On Linux, install `espeak-ng` (`sudo apt install espeak-ng`) and pass "
+            "`--torch-backend=cpu` to `uv pip install` to avoid CUDA wheels."
+        )
 
     parts = []
     parts.append(

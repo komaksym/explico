@@ -106,7 +106,7 @@ SYSTEM_VIEW = (
 )
 LOCAL_RENDER = (
     "xplico explain --source SOURCE --map map.json --board board.json "
-    "--look sorting --voice kokoro --infographic local"
+    "--look stripe-editorial --voice kokoro --infographic local"
 )
 
 

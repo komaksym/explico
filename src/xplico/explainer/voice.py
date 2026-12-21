@@ -24,9 +24,14 @@ from typing import Any
 NONE_CHARS_PER_SEC = 14.2
 
 SAY = "/usr/bin/say"
+KOKORO_MODEL_URL = (
+    "https://github.com/explosion/spacy-models/releases/download/"
+    "en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+)
 KOKORO_INSTALL_HINT = (
-    "Review downloads before running `uv sync --extra video --extra voice` and "
-    "`.venv/bin/python -m spacy download en_core_web_sm`. "
+    "Review downloads before running `uv sync --extra video --extra voice --group voice-model` "
+    'in a checkout, or `uv pip install --python "$(uv tool dir)/xplico/bin/python" '
+    f'"en-core-web-sm @ {KOKORO_MODEL_URL}"` in an installed tool environment. '
     "First synthesis may still download model weights."
 )
 

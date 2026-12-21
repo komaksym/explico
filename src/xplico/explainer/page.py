@@ -33,6 +33,7 @@ from xplico.explainer.review import review
 from xplico.explainer.themes import DEFAULT_LOOK, look
 from xplico.explainer.units import Unit, units
 from xplico.explainer.units import key as unit_key
+from xplico.fonts import FONT_BOOTSTRAP_JS, font_face_css
 from xplico.presentation.urlpolicy import github_blob_url
 from xplico.tones import key_html, key_script
 
@@ -848,10 +849,18 @@ def render_page(
             audio_src = f" src='data:audio/wav;base64,{wav}'"
     has_info = infographic is not None
     info = (
-        "<dialog id='info' class='pg-info'><form method='dialog'>"
-        "<button id='info-close'>Close</button></form>"
+        "<dialog id='info' class='pg-info'>"
+        "<div class='pg-info-bar'><span class='pg-info-title'>Infographic</span>"
+        "<div class='pg-info-tools'>"
+        "<button id='info-zoom-out' type='button' aria-label='Zoom out'>−</button>"
+        "<button id='info-fit' type='button'>Fit</button>"
+        "<button id='info-zoom-in' type='button' aria-label='Zoom in'>+</button>"
+        "<form method='dialog'><button id='info-close'>Close</button></form>"
+        "</div></div>"
+        "<div id='info-view' class='pg-info-view' tabindex='0' role='group' "
+        "aria-label='Infographic: drag, scroll or use the zoom buttons to pan and zoom'>"
         f"<img src='data:image/png;base64,{base64.b64encode(infographic).decode('ascii')}' "
-        "alt='Infographic of this pull request'></dialog>"
+        "alt='Infographic of this pull request' draggable='false'></div></dialog>"
         if infographic is not None
         else ""
     )
@@ -884,6 +893,7 @@ def render_page(
         f"<meta name='color-scheme' content='{theme.color_scheme}'><meta name='referrer' content='no-referrer'>"
         "<link rel='icon' href='data:,'>"
         f"<title>{html.escape(page_title or str(m['title']).replace('`', ''))}</title><style>"
+        + font_face_css()
         + (ASSETS / "engine.css").read_text()
         + (ASSETS / "page.css").read_text()
         + theme.css()
@@ -891,7 +901,7 @@ def render_page(
         + body
         + f"<script>window.XPLICO={_json(data)};</script>"
         + key_script(theme.ink)
-        + "<script>"
+        + f"<script>window.xplicoFontsReady = {FONT_BOOTSTRAP_JS};</script><script>"
         + (ASSETS / "engine.js").read_text()
         + "</script><script>"
         + (ASSETS / "page.js").read_text()

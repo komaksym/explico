@@ -16,7 +16,7 @@ body:
       label: Steps to reproduce
       description: Exact `xplico` command and inputs needed to reproduce the issue.
       placeholder: |
-        1. Run `xplico map --source ...`
+        1. Run `xplico explain --source https://github.com/owner/repo/pull/123 --voice none --out artifacts/explain`
         2. Observe ...
     validations:
       required: true

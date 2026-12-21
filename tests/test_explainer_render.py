@@ -324,8 +324,13 @@ def test_auto_fallback_says_why_and_how_to_install(
     warning = capsys.readouterr().err
     assert f"auto selected {fallback}" in warning
     assert "Kokoro" in warning
-    assert "uv sync --extra video --extra voice" in warning
-    assert "python -m spacy download en_core_web_sm" in warning
+    assert "uv sync --extra video --extra voice --group voice-model" in warning
+    assert "uv pip install --python" in warning
+    assert (
+        "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/"
+        "en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+    ) in warning
+    assert "spacy download" not in warning
     assert "download model weights" in warning
 
 
@@ -335,8 +340,13 @@ def test_explicit_missing_kokoro_explains_model_install(monkeypatch: pytest.Monk
     with pytest.raises(voice.VoiceError) as error:
         select("kokoro")
 
-    assert "uv sync --extra video --extra voice" in str(error.value)
-    assert "python -m spacy download en_core_web_sm" in str(error.value)
+    assert "uv sync --extra video --extra voice --group voice-model" in str(error.value)
+    assert "uv pip install --python" in str(error.value)
+    assert (
+        "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/"
+        "en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+    ) in str(error.value)
+    assert "spacy download" not in str(error.value)
     assert "download model weights" in str(error.value)
 
 
@@ -349,14 +359,42 @@ def test_missing_ffmpeg_names_the_binary(monkeypatch: pytest.MonkeyPatch) -> Non
     assert "ffmpeg" in doctor.report()
 
 
-def test_missing_playwright_names_the_extra(monkeypatch: pytest.MonkeyPatch) -> None:
+TOOL_INSTALL = (
+    "uv tool install --python 3.12 --with-executables-from playwright "
+    '"xplico[video] @ git+https://github.com/komaksym/xplico"'
+)
+
+
+@pytest.mark.parametrize(
+    ("platform", "expected"),
+    [
+        ("darwin", "playwright install chromium"),
+        ("linux", "playwright install --with-deps chromium"),
+    ],
+)
+def test_missing_playwright_names_the_extra(
+    monkeypatch: pytest.MonkeyPatch, platform: str, expected: str
+) -> None:
+    monkeypatch.setattr(sys, "platform", platform)
     monkeypatch.setattr(shutil, "which", lambda name: f"/bin/{name}")
     monkeypatch.setitem(sys.modules, "playwright.sync_api", None)
 
-    with pytest.raises(render.RenderError, match=r"playwright install chromium"):
+    with pytest.raises(render.RenderError) as error:
         render.check_tools()
 
-    assert "playwright install chromium" in doctor.report()
+    message = str(error.value)
+    assert TOOL_INSTALL in message
+    assert "uv sync --python 3.12 --extra video" in message
+    assert f"`{expected}`" in message
+    if platform == "linux":
+        assert "playwright install --with-deps chromium" in message
+        assert "playwright install chromium" not in message.replace(
+            "playwright install --with-deps chromium", ""
+        )
+
+    doctor_line = doctor._chromium()
+    assert TOOL_INSTALL in doctor_line
+    assert expected in doctor_line
 
 
 def test_heads_get_their_own_folders() -> None:
@@ -682,6 +720,7 @@ def _install_fake_playwright(
     stuck_capture: bool = False,
     stuck_evaluate: bool = False,
     close_hangs: bool = False,
+    launch_error: str | None = None,
 ) -> dict[str, Any]:
     state: dict[str, Any] = {
         "browsers": 0,
@@ -751,6 +790,8 @@ def _install_fake_playwright(
 
     class FakeChromium:
         async def launch(self, **kwargs: Any) -> FakeBrowser:
+            if launch_error is not None:
+                raise RuntimeError(launch_error)
             state["browsers"] += 1
             return FakeBrowser()
 
@@ -786,6 +827,27 @@ def _record(
         Path("/fake/player.html").as_uri(),
         keys_only,
     )
+
+
+@pytest.mark.parametrize(
+    ("platform", "expected"),
+    [
+        ("darwin", "playwright install chromium"),
+        ("linux", "playwright install --with-deps chromium"),
+    ],
+)
+def test_chromium_launch_failure_names_platform_recovery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, platform: str, expected: str
+) -> None:
+    monkeypatch.setattr(sys, "platform", platform)
+    _install_fake_playwright(monkeypatch, launch_error="missing system libraries\nmore detail")
+
+    with pytest.raises(render.RenderError) as error:
+        asyncio.run(_record(tmp_path, tmp_path / "narration.wav", [[0, 0]]))
+
+    message = str(error.value)
+    assert "Chromium cannot launch (missing system libraries)" in message
+    assert f"`{expected}`" in message
 
 
 @pytest.mark.parametrize("stage", ["seek", "capture"])

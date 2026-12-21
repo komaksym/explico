@@ -32,6 +32,7 @@ from xplico.explainer.page import files_url
 from xplico.explainer.themes import DEFAULT_LOOK, Look, look
 from xplico.explainer.timing import check_stamped_cues, fit_sentences
 from xplico.explainer.voice import Backend
+from xplico.fonts import FONT_BOOTSTRAP_JS, FONT_WAIT_JS, font_face_css
 from xplico.tones import key_script
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -46,7 +47,7 @@ CHROMIUM_ARGS: list[str] = (
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>{css}{look}</style></head>
 <body class="video"><div id="app" class="emount"><div class="escale" id="scale"></div></div>
 <script>window.BOARD = {board};</script>{key}<script>{js}
-xplicoMount(document.getElementById('scale'), window.BOARD, null);</script></body></html>"""
+{fonts}.then(() => xplicoMount(document.getElementById('scale'), window.BOARD, null));</script></body></html>"""
 
 # The progress bar ticks every frame while the stage holds still between cues. A run of
 # frames with the same DOM state except the bar shares one Chromium capture; only its
@@ -95,6 +96,19 @@ class Rendered:
     log: list[dict[str, Any]]
 
 
+def _playwright_install() -> str:
+    if sys.platform.startswith("linux"):
+        return "playwright install --with-deps chromium"
+    return "playwright install chromium"
+
+
+def _tool_install() -> str:
+    return (
+        "uv tool install --python 3.12 --with-executables-from playwright "
+        '"xplico[video] @ git+https://github.com/komaksym/xplico"'
+    )
+
+
 def check_tools(*, need_video: bool = True) -> None:
     if need_video and not shutil.which("ffmpeg"):
         raise RenderError("ffmpeg is not on PATH. Install it (for example `brew install ffmpeg`).")
@@ -104,9 +118,9 @@ def check_tools(*, need_video: bool = True) -> None:
         import playwright.sync_api  # noqa: F401
     except ImportError as error:
         raise RenderError(
-            'Playwright is not installed. Run `uv tool install "xplico[video] @ '
-            'git+https://github.com/komaksym/xplico"` (or `uv sync --extra video` '
-            "inside a repo checkout), then `playwright install chromium`."
+            f"Playwright is not installed. Run `{_tool_install()}`, then run "
+            f"`{_playwright_install()}`. In a repo checkout, run "
+            f"`uv sync --python 3.12 --extra video` and `uv run {_playwright_install()}`."
         ) from error
 
 
@@ -674,7 +688,7 @@ async def _record_async(
             except Exception as error:  # noqa: BLE001
                 raise RenderError(
                     f"Chromium cannot launch ({str(error).splitlines()[0]}). "
-                    "Run `playwright install chromium`."
+                    f"Run `{_playwright_install()}`."
                 ) from error
 
         browser = await _launch()
@@ -684,7 +698,7 @@ async def _record_async(
 
             async def _open_page(target: Any, *, wait_screens: bool = False) -> Any:
                 p = await _bounded(
-                    target.new_page(viewport={"width": 1920, "height": 1080}),
+                    target.new_page(viewport={"width": 1920, "height": 1080}, color_scheme="light"),
                     "Chromium page open",
                 )
                 p.on("pageerror", lambda e: errors.append(str(e)))
@@ -693,6 +707,7 @@ async def _record_async(
                     lambda msg: errors.append(msg.text) if msg.type == "error" else None,
                 )
                 await _bounded(p.goto(player_uri), "Playwright page load")
+                await _bounded(p.evaluate(FONT_WAIT_JS), "Playwright font load")
                 await _bounded(
                     p.wait_for_function("window.ready === true", timeout=15000),
                     "Playwright page ready",
@@ -1090,11 +1105,12 @@ def record(
     player = out / "player.html"
     player.write_text(
         PAGE.format(
-            css=(ASSETS / "engine.css").read_text(),
+            css=font_face_css() + (ASSETS / "engine.css").read_text(),
             look=theme.css(),
             board=board_json(board),
             key=key_script(theme.ink),
             js=(ASSETS / "engine.js").read_text(),
+            fonts=FONT_BOOTSTRAP_JS,
         )
     )
     cache = _render_cache_root()

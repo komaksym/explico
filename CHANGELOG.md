@@ -7,11 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-21
+
 ### Changed
 
+- Renamed the package and CLI from `prc` to `xplico` (`#47`).
 - Rewrote `README.md` into a concise open-source landing page and moved evaluation and architecture internals to `docs/evaluation.md` and `docs/architecture.md`.
+- Made Stripe Editorial the default look for new renders and previews; `sorting` and `dark` remain explicit look options.
 - Moved internal planning documents (`PLANS.md`, `CONTEXT.md`, `START-HERE.md`, `reports/`) into `docs/internal/` and untracked local working directories (`.audit/`, `.scratch/`, `.codex-pr-infographics/`).
 - Added standard community files (`CONTRIBUTING.md`, `CHANGELOG.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`).
+- Raised optional `voice` dependency floors to patched releases: `certifi>=2026.10.19`, `filelock>=4.3.0`, `setuptools>=84.1.0`, and `transformers==5.10.4`.
+- Prepared local package metadata and support docs for version `0.3.1`; PyPI publication remains pending.
+
+### Security
+
+- Updated locked optional `voice` dependencies to clear OSV advisories `GHSA-6q48-6c7w-9gw2`, `GHSA-22wc-j8c9-7gxg`, `GHSA-xmj3-9gf7-h52w`, `GHSA-xrqw-3rrv-vx5w`, and related advisories in the same dependency graph.
+
+### Fixed
+
+- Corrected README and bundled skill guidance for skill destinations: Claude's `--dest` is a skills directory and Codex's `--dest "$PWD"` writes `AGENTS.md` in the target project folder.
+- Documented the separate `xplico audit` approval and per-scene `review_question` requirements for local infographics.
+- Clarified Xplico CLI, coding-agent, model, subscription, and API billing roles; marked Gemini CLI and other untested agents/models as unverified.
+- Kept the GitHub-only install path while PyPI has no `xplico` release, and updated PyPI metadata with absolute README links, a current summary, and verified project URLs.
+- Updated the PR template to attach `infographic.png` from the current local command and the bug report form to use `xplico explain` instead of the removed `xplico map`.
+- Pointed historical evaluation references at the `archive/eval-v0.2` tag and refreshed release/status guidance around the MIT license, three current outputs, and pending publication gates.
 
 ## [0.2.0] - 2026-12-11
 
@@ -36,6 +55,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Kokoro TTS availability check and pipeline reuse (`#8`).
 
-[Unreleased]: https://github.com/komaksym/xplico/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/komaksym/xplico/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/komaksym/xplico/releases/tag/v0.3.1
 [0.2.0]: https://github.com/komaksym/xplico/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/komaksym/xplico/releases/tag/v0.1.0

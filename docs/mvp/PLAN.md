@@ -1,5 +1,7 @@
 # Build plan: the xplico MVP, end to end
 
+> Historical plan from October 2026. It describes the earlier five-output generation and `xplico map`; the current product is summarized in [STATUS.md](STATUS.md), and archived evaluation files are at the [`archive/eval-v0.2`](https://github.com/komaksym/xplico/tree/archive/eval-v0.2/eval) tag.
+
 ## Summary
 
 xplico will turn one pull request into five outputs: a map, a narrated video, a written walkthrough, a PR card and a PR comment with a diagram. The user's own coding agent writes the story, and xplico checks cited code and computed facts in it. The stages below take the working prototypes to an installable tool. Each stage ends in a check that you run and an output file that you look at. The last stage scores the tool on the 12 open `komaksym/linkedin-mdp` PRs with the evaluation in `EVAL.md`.
@@ -75,7 +77,7 @@ Stage 0 start ─┬─ Stage 1 questions (eval)  ──────────
 
 Stages 1 and 2 can run at the same time. Stages 4, 5, 6 and 7 can run at the same time in separate git worktrees after Stage 3 merges. Each parallel agent owns its own files. Merge one stage at a time and run the verify command after each merge.
 
-`prototypes/` is ignored by git, so a worktree does not contain it. In a worktree, call prototype tools by absolute path (`/Users/koval/dev/xplico/prototypes/...`). No test under `tests/` may read `prototypes/`. Copy what a test needs into `tests/data/` and commit it first.
+`prototypes/` is ignored by git, so a worktree does not contain it. In a worktree, call prototype tools by absolute path from the main checkout (`<main-checkout>/prototypes/...`). No test under `tests/` may read `prototypes/`. Copy what a test needs into `tests/data/` and commit it first.
 
 ---
 
@@ -194,7 +196,7 @@ Stat definitions. Write these in the card code and use the same code in gate 6 o
 **Comment (`comment.md`).** Use these parts in this order:
 
 1. the headline;
-2. the card image placeholder `![PR card](card.png)` with a note that the user uploads it;
+2. the card image placeholder (the historical path was `card.png`) with a note that the user uploads it;
 3. a Mermaid `flowchart LR` of the core change;
 4. look-first;
 5. risky surfaces and mismatches between the description and the diff, from the existing `brief` domain (`xplico.brief`);

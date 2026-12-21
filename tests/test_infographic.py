@@ -635,6 +635,139 @@ def test_gate_code_tokens_cannot_fold_or_split(drawn: str) -> None:
     assert decision.missing
 
 
+def boxed_reads(words: tuple[gate.OcrWord, ...], count: int = 4) -> tuple[gate.OcrRead, ...]:
+    return tuple(gate.OcrRead(str(i), words) for i in range(count))
+
+
+def test_gate_accepts_whole_unspaced_path_and_line_number() -> None:
+    brief = gate.InfographicBrief(
+        "t",
+        (
+            gate.BriefLine("row", ".github/workflows/ci.yml"),
+            gate.BriefLine("row", "cart.py:14 with test_cart.py:9"),
+        ),
+    )
+    words = (
+        gate.OcrWord(".github/workflows/ci.yml", 95.0, (0, 0, 500, 40)),
+        gate.OcrWord("cart.py:14", 95.0, (0, 80, 180, 40)),
+        gate.OcrWord("with", 95.0, (205, 80, 80, 40)),
+        gate.OcrWord("test_cart.py:9", 95.0, (310, 80, 260, 40)),
+    )
+    decision = gate.score_ocr(boxed_reads(words), brief)
+    assert decision.verdict == "pass"
+    assert not decision.missing
+    assert not decision.invented
+
+
+def test_gate_rejects_confident_split_path_fragments_even_when_tight() -> None:
+    brief = gate.InfographicBrief("t", (gate.BriefLine("row", ".github/workflows/ci.yml"),))
+    words = (
+        gate.OcrWord(".github/workf", gate.CONF_FLOOR, (0, 0, 230, 40)),
+        gate.OcrWord("lows/ci.yml", gate.CONF_FLOOR, (245, 0, 250, 40)),
+    )
+    decision = gate.score_ocr(boxed_reads(words), brief)
+    assert decision.verdict == "invented"
+    assert {"workf", "lows"} <= set(dict(decision.invented))
+    assert ".github/workflows/ci.yml" in dict(decision.missing)
+
+
+def test_gate_accepts_unspaced_path_from_low_confidence_whole_and_split_reads() -> None:
+    brief = gate.InfographicBrief(
+        "t",
+        (
+            gate.BriefLine("row", ".github/workflows/ci.yml"),
+            gate.BriefLine("row", "cart.py:14"),
+        ),
+    )
+    line = (gate.OcrWord("cart.py:14", 91.8, (0, 80, 180, 40)),)
+    whole = (
+        *line,
+        gate.OcrWord(".github/workflows/ci.yml", 62.6, (0, 0, 500, 40)),
+    )
+    split = (
+        *line,
+        gate.OcrWord(".github/workf", 32.1, (0, 0, 230, 40)),
+        gate.OcrWord("lows/ci.yml", 32.1, (245, 0, 250, 40)),
+    )
+    reads = (gate.OcrRead("psm-3", whole), *(gate.OcrRead(str(i), split) for i in range(3)))
+    decision = gate.score_ocr(reads, brief)
+    assert decision.verdict == "pass"
+    assert not decision.missing
+    assert not decision.invented
+
+
+def test_gate_rejects_low_confidence_split_path_without_a_whole_read() -> None:
+    brief = gate.InfographicBrief(
+        "t",
+        (
+            gate.BriefLine("row", ".github/workflows/ci.yml"),
+            gate.BriefLine("row", "cart.py:14"),
+        ),
+    )
+    split = (
+        gate.OcrWord(".github/workf", gate.CONF_FLOOR - 1, (0, 0, 230, 40)),
+        gate.OcrWord("lows/ci.yml", gate.CONF_FLOOR - 1, (245, 0, 250, 40)),
+        gate.OcrWord("cart.py:14", 91.8, (0, 80, 180, 40)),
+    )
+    decision = gate.score_ocr(boxed_reads(split), brief)
+    assert decision.verdict == "missing"
+    assert ".github/workflows/ci.yml" in dict(decision.missing)
+
+
+@pytest.mark.parametrize(
+    ("first_box", "second_box"),
+    [
+        ((0, 0, 230, 40), (260, 0, 250, 40)),
+        ((84, 79, 270, 45), (368, 79, 226, 45)),
+        ((0, 0, 230, 29), (241, 0, 250, 29)),
+    ],
+    ids=["wide-gap", "arial-visible-space", "normal-word-space"],
+)
+def test_gate_rejects_visible_space_inside_a_path_word(
+    first_box: gate.Box, second_box: gate.Box
+) -> None:
+    brief = gate.InfographicBrief("t", (gate.BriefLine("row", ".github/workflows/ci.yml"),))
+    words = (
+        gate.OcrWord(".github/workf", 90.0, first_box),
+        gate.OcrWord("lows/ci.yml", 90.0, second_box),
+    )
+    decision = gate.score_ocr(boxed_reads(words), brief)
+    assert decision.verdict == "invented"
+    assert {"workf", "lows"} <= set(dict(decision.invented))
+    assert ".github/workflows/ci.yml" in dict(decision.missing)
+
+
+def test_gate_rejects_reversed_path_fragments() -> None:
+    brief = gate.InfographicBrief("t", (gate.BriefLine("row", ".github/workflows/ci.yml"),))
+    words = (
+        gate.OcrWord(".github/workf", 90.0, (1000, 0, 230, 40)),
+        gate.OcrWord("lows/ci.yml", 90.0, (0, 0, 250, 40)),
+    )
+    decision = gate.score_ocr(boxed_reads(words), brief)
+    assert decision.verdict == "invented"
+    assert {"workf", "lows"} <= set(dict(decision.invented))
+    assert ".github/workflows/ci.yml" in dict(decision.missing)
+
+
+def test_gate_rejects_changed_line_number_in_path_evidence() -> None:
+    brief = gate.InfographicBrief("t", (gate.BriefLine("row", "cart.py:14 with test_cart.py:9"),))
+    reads = tuple(read("cart.py:15 with test_cart.py:9", str(i), 95) for i in range(4))
+    decision = gate.score_ocr(reads, brief)
+    assert decision.verdict == "invented"
+    assert "15" in dict(decision.invented)
+    assert any("14" in toks for _, toks in decision.missing)
+    split = (
+        gate.OcrWord("cart.py:1", 95.0, (0, 0, 180, 40)),
+        gate.OcrWord("5", 95.0, (185, 0, 24, 40)),
+        gate.OcrWord("with", 95.0, (220, 0, 80, 40)),
+        gate.OcrWord("test_cart.py:9", 95.0, (310, 0, 260, 40)),
+    )
+    decision = gate.score_ocr(boxed_reads(split), brief)
+    assert decision.verdict == "invented"
+    assert {"1", "5"} <= set(dict(decision.invented))
+    assert any("14" in toks for _, toks in decision.missing)
+
+
 def test_gate_reports_foreign_words_and_missing_lines_together() -> None:
     decision = gate.score_ocr(
         (read("Cart 2 files watermelon Infographic drawn by AI Words from xplico", "psm-3"),),

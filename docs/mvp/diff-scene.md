@@ -34,7 +34,7 @@ The user set the goal: the video must be useful to reviewers, and people should 
 
 ## 1. Where things are
 
-E means `/Users/koval/dev/xplico/prototypes/explainer`. It is its own local git repo (branch `main`, baseline commit `371e0be`). The xplico repo ignores it. Commit your work in E with Conventional Commit messages, one commit per milestone, and never add a `Co-Authored-By` line. Do not push. In this stage, change nothing outside E except `docs/mvp/LOG.md`.
+E means the ignored `prototypes/explainer` directory in the main local checkout. It is its own local git repo (branch `main`, baseline commit `371e0be`). The xplico repo ignores it. Commit your work in E with Conventional Commit messages, one commit per milestone, and never add a `Co-Authored-By` line. Do not push. In this stage, change nothing outside E except `docs/mvp/LOG.md`.
 
 - `E/build.py`. The board and `map.json` go in, and an MP4 comes out. `fill()` (line 149) prepares the diff rows. Lines 185 to 195 do tab expansion, rstrip, and the common-indent `cut`. The page loads at line 258, and `window.lint` warnings print at line 262.
 - `E/check.py`. It validates boards. `diff()` (line 101) builds each diff row as `{ref, op, num, text, step}`. `op` is `+`, `-` or a space. `step` is 0 for context lines.

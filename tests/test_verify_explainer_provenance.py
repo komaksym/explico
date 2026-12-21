@@ -35,7 +35,7 @@ def _valid_run() -> dict[str, Any]:
     return {
         "check_passed": True,
         "check": {"passed": True},
-        "look": "sorting",
+        "look": "stripe-editorial",
         "voice": "kokoro",
         "duration": 108.0,
         "duration_seconds": 108.0,
@@ -52,7 +52,7 @@ def _make_explainer(
     out: Path,
     *,
     scenes: list[dict[str, Any]] | None = None,
-    page_look: str = "sorting",
+    page_look: str = "stripe-editorial",
 ) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     (out / "video.mp4").write_bytes(b"fake-video-bytes")
@@ -203,7 +203,7 @@ def test_duration_limit_and_override(tmp_path: Path) -> None:
 
 
 def test_valid_xplico_explain_output_passes(tmp_path: Path) -> None:
-    """A `xplico explain --look sorting --voice kokoro` System View folder passes."""
+    """A `xplico explain --look stripe-editorial --voice kokoro` System View folder passes."""
     out = _make_explainer(tmp_path / "out")
 
     result = _run_verifier(str(out))
@@ -212,7 +212,7 @@ def test_valid_xplico_explain_output_passes(tmp_path: Path) -> None:
     receipt = _receipt(result)
     assert receipt["status"] == "PASS"
     assert receipt["failures"] == []
-    assert receipt["look"] == "sorting"
+    assert receipt["look"] == "stripe-editorial"
     assert receipt["voice"] == "kokoro"
     assert receipt["duration"] == 108.0
     assert receipt["check_passed"] is True
@@ -254,8 +254,8 @@ def test_duration_395_8_rejects_six_minute_drift(tmp_path: Path) -> None:
     assert "120.0" in failures
 
 
-def test_non_sorting_look_rejects_cream_paper_drift(tmp_path: Path) -> None:
-    """2026-12-12: the cream-paper drift used a one-off look, not `sorting`."""
+def test_non_editorial_look_rejects_cream_paper_drift(tmp_path: Path) -> None:
+    """2026-12-12: the cream-paper drift used a one-off look, not `stripe-editorial`."""
     out = _make_explainer(tmp_path / "out", page_look="paper")
     _edit_run(out, look="paper")
 
@@ -263,7 +263,7 @@ def test_non_sorting_look_rejects_cream_paper_drift(tmp_path: Path) -> None:
 
     assert result.returncode != 0
     failures = _failures(result)
-    assert "sorting" in failures
+    assert "stripe-editorial" in failures
     assert "paper" in failures
 
 
@@ -441,7 +441,7 @@ def test_docs_require_provenance_verifier_and_pipeline_rule() -> None:
         for marker in (
             "scripts/verify_explainer_provenance.py",
             "xplico explain",
-            "sorting",
+            "stripe-editorial",
             "kokoro",
             "system view",
             "--strict",

@@ -10,6 +10,8 @@ from __future__ import annotations
 import html
 import json
 
+from xplico.styles import STRIPE_EDITORIAL as _S
+
 # Okabe-Ito shades. Each tone: key word, color name, full color, pale tint for fills behind dark text.
 TONES: dict[str, tuple[str, str, str, str]] = {
     "problem": ("Problem", "vermillion", "#D55E00", "#FBE3D3"),
@@ -28,13 +30,22 @@ SORTING: dict[str, str] = {
     "context": "#9A9A9A",
 }
 
-INKS: dict[str, dict[str, str]] = {"sorting": SORTING}
+# Stripe Editorial light palette: problem/del, change/primary, part blue, proof/add, context.
+STRIPE: dict[str, str] = {
+    "problem": _S.del_ink,
+    "change": _S.primary,
+    "part": _S.part_blue,
+    "proof": _S.add_ink,
+    "context": _S.ink_mute,
+}
+
+INKS: dict[str, dict[str, str]] = {"sorting": SORTING, "stripe-editorial": STRIPE}
 
 
 def key_pairs(ink: str = "dark") -> list[tuple[str, str]]:
     """Key word and color of each tone, in key order, for the chosen ink set."""
     if ink != "dark" and ink not in INKS:
-        raise ValueError(f"ink {ink!r} is not dark or sorting")
+        raise ValueError(f"ink {ink!r} is not dark, sorting, or stripe-editorial")
     palette = INKS.get(ink)
     return [
         (word, palette[tone] if palette is not None else color)

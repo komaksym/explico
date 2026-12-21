@@ -1,5 +1,7 @@
 # Evaluation and benchmarks
 
+> Historical plan from October 2026. The current product and release status are in [STATUS.md](STATUS.md). The evaluation corpus, harness, and runs referenced here are not in current `main`; they remain at the [`archive/eval-v0.2`](https://github.com/komaksym/xplico/tree/archive/eval-v0.2/eval) tag.
+
 ## Summary
 
 The evaluation answers one question: does xplico help a person understand a pull request, without telling them anything false? Agents run 90% of it. The user does one 30-minute session and spot-checks the agent graders.

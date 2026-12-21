@@ -27,25 +27,26 @@ from xplico.presentation.card import (
 )
 from xplico.presentation.infographic import DISCLOSURE
 from xplico.presentation.render_brief import span
+from xplico.styles import STRIPE_EDITORIAL as _S
 
 MAX_NODES = 12
 LABEL_LIMIT = 60
 CHANGED = ("added", "modified", "deleted")
 _EDGE_FORM = {"added": "-->", "removed": "-.->", "kept": "---"}
-_EDGE_COLOR = {"added": "#3fd68a", "removed": "#f4676f"}
+_EDGE_COLOR = {"added": _S.add_ink, "removed": _S.del_ink}
 _CLASS_DEF = {
-    "added": "classDef added fill:#123626,stroke:#3fd68a,color:#eceef3;",
-    "modified": "classDef modified fill:#3a2b10,stroke:#f2b33d,color:#eceef3;",
-    "deleted": "classDef deleted fill:#3d1a1d,stroke:#f4676f,color:#eceef3;",
+    "added": f"classDef added fill:{_S.add_bg},stroke:{_S.add_ink},color:{_S.ink};",
+    "modified": f"classDef modified fill:{_S.part_blue_soft},stroke:{_S.primary},color:{_S.ink};",
+    "deleted": f"classDef deleted fill:{_S.del_bg},stroke:{_S.del_ink},color:{_S.ink};",
 }
 _NODE_DEF = re.compile(r'^n\d+\["((?:#(35|quot|lt|gt);|[^"#\n`<>])*)"\]$')
 _EDGE_LINE = re.compile(r"^n\d+ (-->|-\.->|---) n\d+$")
 _CLASS_LINE = re.compile(r"^class n\d+ (added|modified|deleted)$")
 _LINK_LINE = re.compile(r"^linkStyle \d+ stroke:#[0-9a-fA-F]{6}(,stroke-width:\d+px)?$")
 _DEF_LINES = (
-    "classDef added fill:#123626,stroke:#3fd68a,color:#eceef3;",
-    "classDef modified fill:#3a2b10,stroke:#f2b33d,color:#eceef3;",
-    "classDef deleted fill:#3d1a1d,stroke:#f4676f,color:#eceef3;",
+    _CLASS_DEF["added"],
+    _CLASS_DEF["modified"],
+    _CLASS_DEF["deleted"],
 )
 
 

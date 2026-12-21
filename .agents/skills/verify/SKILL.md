@@ -34,7 +34,7 @@ Before each drive, run `.venv/bin/python -m xplico.cli doctor` and read the prin
 
 - `xplico doctor` exits 0 even when a printed line says `missing` (for example, Kokoro missing). Exit 0 proves nothing; the printed status is the gate.
 - Require `python 3.12.x ok`, `ffmpeg ok`, `chromium ok`, and `tesseract ... ok` for infographic drives.
-- Require `kokoro ok` on the `voice` line before any `--voice kokoro` drive. If it says missing, follow its printed hint (`uv sync --extra video --extra voice` and `.venv/bin/python -m spacy download en_core_web_sm`) and re-run doctor before driving.
+- Require `kokoro ok` on the `voice` line before any `--voice kokoro` drive. If it says missing, follow its printed hint (`uv sync --extra video --extra voice --group voice-model` in a checkout, or `uv pip install --python "$(uv tool dir)/xplico/bin/python" "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"` for an installed tool) and re-run doctor before driving.
 - `GITHUB_TOKEN set|unset` is informational only; doctor never prints the token.
 
 ## Drive
@@ -47,7 +47,7 @@ For `xplico explain`, `--out <OUT>` is the output root. The JSON stdout `out` fi
 
 Capture exact commands, exit codes, printed warnings, and output files. Retain the evidence (logs, JSON receipts, screenshots, `run.json`) until handoff is recorded; clean only disposable scratch files created for the run.
 
-- For `xplico explain` video/page handoffs, run `scripts/verify_explainer_provenance.py --strict <JSON-OUT>` on the slug path from JSON `out` to verify `xplico explain --look sorting --voice kokoro`, System View (`diff_scenes == 0`, `system_view == true`), actual video duration 30–120s (30.0–120.0s), `check_passed: true`, nonempty `video.mp4`/`page.html`/`infographic.png`, and empty `waivers` (`[]`).
+- For `xplico explain` video/page handoffs, run `scripts/verify_explainer_provenance.py --strict <JSON-OUT>` on the slug path from JSON `out` to verify `xplico explain --look stripe-editorial --voice kokoro`, System View (`diff_scenes == 0`, `system_view == true`), actual video duration 30–120s (30.0–120.0s), `check_passed: true`, nonempty `video.mp4`/`page.html`/`infographic.png`, and empty `waivers` (`[]`).
 - Run `scripts/verify_video_audio.py <JSON-OUT>/video.mp4` to confirm real audible narration (not silent `--voice none`).
 - Run `scripts/verify_page.py --page <JSON-OUT>/page.html --shots <SHOTS>` to inspect `#priorities`, `#reading`, `groups`, syntax highlighting, and reject unexplained bare-number cards.
 - Run `scripts/app_states.py` separately, first without capture and then with capture: `scripts/app_states.py <OUT>` and `scripts/app_states.py <OUT> --capture`.
@@ -60,7 +60,7 @@ Retain evidence logs, JSON receipts, and screenshots. Delete only disposable scr
 
 ## Helpers
 
-- `scripts/verify_explainer_provenance.py` — enforces `xplico explain` provenance (`sorting`, `kokoro`, System View, `--strict`, `waivers`).
+- `scripts/verify_explainer_provenance.py` — enforces `xplico explain` provenance (`stripe-editorial`, `kokoro`, System View, `--strict`, `waivers`).
 - `scripts/verify_video_audio.py` — verifies audible AAC narration track.
 - `scripts/verify_page.py` — checks `--page` / `--shots`, `#priorities`, `#reading`, syntax highlighting, `groups`, and bare-number rules.
 - `scripts/app_states.py` — exercises interactive page states; positional `OUT`, with `--capture` only on the separate capture run.
