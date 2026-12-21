@@ -1,4 +1,4 @@
-"""E2E: explico explain on fixture:shop with --voice none writes a real video."""
+"""E2E: xplico explain on fixture:shop with --voice none writes a real video."""
 
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ def test_explain_shop_none(chromium: None, tmp_path: Path, stored: bool) -> None
     extra = []
     if stored:
         mapped = subprocess.run(
-            [sys.executable, "-m", "explico.cli", "explain", "--source", "fixture:shop",
+            [sys.executable, "-m", "xplico.cli", "explain", "--source", "fixture:shop",
              "--voice", "none", "--store", str(tmp_path / "store"),
              "--out", str(tmp_path / "maps")],
             capture_output=True,
@@ -69,7 +69,7 @@ def test_explain_shop_none(chromium: None, tmp_path: Path, stored: bool) -> None
         assert mapped.returncode == 0, mapped.stderr
         extra = ["--map", str(next((tmp_path / "maps").glob("*/map.json")))]
     completed = subprocess.run(
-        [sys.executable, "-m", "explico.cli", "explain", "--source", "fixture:shop",
+        [sys.executable, "-m", "xplico.cli", "explain", "--source", "fixture:shop",
          "--board", str(BOARD), "--voice", "none",
          "--store", str(tmp_path / "store"), *extra],
         capture_output=True,
@@ -117,7 +117,7 @@ def test_explain_shop_none(chromium: None, tmp_path: Path, stored: bool) -> None
         invalid_path = tmp_path / "invalid-board.json"
         invalid_path.write_text(json.dumps(invalid))
         command = [
-            sys.executable, "-m", "explico.cli", "explain", "--source", "fixture:shop",
+            sys.executable, "-m", "xplico.cli", "explain", "--source", "fixture:shop",
             "--map", str(replacement_path), "--voice", "none",
             "--store", str(tmp_path / "store"),
         ]  # fmt: skip
@@ -163,7 +163,7 @@ def test_stored_map_comment_carries_the_rebuilt_brief(tmp_path: Path, evidence: 
     stored_path.write_text(json.dumps(stored))
 
     completed = subprocess.run(
-        [sys.executable, "-m", "explico.cli", "explain", "--source", "fixture:shop",
+        [sys.executable, "-m", "xplico.cli", "explain", "--source", "fixture:shop",
          "--map", str(stored_path), "--voice", "none",
          "--store", str(tmp_path / "store"), "--out", str(tmp_path / "out")],
         capture_output=True,
@@ -200,7 +200,7 @@ def test_stored_map_reclassifies_end_to_end_checks_consistently(tmp_path: Path) 
         [
             sys.executable,
             "-m",
-            "explico.cli",
+            "xplico.cli",
             "explain",
             "--source",
             "fixture:shop",
@@ -229,7 +229,7 @@ def test_stored_map_reclassifies_end_to_end_checks_consistently(tmp_path: Path) 
 def test_stored_map_check_and_outputs_share_reclassified_facts(
     chromium: None, tmp_path: Path
 ) -> None:
-    from explico.explainer.check import verify_board
+    from xplico.explainer.check import verify_board
 
     stored = json.loads((ROOT / "tests/data/explainer/maps/pr12.json").read_text())
     path = "diagnostics/e2e_probe.py"
@@ -303,7 +303,7 @@ def test_stored_map_check_and_outputs_share_reclassified_facts(
     stored_path.write_text(json.dumps(stored))
     board_path.write_text(json.dumps(board))
     completed = subprocess.run(
-        [sys.executable, "-m", "explico.cli", "explain", "--source", "fixture:shop",
+        [sys.executable, "-m", "xplico.cli", "explain", "--source", "fixture:shop",
          "--map", str(stored_path), "--board", str(board_path), "--voice", "none",
          "--out", str(tmp_path / "out")],
         capture_output=True, text=True, cwd=ROOT, check=False,
@@ -332,7 +332,7 @@ def test_stored_map_check_and_outputs_share_reclassified_facts(
         try:
             page = browser.new_page(viewport={"width": 1280, "height": 800})
             page.goto((artifact / "page.html").as_uri())
-            page.wait_for_function("window.explicoPage !== undefined", timeout=15000)
+            page.wait_for_function("window.xplicoPage !== undefined", timeout=15000)
             page.click("#next")
             page.wait_for_selector("#scale .drow", timeout=15000)
             assert "def test_probe(): pass" in page.locator("#stage").inner_text()
@@ -348,10 +348,10 @@ def test_stored_map_check_and_outputs_share_reclassified_facts(
 
 
 def test_explain_writes_no_card_files(tmp_path: Path) -> None:
-    from explico import pipeline
-    from explico.fixture_source import FixtureSource
-    from explico.model import PrRef
-    from explico.verification import EligibilityPolicy
+    from xplico import pipeline
+    from xplico.fixture_source import FixtureSource
+    from xplico.model import PrRef
+    from xplico.verification import EligibilityPolicy
 
     stored = json.loads((ROOT / "tests" / "data" / "explainer" / "maps" / "pr12.json").read_text())
     stored_path = tmp_path / "stored.json"

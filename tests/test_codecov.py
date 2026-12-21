@@ -42,7 +42,7 @@ def test_coverage_is_a_development_dependency_with_product_wide_settings() -> No
             f"{package} must not be an optional dependency"
         )
     assert project["tool"]["coverage"]["run"] == {
-        "source": ["src/explico"],
+        "source": ["src/xplico"],
         "relative_files": True,
         "core": "sysmon",
     }, "coverage must include unimported product modules and emit relative paths"

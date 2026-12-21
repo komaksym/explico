@@ -1,4 +1,4 @@
-# Explico product and repository status
+# Xplico product and repository status
 
 Summary. The trustworthy PR explanation milestone has a historical machine-check pass and is unverified in this checkout. The user's acceptance of three real PR cases is pending.
 Public release acceptance remains incomplete. Repository reconciliation preserves the earlier baseline and evidence.
@@ -13,7 +13,7 @@ Its receipt, `artifacts/release/verify/run-uVHho9`, and the acceptance package a
 The acceptance and inspection results below describe that historical run.
 
 The acceptance package contains librarySync#98, em#5756 and swarm-deploy#116 at pinned base and head revisions.
-Every case retains its original diff and five Explico outputs from the final installed wheel.
+Every case retains its original diff and five Xplico outputs from the final installed wheel.
 All 35 local review links passed in background agent-browser with screenshots.
 Direct model inspection covers three cards, 21 complete-walkthrough segments and 19 actual video scenes.
 Independent model reviews found no remaining correctness findings in the final delta.
@@ -25,18 +25,18 @@ This milestone does not certify the frozen release evaluation below. License, pa
 
 ## Repository baseline
 
-The retained branch implementation is consolidated with pending Explico fixes, tests, grading tools, and the project verification skill. Missing Stage 5, Stage 6, and Stage 7 evidence is retained under [recovered historical evidence](evidence/reconciliation/README.md).
+The retained branch implementation is consolidated with pending Xplico fixes, tests, grading tools, and the project verification skill. Missing Stage 5, Stage 6, and Stage 7 evidence is retained under [recovered historical evidence](evidence/reconciliation/README.md).
 
 Historical worktrees and their ignored caches remain intact. The branch reconciliation uses reviewed current code, not blind replay of older implementations. Branch ancestry is checked after consolidation.
 
 Before reconciliation, every branch ref was saved in `artifacts/reconciliation/2026-10-08/branches-before.bundle`. All 2,290 pending file identities and contents were saved beside it. Unrelated analyzer, queue, and provider experiments were moved into its `unrelated-experiments` directory with matching hashes. These archives stay local.
 
-The public origin is [komaksym/explico](https://github.com/komaksym/explico), with `main` as the default branch. At this update, the remote and checkout resolved `main` at `99362409a24cee6d6cb2a1254e786b1e72908582`. The GitHub Actions workflow in [`.github/workflows/pr.yml`](../../.github/workflows/pr.yml) runs the isolated release verification on pushes to `main`, pull requests, and manual dispatches. Its `gate` job is the only check the `pr-gate` ruleset requires.
+The public origin is [komaksym/xplico](https://github.com/komaksym/xplico), with `main` as the default branch. At this update, the remote and checkout resolved `main` at `99362409a24cee6d6cb2a1254e786b1e72908582`. The GitHub Actions workflow in [`.github/workflows/pr.yml`](../../.github/workflows/pr.yml) runs the isolated release verification on pushes to `main`, pull requests, and manual dispatches. Its `gate` job is the only check the `pr-gate` ruleset requires.
 
 GitHub reports no repository license. The README and [decision D21](DECISIONS.md) leave the license, package publication, and promotional publication to the user. The repository contains operator instructions and drafts for those actions; it contains no record of a PyPI upload or promotional post. A public GitHub origin does not establish any of those decisions.
 
-At reconciliation, no GitHub remote was configured. Discovery at that time found no intended Explico repository.
-The current readiness checkout has origin configured as https://github.com/komaksym/explico.git.
+At reconciliation, no GitHub remote was configured. Discovery at that time found no intended Xplico repository.
+The current readiness checkout has origin configured as https://github.com/komaksym/xplico.git.
 No remote write was performed in this milestone. Push and PR creation still require the user's explicit approval.
 
 ## Implemented and checked behavior
@@ -92,6 +92,6 @@ The timing archive contains 48 successful samples, including twelve warmups and 
 6. Obtain actual human usefulness, grader agreement, grounding checks, and release approval.
 7. Review current content and history for later republication, and decide the license, package name and any promotional publication under D21 before any approved remote write.
 
-The [human comparison sheet](../../eval/human/2026-10-08-comparison.md) covers three captured PRs. Responses remain blank. It compares Explico with the plain diff, CodeRabbit, and available Coldtea PR Lens material. Historical third-party results cannot count as current-head coverage.
+The [human comparison sheet](../../eval/human/2026-10-08-comparison.md) covers three captured PRs. Responses remain blank. It compares Xplico with the plain diff, CodeRabbit, and available Coldtea PR Lens material. Historical third-party results cannot count as current-head coverage.
 
 Release acceptance is governed by [EVAL.md](EVAL.md) and [DECISIONS.md](DECISIONS.md).

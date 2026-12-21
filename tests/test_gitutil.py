@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from explico.gitutil import run_git, unified_diff
+from xplico.gitutil import run_git, unified_diff
 
 ZERO = "0" * 40
 MARK = "\\ No newline at end of file\n"

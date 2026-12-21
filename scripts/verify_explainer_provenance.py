@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify a PR explainer came from Explico's own `explico explain` pipeline.
+"""Verify a PR explainer came from Xplico's own `xplico explain` pipeline.
 
 Requires `run.json`/`board.json` provenance, the three artifacts, the
 `sorting` look, Kokoro narration, a 30.0-120.0s video, and (in System View
@@ -27,7 +27,7 @@ DEFAULT_VOICE = "kokoro"
 DEFAULT_MIN_SECONDS = 30.0
 DEFAULT_MAX_SECONDS = 120.0
 ARTIFACTS = ("board.json", "video.mp4", "page.html", "infographic.png")
-LOOK_RE = re.compile(r"--explico-look\s*:\s*([A-Za-z0-9_-]+)|data-look\s*=\s*[\"']([^\"']+)[\"']")
+LOOK_RE = re.compile(r"--xplico-look\s*:\s*([A-Za-z0-9_-]+)|data-look\s*=\s*[\"']([^\"']+)[\"']")
 
 
 @dataclass(frozen=True)
@@ -138,7 +138,7 @@ def _page_look(page: Path) -> str | None:
 
 def _load_json(path: Path, failures: list[str]) -> dict[str, Any] | None:
     if not path.is_file():
-        failures.append(f"missing {path.name} in {path.parent}; re-render with `explico explain`")
+        failures.append(f"missing {path.name} in {path.parent}; re-render with `xplico explain`")
         return None
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -240,7 +240,7 @@ def verify_provenance(
         if raw_check is not True:
             failures.append(
                 f"run.json check_passed must be true (got {raw_check!r}); "
-                "re-render with `explico explain`"
+                "re-render with `xplico explain`"
             )
 
         verdict = _infographic_verdict(run)
@@ -253,17 +253,17 @@ def verify_provenance(
         if look is not None and look != expected_look:
             failures.append(
                 f"look must be {expected_look!r} (run.json look={look!r}); "
-                f"re-render with `explico explain --look {expected_look}`"
+                f"re-render with `xplico explain --look {expected_look}`"
             )
         if page_look is not None and page_look != expected_look:
             failures.append(
                 f"look must be {expected_look!r} (page.html look={page_look!r}); "
-                f"re-render with `explico explain --look {expected_look}`"
+                f"re-render with `xplico explain --look {expected_look}`"
             )
         if look is None and page_look is None:
             failures.append(
                 f"look provenance missing: run.json look and page.html "
-                f"--explico-look/data-look must record {expected_look!r}"
+                f"--xplico-look/data-look must record {expected_look!r}"
             )
         elif look is None:
             look = page_look
@@ -273,7 +273,7 @@ def verify_provenance(
         if voice != expected_voice:
             failures.append(
                 f"voice must be {expected_voice!r} (got {voice!r}); "
-                f"re-render with `explico explain --voice {expected_voice}`"
+                f"re-render with `xplico explain --voice {expected_voice}`"
             )
 
         video = out_dir / "video.mp4"
@@ -286,7 +286,7 @@ def verify_provenance(
                 if duration is not None:
                     duration_source = "run.json"
             if board is not None and (probed is not None or "duration" in board):
-                from explico.explainer.media import verify_media
+                from xplico.explainer.media import verify_media
 
                 try:
                     verify_media(video, out_dir / "narration.wav", float(board.get("duration", 0)))
@@ -324,7 +324,7 @@ def verify_provenance(
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=(
-            "Verify that an explainer output directory came from `explico explain` "
+            "Verify that an explainer output directory came from `xplico explain` "
             f"with look {DEFAULT_LOOK!r}, voice {DEFAULT_VOICE!r}, and a "
             f"{DEFAULT_MIN_SECONDS:.1f}-{DEFAULT_MAX_SECONDS:.1f}s System View video."
         )

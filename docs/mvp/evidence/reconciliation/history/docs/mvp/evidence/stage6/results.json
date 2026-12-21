@@ -1,6 +1,6 @@
 {
   "pr": "komaksym/linkedin-mdp#19",
-  "command": "explico explain --source https://github.com/komaksym/linkedin-mdp/pull/19 --map /Users/koval/dev/explico/prototypes/mdp/maps/pr19/cf2927e42529d8ea/map.json --voice none",
+  "command": "xplico explain --source https://github.com/komaksym/linkedin-mdp/pull/19 --map /Users/koval/dev/xplico/prototypes/mdp/maps/pr19/cf2927e42529d8ea/map.json --voice none",
   "worktree": ".claude/worktrees/stage6",
   "branch": "stage6-large",
   "map_source": "stored map.json from prototypes/mdp/maps/pr19/cf2927e42529d8ea (head_sha 5ec569d6f35a198021164a09b1769e8bda052ede, matches live head)",

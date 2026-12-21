@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-import explico.explainer.highlight as H
+import xplico.explainer.highlight as H
 
 DATA = Path(__file__).resolve().parent / "data" / "explainer"
 MAPS = ["pr12", "pr17", "pr4", "pr14"]

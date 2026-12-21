@@ -31,7 +31,7 @@ jobs:
       id-token: write
     steps:
       # verify-release.sh reuses this Chromium cache and refuses to download browsers.
-      - run: echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/explico-browser-cache" >> "$GITHUB_ENV"
+      - run: echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/xplico-browser-cache" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -54,14 +54,14 @@ jobs:
       - name: Prepare locked dependencies for offline wheel tests
         shell: bash
         run: |
-          uv build --offline --wheel --out-dir "$RUNNER_TEMP/explico-ci-wheel"
-          uv export --frozen --extra video --no-dev --no-emit-project --no-hashes --output-file "$RUNNER_TEMP/explico-ci-constraints.txt"
-          uv venv --python .venv/bin/python "$RUNNER_TEMP/explico-ci-cache"
-          wheel=("$RUNNER_TEMP"/explico-ci-wheel/explico-*.whl)
-          uv pip install --python "$RUNNER_TEMP/explico-ci-cache/bin/python" --constraint "$RUNNER_TEMP/explico-ci-constraints.txt" "${wheel[0]}[video]"
+          uv build --offline --wheel --out-dir "$RUNNER_TEMP/xplico-ci-wheel"
+          uv export --frozen --extra video --no-dev --no-emit-project --no-hashes --output-file "$RUNNER_TEMP/xplico-ci-constraints.txt"
+          uv venv --python .venv/bin/python "$RUNNER_TEMP/xplico-ci-cache"
+          wheel=("$RUNNER_TEMP"/xplico-ci-wheel/xplico-*.whl)
+          uv pip install --python "$RUNNER_TEMP/xplico-ci-cache/bin/python" --constraint "$RUNNER_TEMP/xplico-ci-constraints.txt" "${wheel[0]}[video]"
       - name: Run isolated release verification
         env:
-          EXPLICO_VERIFY_WITH_WHISPER: "1"
+          XPLICO_VERIFY_WITH_WHISPER: "1"
         run: bash scripts/verify-release.sh
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

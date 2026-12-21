@@ -49,4 +49,4 @@ Everything the description names is in the diff.
 
 Files 12, symbols 6, CI 1/1.
 
-*Written by explico from the code at head `306ff5a26ca6`.*
+*Written by xplico from the code at head `306ff5a26ca6`.*

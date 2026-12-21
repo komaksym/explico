@@ -45,14 +45,14 @@ def test_release_cache_modes_and_failed_attempt_evidence(tmp_path: Path, mode: s
         '  case " $* " in *" --offline "*) exit 19;; esac\n'
         "fi\n"
         "sh -c 'echo \"stopped-before-sync uv=${UV_OFFLINE:-unset} "
-        "HF=${HF_HUB_OFFLINE:-unset} Whisper=${EXPLICO_WHISPER_OFFLINE:-unset}\" >&2'\n"
+        "HF=${HF_HUB_OFFLINE:-unset} Whisper=${XPLICO_WHISPER_OFFLINE:-unset}\" >&2'\n"
         "exit 17\n"
     )
     uv.chmod(0o755)
     env = {**os.environ, "PATH": f"{commands}:{os.environ['PATH']}", "UV_CACHE_DIR": str(cache)}
     env.pop("UV_OFFLINE", None)
     env.pop("HF_HUB_OFFLINE", None)
-    env.pop("EXPLICO_WHISPER_OFFLINE", None)
+    env.pop("XPLICO_WHISPER_OFFLINE", None)
     proof = root / "artifacts/release/verify"
     command = ["bash", str(script)]
     offline = mode.startswith("offline")
@@ -154,7 +154,7 @@ def test_installed_video_extra_can_use_the_available_browser(tmp_path: Path) -> 
     assert build.returncode == 0, build.stderr
     env = tmp_path / "env"
     subprocess.run(["uv", "venv", "--python", sys.executable, str(env)], check=True)
-    wheel = next((tmp_path / "dist").glob("explico-*.whl"))
+    wheel = next((tmp_path / "dist").glob("xplico-*.whl"))
     exported = subprocess.run(
         [
             "uv",
@@ -190,7 +190,7 @@ def test_installed_video_extra_can_use_the_available_browser(tmp_path: Path) -> 
     if Path(cached).exists():
         doctor_env["PLAYWRIGHT_BROWSERS_PATH"] = cached
     doctor = subprocess.run(
-        [str(env / "bin/explico"), "doctor"],
+        [str(env / "bin/xplico"), "doctor"],
         cwd=tmp_path,
         capture_output=True,
         text=True,
@@ -213,7 +213,7 @@ def test_source_archive_contains_only_release_files(tmp_path: Path) -> None:
         check=False,
     )
     assert build.returncode == 0, build.stderr
-    archive = next(tmp_path.glob("explico-*.tar.gz"))
+    archive = next(tmp_path.glob("xplico-*.tar.gz"))
     with tarfile.open(archive) as source:
         paths = {
             Path(member.name).relative_to(source.getmembers()[0].name.split("/")[0]).as_posix()
@@ -230,17 +230,17 @@ def test_source_archive_contains_only_release_files(tmp_path: Path) -> None:
         ".gitignore",
     }
     unexpected = {
-        path for path in paths if path not in metadata and not path.startswith("src/explico/")
+        path for path in paths if path not in metadata and not path.startswith("src/xplico/")
     }
     assert not unexpected, sorted(unexpected)[:20]
-    assert {"pyproject.toml", "README.md", "LICENSE", "src/explico/cli.py"} <= paths
+    assert {"pyproject.toml", "README.md", "LICENSE", "src/xplico/cli.py"} <= paths
     assert {
-        "src/explico/explainer/assets/engine.js",
-        "src/explico/explainer/assets/engine.css",
-        "src/explico/explainer/assets/page.js",
-        "src/explico/explainer/assets/page.css",
-        "src/explico/explainer/assets/BOARD.md",
-        "src/explico/skill/SKILL.md",
+        "src/xplico/explainer/assets/engine.js",
+        "src/xplico/explainer/assets/engine.css",
+        "src/xplico/explainer/assets/page.js",
+        "src/xplico/explainer/assets/page.css",
+        "src/xplico/explainer/assets/BOARD.md",
+        "src/xplico/skill/SKILL.md",
     } <= paths
 
 

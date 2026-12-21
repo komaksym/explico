@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from explico.brief import Brief, Check, FileChange, Kind
-from explico.changemap import (
+from xplico.brief import Brief, Check, FileChange, Kind
+from xplico.changemap import (
     ChangeMap,
     DiffLine,
     Edge,

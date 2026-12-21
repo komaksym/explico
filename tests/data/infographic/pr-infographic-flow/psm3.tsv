@@ -37,7 +37,7 @@ level	page_num	block_num	par_num	line_num	word_num	left	top	width	height	conf	te
 5	1	5	1	1	1	101	428	46	19	95.078926	from
 5	1	5	1	1	2	154	428	32	19	96.720139	the
 5	1	5	1	1	3	194	428	47	19	96.714600	code
-5	1	5	1	1	4	367	429	39	18	96.469231	Explico
+5	1	5	1	1	4	367	429	39	18	96.469231	Xplico
 5	1	5	1	1	5	413	428	61	19	96.469231	writes
 5	1	5	1	1	6	481	434	55	17	96.885605	every
 5	1	5	1	1	7	543	428	45	19	96.835144	label
@@ -81,7 +81,7 @@ level	page_num	block_num	par_num	line_num	word_num	left	top	width	height	conf	te
 5	1	7	1	1	3	586	852	94	42	96.841621	picks
 5	1	7	1	1	4	693	853	61	33	95.840378	the
 5	1	7	1	1	5	768	853	85	33	95.840378	look.
-5	1	7	1	1	6	867	855	70	31	96.747635	Explico
+5	1	7	1	1	6	867	855	70	31	96.747635	Xplico
 5	1	7	1	1	7	949	862	95	25	95.859581	owns
 5	1	7	1	1	8	1057	862	104	32	95.859581	every
 5	1	7	1	1	9	1173	853	105	34	96.858665	word.

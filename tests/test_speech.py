@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from explico.explainer.check import find_phrase, spoken
-from explico.explainer.speech import code_tokens, heard_as, say_token, speakable
+from xplico.explainer.check import find_phrase, spoken
+from xplico.explainer.speech import code_tokens, heard_as, say_token, speakable
 
 
 @pytest.mark.parametrize(
@@ -84,7 +84,7 @@ def test_gate_expects_the_written_words(token: str, heard: str) -> None:
     [
         "Note closes the Command Center on touch.",
         "The A.I. step stays, e.g. on open PRs.",
-        "Invalid YAML returns an error, and Explico can quote it.",
+        "Invalid YAML returns an error, and Xplico can quote it.",
         "The 3rd test runs 10 times in 2026.",
         "Season two, episode three.",
     ],

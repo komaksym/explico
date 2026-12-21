@@ -96,7 +96,7 @@ def wrapped_change() -> tuple[dict[str, Any], dict[str, Any]]:
 
 
 def test_check_rejects_wrapped_diff_beyond_visible_stage() -> None:
-    from explico.explainer.check import verify_board
+    from xplico.explainer.check import verify_board
 
     m, b = wrapped_change()
     with pytest.raises(SystemExit, match=r"diff.*fit|diff.*overflow"):
@@ -104,8 +104,8 @@ def test_check_rejects_wrapped_diff_beyond_visible_stage() -> None:
 
 
 def test_coverage_does_not_claim_clipped_wrapped_diff_is_complete() -> None:
-    from explico.explainer.page import not_covered
-    from explico.explainer.preflight import line_coverage
+    from xplico.explainer.page import not_covered
+    from xplico.explainer.preflight import line_coverage
 
     m, b = wrapped_change()
     assert line_coverage(b, m)["shown"] < 12
@@ -133,7 +133,7 @@ def test_cli_rejects_wrapped_assignment_rows_beyond_stage() -> None:
         [
             sys.executable,
             "-m",
-            "explico.cli",
+            "xplico.cli",
             "board",
             "check",
             str(board_path),
@@ -158,9 +158,9 @@ def test_cli_rejects_wrapped_assignment_rows_beyond_stage() -> None:
 def test_wrapped_diff_fits_in_real_browser() -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, b = wrapped_change()
     b["scenes"][0]["lines"] = ["1", "2", "3"]
@@ -192,9 +192,9 @@ def test_wrapped_diff_fits_in_real_browser() -> None:
 def test_wrapped_diff_sign_sits_on_first_line() -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, b = wrapped_change()
     m["files"][0]["hunks"][0]["lines"][2]["text"] = "ok = 1"
@@ -233,10 +233,10 @@ def test_wrapped_diff_sign_sits_on_first_line() -> None:
 def test_page_prose_matches_video_captions_in_real_browser() -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.page import render_page
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m = tiny_map()
     b = tiny_board(["2", "3", "4"])
@@ -264,10 +264,10 @@ def test_page_prose_matches_video_captions_in_real_browser() -> None:
             video.append(page.locator(".ecap").evaluate(read))
             page.screenshot(path=str(proof / f"video-caption-{n}.png"))
         page.goto((proof / "page.html").as_uri())
-        page.wait_for_function("window.explicoPage !== undefined")
+        page.wait_for_function("window.xplicoPage !== undefined")
         doc = []
-        for n, sentence in enumerate(page.evaluate("window.EXPLICO.board.scenes[0].sentences")):
-            page.evaluate(f"window.explicoPage.seek({sentence['start'] + sentence['dur'] / 2})")
+        for n, sentence in enumerate(page.evaluate("window.XPLICO.board.scenes[0].sentences")):
+            page.evaluate(f"window.xplicoPage.seek({sentence['start'] + sentence['dur'] / 2})")
             doc.append(page.locator("#stage .ecap").evaluate(read))
             page.locator("#stage").screenshot(path=str(proof / f"page-caption-{n}.png"))
         browser.close()
@@ -282,9 +282,9 @@ def test_page_prose_matches_video_captions_in_real_browser() -> None:
 def test_video_outro_renders_code_names() -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m, b = tiny_map(), tiny_board(["2", "3", "4"])
     b["scenes"][-1]["l1"] = '`a` now returns <x> & "y".'
@@ -313,8 +313,8 @@ def test_video_outro_renders_code_names() -> None:
 
 @pytest.mark.parametrize("verb", ["l1", "l2", "cmd"])
 def test_check_rejects_outro_reveal_at_scene_end(verb: str) -> None:
-    from explico.explainer.check import verify_board
-    from explico.explainer.timing import scene_windows
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.timing import scene_windows
 
     m, b = tiny_map(), tiny_board(["2"])
     start, end = scene_windows(b)[-1]
@@ -324,9 +324,9 @@ def test_check_rejects_outro_reveal_at_scene_end(verb: str) -> None:
 
 
 def test_fitted_outro_reveal_must_finish_before_settled_frame(tmp_path: Path) -> None:
-    from explico.explainer.check import verify_board
-    from explico.explainer.timing import check_stamped_cues, fit_sentences
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.timing import check_stamped_cues, fit_sentences
+    from xplico.explainer.voice import NoneBackend
 
     m, b = tiny_map(), tiny_board(["2"])
     verify_board(b, m)
@@ -337,8 +337,8 @@ def test_fitted_outro_reveal_must_finish_before_settled_frame(tmp_path: Path) ->
 
 
 def test_outro_fine_print_must_finish_its_delayed_reveal() -> None:
-    from explico.explainer.check import verify_board
-    from explico.explainer.timing import scene_windows
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.timing import scene_windows
 
     m, b = tiny_map(), tiny_board(["2"])
     start, end = scene_windows(b)[-1]
@@ -380,7 +380,7 @@ def test_malformed_board_fails_cli_without_traceback(tmp_path: Path, case: str, 
         [
             sys.executable,
             "-m",
-            "explico.cli",
+            "xplico.cli",
             "board",
             "check",
             str(board_path),
@@ -410,7 +410,7 @@ def test_malformed_board_fails_cli_without_traceback(tmp_path: Path, case: str, 
 
 
 def test_line_coverage_counts_changed_lines_not_files() -> None:
-    from explico.explainer.preflight import line_coverage
+    from xplico.explainer.preflight import line_coverage
 
     m = tiny_map()
     b = tiny_board(["2"])
@@ -426,7 +426,7 @@ def test_system_view_page_reports_cited_files_not_missing_code_lines() -> None:
     The 2026-10-24 swarm-deploy#116 flight test page said "Not covered: 329 of 329
     changed lines", which reads as if the video skipped the whole change.
     """
-    from explico.explainer.page import not_covered
+    from xplico.explainer.page import not_covered
 
     m = tiny_map()
     m["files"].append(
@@ -469,15 +469,15 @@ def test_system_view_page_reports_cited_files_not_missing_code_lines() -> None:
 
 
 def test_board_coverage_and_doc_agree_on_missing_lines() -> None:
-    from explico.explainer import boards
-    from explico.explainer.page import not_covered
+    from xplico.explainer import boards
+    from xplico.explainer.page import not_covered
 
     m = tiny_map()
     b = tiny_board(["2"])
     text = boards.coverage(b, m)
     assert "1/3" in text, text
     assert "Not covered: 2 of 3 changed lines" in not_covered(b, m)
-    from explico.explainer.preflight import line_coverage
+    from xplico.explainer.preflight import line_coverage
 
     cov = line_coverage(b, m)
     assert cov["missing"], "partial board must list missing changed lines"
@@ -486,9 +486,9 @@ def test_board_coverage_and_doc_agree_on_missing_lines() -> None:
 def test_missing_lines_list_removed_ascending_then_added_ascending() -> None:
     import re
 
-    from explico.explainer import boards
-    from explico.explainer.page import not_covered
-    from explico.explainer.preflight import line_coverage
+    from xplico.explainer import boards
+    from xplico.explainer.page import not_covered
+    from xplico.explainer.preflight import line_coverage
 
     m = tiny_map()
     m["files"][0]["hunks"][0]["lines"] = [
@@ -526,7 +526,7 @@ def test_missing_lines_list_removed_ascending_then_added_ascending() -> None:
 def test_check_rejects_blank_changed_line_like_render() -> None:
     import pytest
 
-    from explico.explainer.check import verify_board
+    from xplico.explainer.check import verify_board
 
     m = tiny_map()
     m["files"][0]["hunks"][0]["lines"].insert(2, {"op": "+", "old": None, "new": 5, "text": ""})
@@ -538,7 +538,7 @@ def test_check_rejects_blank_changed_line_like_render() -> None:
 
 @pytest.mark.parametrize("refs", [["2", "5"], []])
 def test_check_rejects_context_blank_and_empty_diff(refs: list[str]) -> None:
-    from explico.explainer.check import verify_board
+    from xplico.explainer.check import verify_board
 
     m = tiny_map()
     m["files"][0]["hunks"][0]["lines"].append({"op": " ", "old": 5, "new": 5, "text": ""})
@@ -561,8 +561,8 @@ def replacement() -> tuple[dict[str, Any], dict[str, Any]]:
 
 
 def test_check_rejects_replacement_revealed_after_scene() -> None:
-    from explico.explainer.check import verify_board
-    from explico.explainer.timing import scene_windows
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.timing import scene_windows
 
     m, b = replacement()
     end = scene_windows(b)[0][1]
@@ -572,8 +572,8 @@ def test_check_rejects_replacement_revealed_after_scene() -> None:
 
 
 def test_coverage_excludes_replacement_that_never_appears() -> None:
-    from explico.explainer.preflight import line_coverage
-    from explico.explainer.timing import scene_windows
+    from xplico.explainer.preflight import line_coverage
+    from xplico.explainer.timing import scene_windows
 
     m, b = replacement()
     b["scenes"][0]["cues"][0]["at"] = scene_windows(b)[0][1] - 0.25
@@ -583,9 +583,9 @@ def test_coverage_excludes_replacement_that_never_appears() -> None:
 
 
 def test_fitted_timing_checks_effective_replacement_reveal(tmp_path: Path) -> None:
-    from explico.explainer.check import verify_board
-    from explico.explainer.timing import check_stamped_cues, fit_sentences
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.timing import check_stamped_cues, fit_sentences
+    from xplico.explainer.voice import NoneBackend
 
     m, b = replacement()
     verify_board(b, m)
@@ -598,10 +598,10 @@ def test_fitted_timing_checks_effective_replacement_reveal(tmp_path: Path) -> No
 def test_replacement_is_visible_in_real_settled_frame(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.timing import scene_windows
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.timing import scene_windows
+    from xplico.explainer.voice import NoneBackend
 
     m, b = replacement()
     b["scenes"][0]["cues"][0]["at"] = scene_windows(b)[0][1] - 1.6
@@ -638,7 +638,7 @@ def test_replacement_is_visible_in_real_settled_frame(tmp_path: Path) -> None:
     ],
 )
 def test_malformed_cue_fails_check_without_traceback(cue: dict[str, Any]) -> None:
-    from explico.explainer.check import verify_board
+    from xplico.explainer.check import verify_board
 
     m, b = replacement()
     b["scenes"][0]["cues"].append(cue)
@@ -648,9 +648,9 @@ def test_malformed_cue_fails_check_without_traceback(cue: dict[str, Any]) -> Non
 
 @pytest.mark.parametrize("field", ["t", "until"])
 def test_actual_fitted_stamps_must_be_finite(tmp_path: Path, field: str) -> None:
-    from explico.explainer.check import verify_board
-    from explico.explainer.timing import check_stamped_cues, fit_sentences
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.timing import check_stamped_cues, fit_sentences
+    from xplico.explainer.voice import NoneBackend
 
     m, b = replacement()
     verify_board(b, m)
@@ -660,8 +660,8 @@ def test_actual_fitted_stamps_must_be_finite(tmp_path: Path, field: str) -> None
 
 
 def test_check_outro_fine_defaults_empty() -> None:
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import fill
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import fill
 
     m = tiny_map()
     b = tiny_board(["2", "3", "4"], fine=None)
@@ -672,9 +672,9 @@ def test_check_outro_fine_defaults_empty() -> None:
 
 
 def test_verify_board_reports_trustworthy_silent_estimate() -> None:
-    from explico.explainer.check import verify_board
-    from explico.explainer.timing import predict
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.timing import predict
+    from xplico.explainer.voice import NoneBackend
 
     m = json.loads((DATA / "maps" / "pr12.json").read_text())
     b = json.loads((DATA / "boards" / "mdp12.json").read_text())
@@ -684,7 +684,7 @@ def test_verify_board_reports_trustworthy_silent_estimate() -> None:
 
 
 def test_note_overlap_risk_is_flagged_not_silent() -> None:
-    from explico.explainer.check import verify_board
+    from xplico.explainer.check import verify_board
 
     m = json.loads((DATA / "maps" / "pr12.json").read_text())
     b = json.loads((DATA / "boards" / "mdp12.json").read_text())
@@ -695,7 +695,7 @@ def test_note_overlap_risk_is_flagged_not_silent() -> None:
 
 
 def test_fitting_note_stays_silent() -> None:
-    from explico.explainer.check import verify_board
+    from xplico.explainer.check import verify_board
 
     m = tiny_map()
     b = tiny_board(["2", "3", "4"])
@@ -708,17 +708,17 @@ def test_fitting_note_stays_silent() -> None:
 
 
 def test_guide_names_installed_commands_and_preview() -> None:
-    from explico.explainer.boards import guide
+    from xplico.explainer.boards import guide
 
     text = guide()
-    assert "explico board check" in text, text[:800]
-    assert "explico board preview" in text, text[:800]
+    assert "xplico board check" in text, text[:800]
+    assert "xplico board preview" in text, text[:800]
     assert "python3 show.py" not in text
     assert "Read tool" not in text
 
 
 def test_highlight_hunk_fallback_survives_trailing_blank_lines() -> None:
-    from explico.explainer.highlight import attach_tokens
+    from xplico.explainer.highlight import attach_tokens
 
     hunks = [
         {
@@ -752,7 +752,7 @@ def test_highlight_hunk_fallback_survives_trailing_blank_lines() -> None:
 def test_keys_only_check_tools_skip_ffmpeg(monkeypatch: pytest.MonkeyPatch) -> None:
     import shutil
 
-    from explico.explainer import render as explain_render
+    from xplico.explainer import render as explain_render
 
     real_which = shutil.which
     monkeypatch.setattr(
@@ -768,9 +768,9 @@ def test_preview_keys_only_writes_stills_without_video(
 ) -> None:
     import shutil
 
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     real_which = shutil.which
     monkeypatch.setattr(
@@ -792,9 +792,9 @@ def test_preview_keys_only_writes_stills_without_video(
 
 
 def test_preview_em5756_note_is_not_flagged_as_overlap(tmp_path: Path) -> None:
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m = json.loads((ACCEPT / "em-5756" / "map.json").read_text())
     b = json.loads((ACCEPT / "em-5756" / "board.json").read_text())
@@ -854,9 +854,9 @@ def stacked_notes_board() -> dict[str, Any]:
 
 
 def test_stacked_clamped_notes_warn_when_the_layout_leaves_the_frame(tmp_path: Path) -> None:
-    from explico.explainer.check import verify_board
-    from explico.explainer.render import render
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
 
     m = long_map()
     b = stacked_notes_board()
@@ -868,7 +868,7 @@ def test_stacked_clamped_notes_warn_when_the_layout_leaves_the_frame(tmp_path: P
 
 
 def test_late_numeric_cue_rejected_in_check() -> None:
-    from explico.explainer.check import verify_board
+    from xplico.explainer.check import verify_board
 
     m = tiny_map()
     b = tiny_board(["2", {"ref": "3", "step": 1}, "4"])
@@ -879,9 +879,9 @@ def test_late_numeric_cue_rejected_in_check() -> None:
 
 
 def test_stamped_cues_validated_after_fit(tmp_path: Path) -> None:
-    from explico.explainer.check import verify_board
-    from explico.explainer.timing import check_stamped_cues, fit_sentences
-    from explico.explainer.voice import NoneBackend
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.timing import check_stamped_cues, fit_sentences
+    from xplico.explainer.voice import NoneBackend
 
     m = tiny_map()
     b = tiny_board(["2", "3", "4"])
@@ -894,7 +894,7 @@ def test_stamped_cues_validated_after_fit(tmp_path: Path) -> None:
 
 
 def test_board_preview_command_exists() -> None:
-    from explico.cli import build_parser
+    from xplico.cli import build_parser
 
     parser = build_parser()
     ns = parser.parse_args(["board", "preview", "b.json", "--map", "m.json"])
@@ -916,8 +916,8 @@ def opaque_map() -> dict[str, Any]:
 
 
 def test_refless_lines_produce_honest_partial_coverage() -> None:
-    from explico.explainer import boards
-    from explico.explainer.preflight import line_coverage
+    from xplico.explainer import boards
+    from xplico.explainer.preflight import line_coverage
 
     m = opaque_map()
     b = tiny_board(["2"])

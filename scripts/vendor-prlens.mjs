@@ -8,7 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const ASSETS = join(ROOT, "src", "explico", "presentation", "map_assets");
+const ASSETS = join(ROOT, "src", "xplico", "presentation", "map_assets");
 const GOLDENS = join(ROOT, "tests", "data", "graphdoc");
 const LOCK_PATH = join(ASSETS, "prlens.lock.json");
 const BUNDLE_PATH = join(ASSETS, "prlens.bundle.js");
@@ -143,7 +143,7 @@ function main() {
     bundle: true,
     minify: true,
     format: "iife",
-    globalName: "explicoLens",
+    globalName: "xplicoLens",
     outfile: rawBundle,
     logLevel: "warning",
     nodePaths: [join(scratch, "node_modules")],
@@ -174,7 +174,7 @@ function main() {
       " edges: [], flows: [], views: [], walkthrough: { steps: [" +
       " { id: 'w0', heading: 'What changed', body: 'Two files changed.', focus: { kind: 'all' } }," +
       " { id: 'w1', heading: 'checkout', body: 'Changed.', focus: { kind: 'selection', nodes: ['s0'] } }] } };" +
-      "\nconst out = explicoLens.render(doc, { lens: 'architecture', theme: 'dark' });" +
+      "\nconst out = xplicoLens.render(doc, { lens: 'architecture', theme: 'dark' });" +
       "\nif (!out || typeof out.svg !== 'string' || !out.svg.length) throw new Error('no svg');" +
       "\nif (!out.atlas || !out.atlas.nodes || !out.atlas.nodes.s0) throw new Error('no atlas node');" +
       "\nif (out.animated !== false) throw new Error('unexpected animation');" +

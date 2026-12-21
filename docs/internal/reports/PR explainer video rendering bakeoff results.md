@@ -36,7 +36,7 @@ Superseded 2026-10-06 by the user: keep our engine, but drop Shiki and Node.js. 
 
 ## Recommendation
 
-Adopt Shiki inside our engine (contender C). It matches Remotion on every measure that a reviewer sees, costs nothing to install for explico users, and carries no license. Remotion's 3 s speed edge does not pay for 442 MB and a per-company license. HyperFrames brings no visual or speed gain and has a caption-layering defect.
+Adopt Shiki inside our engine (contender C). It matches Remotion on every measure that a reviewer sees, costs nothing to install for xplico users, and carries no license. Remotion's 3 s speed edge does not pay for 442 MB and a per-company license. HyperFrames brings no visual or speed gain and has a caption-layering defect.
 
 The next gain is layout, not rendering: the diff scene must show fewer, shorter lines at a larger size so code reaches about 14 px at 800 px width. That is a change to the diff scene's font clamp and to how many rows a board may show, testable with the same OCR scorer.
 
