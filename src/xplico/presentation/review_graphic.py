@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import html
+import re
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 from xplico.explainer.review import Review
+from xplico.fonts import FONT_WAIT_JS, font_face_css, font_license_notice
 from xplico.presentation import card
 from xplico.presentation.infographic import BriefLine, InfographicBrief, Relation
+from xplico.styles import STRIPE_EDITORIAL as _S
 
 DISCLOSURE = "Generated locally by Xplico"
 
@@ -107,17 +110,18 @@ def brief(m: dict[str, Any], board: dict[str, Any], review: Review) -> Infograph
 
 
 def _evidence(text: str) -> str:
-    # Tesseract splits one unspaced path token mid-word ("workflows" as
-    # "workf"/"lows") and reads it whole, if at all, at confidence 0 in some
-    # modes; spaces around separators keep the gate's tokens while letting
-    # each path segment read as its own word. The brief text is unchanged.
-    for sep in ("/", ".", ":"):
-        text = text.replace(sep, f" {sep} ")
     return html.escape(" ".join(text.split()))
 
 
-def draw(info: InfographicBrief, path: Path) -> None:
-    from playwright.sync_api import sync_playwright
+_DIGITS = re.compile(r"\d+")
+
+
+def _numbers(text: str) -> str:
+    return _DIGITS.sub(r'<span class="num">\g<0></span>', text)
+
+
+def render_html(info: InfographicBrief) -> str:
+    """The Stripe Editorial drawing source for one review infographic."""
 
     def labels(role: str) -> list[str]:
         return [html.escape(line.text) for line in info.lines if line.role == role]
@@ -140,38 +144,51 @@ def draw(info: InfographicBrief, path: Path) -> None:
         content += f"<article><b>{action}</b><code>{_evidence(evidence)}</code></article>"
     if labels("chip"):
         content += f"<p>{single('chip')}</p>"
-    content += f"<footer>{single('footer')}<span>{single('note')}</span></footer>"
+    content += f"<footer>{_numbers(single('footer'))}<span>{single('note')}</span></footer>"
+    return (
+        f"""<!doctype html><meta charset="utf-8"><style>{font_face_css()}{_S.css_root_block()}
+            * {{ box-sizing:border-box; margin:0 }}
+            body {{ background:{_S.canvas_soft}; color:{_S.ink}; font:400 34px/1.32 var(--sans); font-feature-settings:"ss01"; font-variant-ligatures:none; padding:60px 94px }}
+            h1 {{ font:300 64px/1.12 var(--sans); height:148px; text-wrap:balance }}
+            h2 {{ font:500 34px var(--sans); color:{_S.primary}; margin:18px 0 25px }}
+            main {{ display:flex; align-items:center; margin-bottom:55px }}
+            section {{ flex:1; min-width:0; text-align:center; border:5px solid {_S.part_blue};
+              background:{_S.part_blue_soft}; padding:34px 14px; border-radius:18px }}
+            section:nth-child(3) {{ border-color:{_S.primary}; background:{_S.canvas} }}
+            strong {{ display:block; font-size:42px; font-weight:600; margin-bottom:16px }}
+            p {{ color:{_S.ink_2}; font-size:33px; font-weight:400 }}
+            .literal {{ font:500 40px var(--mono); font-variant-numeric: slashed-zero }}
+            i, main>div {{ width:128px }}
+            i {{ height:6px; background:{_S.primary}; position:relative }}
+            i:after {{ content:""; position:absolute; right:0; top:-11px;
+              border:14px solid transparent; border-left:24px solid {_S.primary}; border-right:0 }}
+            article {{ height:101px; border-top:2px solid {_S.hairline_strong}; align-items:center;
+              display:grid; grid-template-columns:45% 55% }}
+            b {{ padding-right:25px; font:500 37px var(--mono); font-variant-numeric: slashed-zero }}
+            code {{ font:400 40px var(--mono); color:{_S.part_blue}; text-align:right; font-variant-numeric: slashed-zero }}
+            h1, h2, .literal, b, code {{ font-variant-ligatures:none }}
+            footer {{ position:absolute; bottom:0; left:0; right:0; padding:37px 94px;
+              display:flex; justify-content:space-between; color:{_S.ink_2};
+              font-family:var(--sans); font-weight:400; font-size:32px;
+              font-variant-numeric:tabular-nums;
+              background:{_S.canvas}; border-top:1px solid {_S.hairline} }}
+            span {{ color:{_S.ink_mute}; font-size:30px }}
+            .num {{ color:inherit; font-family:var(--mono); font-size:inherit; font-variant-numeric: slashed-zero }}
+            strong, p, b, code {{ white-space:nowrap; min-width:0 }}
+        </style>"""
+        + font_license_notice()
+        + content
+    )
+
+
+def draw(info: InfographicBrief, path: Path) -> None:
+    from playwright.sync_api import sync_playwright
+
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)
         page = browser.new_page(viewport={"width": 1920, "height": 1080})
-        page.set_content(
-            """<!doctype html><meta charset="utf-8"><style>
-            * { box-sizing:border-box; margin:0 }
-            body { background:#f6f9fa; color:#10293e; font:34px Arial,Helvetica,sans-serif; padding:60px 94px }
-            h1 { font: bold 64px/1.12 Georgia,"Times New Roman",serif; height:148px; text-wrap:balance }
-            h2 { font: bold 34px Arial,Helvetica,sans-serif; color:#106955; margin:18px 0 25px }
-            main { display:flex; align-items:center; margin-bottom:55px }
-            section { flex:1; min-width:0; text-align:center; border:5px solid #146865;
-              background:#e4f4ef; padding:34px 14px; border-radius:18px }
-            section:nth-child(3) { border-color:#245488; background:#e3effb }
-            strong { display:block; font-size:42px; margin-bottom:16px }
-            p { color:#284560; font-size:33px }
-            .literal { font: bold 40px Menlo,"Courier New",monospace; font-variant-numeric: slashed-zero }
-            i, main>div { width:128px }
-            i { height:6px; background:#146865; position:relative }
-            i:after { content:""; position:absolute; right:0; top:-11px;
-              border:14px solid transparent; border-left:24px solid #146865; border-right:0 }
-            article { height:101px; border-top:2px solid #b2c8ce; align-items:center;
-              display:grid; grid-template-columns:45% 55% }
-            b { padding-right:25px; font:37px Georgia,"Times New Roman",serif }
-            code { font:40px Menlo,"Courier New",monospace; color:#214f7a; text-align:right }
-            footer { position:absolute; bottom:0; left:0; right:0; padding:37px 94px;
-              display:flex; justify-content:space-between; color:white; background:#14384e }
-            span { color:#d5e7ee; font-size:30px }
-            strong, p, b, code { white-space:nowrap; min-width:0 }
-        </style>"""
-            + content
-        )
+        page.set_content(render_html(info))
+        page.evaluate(FONT_WAIT_JS)
         page.evaluate("""() => {
           for (const e of document.querySelectorAll('h1, strong, p, b, code')) {
             while ((e.scrollWidth > e.clientWidth || e.scrollHeight > e.clientHeight)

@@ -1,0 +1,10 @@
+/* Look: Stripe Editorial. Light paper, violet primary, blue parts, green proof and
+   red problem ink on a white canvas. The base engine.css and page.css carry the
+   canonical Stripe Editorial tokens; this theme records the look marker. */
+:root {
+  color-scheme: light;
+  --xplico-look: stripe-editorial;
+  --xplico-bg: #ffffff;
+  --xplico-text: #0a2540;
+  --xplico-dim: #596980;
+}

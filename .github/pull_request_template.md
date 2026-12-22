@@ -30,5 +30,15 @@ The script runs the hygiene guard, lint, format, strict type checks, tests, buil
 ## Visual summary
 - Add a visual only when it helps a reviewer understand the problem, change, or effect.
 - Prefer Mermaid for a small change.
-- For a generated raster image, run `uv run xplico explain --source <PR URL> --board <board.json> --voice none --out "$PWD/artifacts/pr-visual"` and attach its `card.png` to this PR. Use the hosted URL that GitHub returns, and name the board or provenance path.
+- For a generated raster image, set one explicit browser cache, install Chromium into it, and render with the same `PLAYWRIGHT_BROWSERS_PATH`:
+
+  ```sh
+  export PLAYWRIGHT_BROWSERS_PATH="$PWD/artifacts/playwright-browsers"
+  uv sync --python 3.12 --extra video
+  uv run playwright install chromium
+  # On Linux, use: uv run playwright install --with-deps chromium
+  uv run xplico explain --source <PR URL> --board <board.json> --infographic local --voice none --out "$PWD/artifacts/pr-visual"
+  ```
+
+- Attach the rendered folder's `infographic.png` to this PR using the hosted URL that GitHub returns, and name the board or provenance path.
 - Do not put a local filesystem path in place of a hosted image URL.

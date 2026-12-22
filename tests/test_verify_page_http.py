@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import functools
 import importlib.util
+import subprocess
+import sys
 import threading
 import urllib.error
 import urllib.request
@@ -10,9 +12,8 @@ from pathlib import Path
 
 import pytest
 
-spec = importlib.util.spec_from_file_location(
-    "verify_page", Path(__file__).parents[1] / "scripts/verify_page.py"
-)
+SCRIPT = Path(__file__).parents[1] / "scripts/verify_page.py"
+spec = importlib.util.spec_from_file_location("verify_page", SCRIPT)
 assert spec and spec.loader
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -190,6 +191,17 @@ def test_extensionless_file_after_python_file_in_reading_is_not_misattributed() 
     assert len(failures) == 1
     assert "src/app.py" in failures[0]
     assert "#reading" in failures[0]
+
+
+def test_verifier_requires_explicit_page(tmp_path: Path) -> None:
+    done = subprocess.run(
+        [sys.executable, str(SCRIPT), "--shots", str(tmp_path / "shots")],
+        capture_output=True,
+        text=True,
+    )
+
+    assert done.returncode == 2
+    assert "--page" in done.stderr
 
 
 def test_bare_number_controls_need_a_visible_legend() -> None:

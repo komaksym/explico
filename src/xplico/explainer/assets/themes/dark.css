@@ -1,0 +1,37 @@
+/* Look: dark baseline. Slate paper, Okabe-Ito tones and pale ink on the shared layout. */
+:root {
+  color-scheme: dark;
+  --xplico-look: dark;
+  --xplico-bg: #0E1320;
+  --xplico-text: #ECEFF4;
+  --xplico-dim: #8A93A6;
+  --canvas: #0E1320;
+  --canvas-soft: #121828;
+  --hairline: #1F2738;
+  --hairline-strong: #2A3348;
+  --ink: #ECEFF4;
+  --ink-2: #C9D1DE;
+  --ink-mute: #8A93A6;
+  --primary: #E69F00;
+  --primary-deep: #F2BD4D;
+  --primary-tint: rgba(230,159,0,0.12);
+  --part-blue: #56B4E9;
+  --part-blue-soft: #121828;
+  --add-ink: #009E73;
+  --add-bg: #12261A;
+  --del-ink: #D55E00;
+  --del-bg: #2D1416;
+  --syn-k: #56B4E9;
+  --syn-s: #E3B866;
+  --syn-n: #E69F00;
+  --syn-c: #5B6475;
+  --syn-f: #B7C6FF;
+  --syn-t: #4EC9B0;
+  --syn-b: #D2A8FF;
+  --on-primary: #0E1320;
+  --sans: system-ui, -apple-system, sans-serif;
+  --mono: ui-monospace, Menlo, monospace;
+}
+.diff .code, .screens .sframe { background: #0A0F1A; }
+.drow { color: #D5DBE5; }
+.ckey { color: #AAB2C0; }

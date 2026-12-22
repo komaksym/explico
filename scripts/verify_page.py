@@ -373,9 +373,7 @@ class Browser:
 
 def main() -> int:
     arg = argparse.ArgumentParser()
-    arg.add_argument(
-        "--page", default=str(PROOF / "komaksym-linkedin-automation-22-05d2b71b8690/page.html")
-    )
+    arg.add_argument("--page", required=True)
     arg.add_argument("--shots", default=str(PROOF / "browser"))
     opts = arg.parse_args()
     page, shots = Path(opts.page), Path(opts.shots)

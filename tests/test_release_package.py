@@ -4,6 +4,7 @@ import os
 import subprocess
 import sys
 import tarfile
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -155,6 +156,15 @@ def test_installed_video_extra_can_use_the_available_browser(tmp_path: Path) -> 
     env = tmp_path / "env"
     subprocess.run(["uv", "venv", "--python", sys.executable, str(env)], check=True)
     wheel = next((tmp_path / "dist").glob("xplico-*.whl"))
+    with zipfile.ZipFile(wheel) as archive:
+        wheel_paths = set(archive.namelist())
+    expected_fonts = {
+        "xplico/explainer/assets/fonts/plus-jakarta-sans-latin.woff2",
+        "xplico/explainer/assets/fonts/jetbrains-mono-latin.woff2",
+        "xplico/explainer/assets/fonts/OFL-PlusJakartaSans.txt",
+        "xplico/explainer/assets/fonts/OFL-JetBrainsMono.txt",
+    }
+    assert expected_fonts <= wheel_paths, sorted(expected_fonts - wheel_paths)
     exported = subprocess.run(
         [
             "uv",
@@ -240,6 +250,10 @@ def test_source_archive_contains_only_release_files(tmp_path: Path) -> None:
         "src/xplico/explainer/assets/page.js",
         "src/xplico/explainer/assets/page.css",
         "src/xplico/explainer/assets/BOARD.md",
+        "src/xplico/explainer/assets/fonts/plus-jakarta-sans-latin.woff2",
+        "src/xplico/explainer/assets/fonts/jetbrains-mono-latin.woff2",
+        "src/xplico/explainer/assets/fonts/OFL-PlusJakartaSans.txt",
+        "src/xplico/explainer/assets/fonts/OFL-JetBrainsMono.txt",
         "src/xplico/skill/SKILL.md",
     } <= paths
 

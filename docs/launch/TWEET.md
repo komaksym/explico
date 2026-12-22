@@ -1,8 +1,8 @@
 # Unpublished launch thread draft
 
-This draft describes a release candidate. It is not a launch announcement.
-Do not post it until the evaluation, human review, license, and publishing gates pass.
-There is no approved public repository or package link to include yet.
+This draft describes an early candidate and has not been updated to the current three-artifact CLI. It is not a launch announcement.
+Do not post it until its claims match the final candidate and the owner approves publication.
+The public repository is [komaksym/xplico](https://github.com/komaksym/xplico); there is no PyPI release as of 2026-12-21.
 
 ## Draft posts
 
@@ -39,9 +39,9 @@ The current full-run scoreboard contains 480 final grades and 44 wrong answers. 
 ## Evidence and publication conditions
 
 The [README](../../README.md) describes the current CLI and its dependencies.
-The [scoreboard](../../eval/runs/2026-10-06-full/scoreboard.md) does not yet establish comprehension performance.
-The [evaluation requirements](../mvp/EVAL.md) define the remaining checks.
-The [human session](../../eval/human/2026-10-06.md) still needs recorded answers.
+The [archived scoreboard](https://github.com/komaksym/xplico/blob/archive/eval-v0.2/eval/runs/2026-10-06-full/scoreboard.md) does not establish current comprehension performance.
+The [evaluation requirements](../mvp/EVAL.md) record the historical checks.
+The [archived human session](https://github.com/komaksym/xplico/blob/archive/eval-v0.2/eval/human/2026-10-07.md) still needs recorded answers.
 
 Before publication, confirm that each claim matches the final candidate and its recorded evidence.
 Review the frame and any promo video for accuracy, readability, and permission to publish the displayed code.

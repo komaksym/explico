@@ -274,7 +274,7 @@ Recheck the existing release candidate through its installed CLI. Audit acceptan
 
 Throughput checkpoint. The parent owns installed-package verification and integration. Two independent readers assess acceptance and distribution. Readers do not edit shared files. Further work follows their concrete findings. Audit evidence goes to `.audit/release-full-out.tsv`.
 
-The supplied handoff adds unfinished packet generation to the scope. Its earlier design chose self-contained reader inputs. The worker implements that design in `/private/tmp/xplico-packet-work-20261007`, then the parent reviews and integrates it. New payloads exclude answer keys, raw HTML, maps, and videos. Frozen evaluation files remain unchanged.
+The supplied handoff adds unfinished packet generation to the scope. Its earlier design chose self-contained reader inputs. The worker implements that design in `[temporary directory]/xplico-packet-work-20261007`, then the parent reviews and integrates it. New payloads exclude answer keys, raw HTML, maps, and videos. Frozen evaluation files remain unchanged.
 
 The current verifier passed 495 tests, then failed while copying E2E files over read-only objects from an earlier attempt. A regression reproduces overwritten run logs. Each invocation now gets a fresh proof directory. `latest-success.txt` is written only after installed-wheel verification succeeds.
 
@@ -724,7 +724,7 @@ Collect coverage from the existing isolated release test run. Upload its XML rep
 
 ## Summary
 
-Rebuild the Xplico output after the operator's v4 review of linkedin-mdp #33. One five-color key for infographic, video and page. Every page reference links to its GitHub line. The page explains every changed unit, including CI steps and tests. Videos stay at 150 s or less. Opus 5.5 authors three PRs (linkedin-mdp #5, linkedin-automation #22, leads-discovery #43); a judge labels every claim; the notes hub serves the result with per-PR cost. Report: `artifacts/output-v5/REPORT.md` (local, gitignored).
+Rebuild the Xplico output after the operator's v4 review of linkedin-mdp #33. One five-color key for infographic, video and page. Every page reference links to its GitHub line. The page explains every changed unit, including CI steps and tests. Videos stay at 150 s or less. Opus 5.5 authors three PRs (linkedin-mdp #5, `[private repository]` #22, leads-discovery #43); a judge labels every claim; the notes hub serves the result with per-PR cost. Report: `artifacts/output-v5/REPORT.md` (local, gitignored).
 
 ## Milestones
 

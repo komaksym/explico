@@ -4,7 +4,7 @@
   "layout": "bento-grid",
   "aspect_ratio": "16:9",
   "prompt_path": "prompts/xplico-rename-pr50.md",
-  "prompt_sha256": "15a7507388524f5b729e8ef0cbb47b5aaafff869e4f287609e872d57cf182efe",
+  "prompt_sha256": "526276f8b2810073f34697b7d7963a741c13450fc75e6a624dea0a83b0f664ef",
   "image_path": "infographic/xplico-rename-pr50.png",
   "image_sha256": "13ce76b776c3ea2960d6a48b10c45d48290e77a7dff393cb0cfe6abe46007edd",
   "word_count": 11,

@@ -6,6 +6,7 @@ import os
 import shutil
 import sys
 
+from xplico.install import playwright_install, tool_install
 from xplico.presentation import infographic
 
 
@@ -29,9 +30,9 @@ def _chromium() -> str:
         import playwright.sync_api  # noqa: F401
     except ImportError:
         return (
-            'chromium missing. Run `uv tool install "xplico[video] @ git+https://github.com/komaksym/xplico"` '
-            "(or `uv sync --extra video` inside a repo checkout), then run "
-            "`playwright install chromium` via the installed tool environment."
+            f"chromium missing. Run `{tool_install()}`, then run "
+            f"`{playwright_install()}`. In a repo checkout, run "
+            f"`uv sync --python 3.12 --extra video` and `uv run {playwright_install()}`."
         )
 
     from playwright.sync_api import sync_playwright
@@ -40,9 +41,7 @@ def _chromium() -> str:
         with sync_playwright() as driver:
             driver.chromium.launch().close()
     except Exception as error:  # noqa: BLE001
-        return (
-            f"chromium missing ({str(error).splitlines()[0]}). Run `playwright install chromium`."
-        )
+        return f"chromium missing ({str(error).splitlines()[0]}). Run `{playwright_install()}`."
 
     return "chromium ok"
 
@@ -52,7 +51,10 @@ def _voice() -> str:
 
     kokoro_hint = KOKORO_INSTALL_HINT
     if sys.platform.startswith("linux"):
-        kokoro_hint += " On CPU-only Linux, pass `--torch-backend=cpu` to avoid CUDA wheels."
+        kokoro_hint += (
+            " On Linux, install `espeak-ng` (`sudo apt install espeak-ng`) and pass "
+            "`--torch-backend=cpu` to `uv pip install` to avoid CUDA wheels."
+        )
 
     parts = []
     parts.append(

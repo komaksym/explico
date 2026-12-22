@@ -8,7 +8,7 @@ Runnable strict example from the repository root:
 
 ```sh
 OUT=$(mktemp -d)
-xplico explain --source github:swarm-deploy/swarm-deploy#116 --map tests/data/trustworthiness/swarm-116/map.json --board docs/flight-tests/system-view-swarm-deploy-116/board.json --infographic docs/flight-tests/system-view-swarm-deploy-116/infographic/infographic.png --look sorting --voice kokoro --out "$OUT" > "$OUT/result.json"
+xplico explain --source github:swarm-deploy/swarm-deploy#116 --map tests/data/trustworthiness/swarm-116/map.json --board docs/flight-tests/system-view-swarm-deploy-116/board.json --infographic docs/flight-tests/system-view-swarm-deploy-116/infographic/infographic.png --look stripe-editorial --voice kokoro --out "$OUT" > "$OUT/result.json"
 BUNDLE=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["out"])' "$OUT/result.json")
 ```
 
@@ -29,7 +29,7 @@ Use `--infographic local` only when the board qualifies:
    ```sh
    python scripts/verify_explainer_provenance.py --strict "$BUNDLE"
    ```
-   Confirm `xplico explain`, `sorting`, `kokoro`, System View (`diff_scenes == 0`, `system_view == true`), actual video duration 30–120s (30.0–120.0s), `check_passed: true`, nonempty `video.mp4`/`page.html`/`infographic.png`, and empty `waivers` (`[]`). The board-check silent estimate is a planning number, not this strict duration.
+   Confirm `xplico explain`, `stripe-editorial`, `kokoro`, System View (`diff_scenes == 0`, `system_view == true`), actual video duration 30–120s (30.0–120.0s), `check_passed: true`, nonempty `video.mp4`/`page.html`/`infographic.png`, and empty `waivers` (`[]`). The board-check silent estimate is a planning number, not this strict duration.
 2. Real audible narration (never hand off `--voice none`):
    ```sh
    python scripts/verify_video_audio.py "$BUNDLE/video.mp4"

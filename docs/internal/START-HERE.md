@@ -31,12 +31,12 @@ xplico helps people understand pull requests that AI agents wrote. It parses the
 | `prototypes/scratch-2026-10-05/` | The earlier session's scratch work: corpus scripts, edge checks, judge sheets and demo frames. |
 | `docs/internal/PLANS.md`, `todo.md` | The history of earlier phases. `todo.md` is ignored by git. |
 
-The project used to live at `~/dev/Codex/2026-10-04/pr-comprehension-implementation`. That path is now a symlink to `~/dev/xplico`. Use `~/dev/xplico` in everything new.
+The project moved from an earlier local workspace to its current checkout. The old path is a symlink to the current one. Use the current checkout path in everything new.
 
 ## Commands
 
 ```bash
-cd ~/dev/xplico
+cd "$(git rev-parse --show-toplevel)"
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest && uv build   # verify, about 3 min
 uv run xplico explain --source fixture:shop --board tests/data/boards/shop.json \
   --infographic tests/data/infographic/shop-brief.png --voice none --out "$PWD/artifacts/explain"
@@ -50,7 +50,7 @@ Chromium, ffmpeg, `say`, GitHub network calls and git commits can need broader s
 
 ## Rules
 
-- **Secrets.** Pass the GitHub token only inline, as `GITHUB_TOKEN="$(gh auth token)"`. Never print it, log it or commit it. Never print a `.env` file. Never read `/Users/koval/dev/linkedin-automation/.private/`.
+- **Secrets.** Pass the GitHub token only inline, as `GITHUB_TOKEN="$(gh auth token)"`. Never print it, log it or commit it. Never print a `.env` file. Never read the sibling private automation workspace.
 - **Nothing goes out.** Do none of these without the user's explicit yes in chat:
   - pushing a repo;
   - opening a PR;

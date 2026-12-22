@@ -4,7 +4,7 @@ Thank you for your interest in contributing to `xplico`!
 
 ## Development Setup
 
-`xplico` uses Python 3.12+ and [`uv`](https://docs.astral.sh/uv/) for dependency management.
+`xplico` uses Python 3.12 and [`uv`](https://docs.astral.sh/uv/) for dependency management.
 
 ```sh
 git clone https://github.com/komaksym/xplico.git

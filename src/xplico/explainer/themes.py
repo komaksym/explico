@@ -1,4 +1,4 @@
-"""Looks: one CSS file per look on top of the dark engine and page CSS.
+"""Looks: one CSS file per look on top of the editorial engine and page CSS.
 
 This module is the only owner of the look names. A look changes paper, ink, type and
 card shape. It never changes the storyboard, the narration, the timing or the color
@@ -17,17 +17,17 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 class Look:
     name: str
     label: str
-    ink: str  # "dark" or "sorting": which tones ink set the key uses
+    ink: str  # "dark", "sorting", or "stripe-editorial": which tones ink set the key uses
+    scheme: str = "dark"
 
     @property
     def color_scheme(self) -> str:
-        return "dark"
+        return self.scheme
 
     def css(self) -> str:
-        """The look's CSS; the dark baseline adds nothing to engine.css and page.css."""
-        if self.name == "dark":
-            return ""
-        return (ASSETS / "themes" / f"{self.name}.css").read_text()
+        """The look's CSS overrides on top of the light editorial base."""
+        path = ASSETS / "themes" / f"{self.name}.css"
+        return path.read_text() if path.is_file() else ""
 
 
 LOOKS: dict[str, Look] = {
@@ -35,10 +35,11 @@ LOOKS: dict[str, Look] = {
     for look in (
         Look("dark", "Baseline (dark)", "dark"),
         Look("sorting", "Sorting (3Blue1Brown)", "sorting"),
+        Look("stripe-editorial", "Stripe Editorial", "stripe-editorial", "light"),
     )
 }
 
-DEFAULT_LOOK = "sorting"
+DEFAULT_LOOK = "stripe-editorial"
 
 
 def look(name: str) -> Look:

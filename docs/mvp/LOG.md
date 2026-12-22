@@ -13,7 +13,7 @@ Its evidence remains under `artifacts/release/verify/`, with the latest passing 
 
 ## 2026-10-06 01:00 CEST. Handoff (Opus)
 
-- Moved the project from `~/dev/Codex/2026-10-04/pr-comprehension-implementation` to `~/dev/xplico`. The old path is a symlink to the new one, so old absolute paths still work. Repaired the git worktrees.
+- Moved the project to its current local checkout. The old path is a symlink to the new one, so old absolute paths still work. Repaired the git worktrees.
 - Fast-forwarded `main` from `8c6374e` to `visual-map` (`c54b960`), the branch that merges every map branch.
 - Verify on `main` at the new path: ruff ok, format ok, mypy ok, 320 passed, build ok, 2 min 44 s (measured).
 - Explainer prototype from the new path: `check.py` on mdp12 gives 30 receipts verified, the join tests give 25/25, and `spike/run12.py` gives 287 lines with 0 mismatches (measured).
@@ -104,7 +104,7 @@ Its evidence remains under `artifacts/release/verify/`, with the latest passing 
 - Screenshot inspection found both drawer shots captured during animation. A failing geometry assertion reproduced the defect. The helper now waits for each visible transition.
 - Independent review found lost failure diagnostics and three incomplete recipes. An injected real browser error reproduced missing checks.json. The helper now retains collected errors, requests, revision, map hash, and failure information while failing the run.
 - Final normal proof: `artifacts/verification/map-uy5vvt1z`. Failure proof: `artifacts/verification/map-rrkr_4j_`. Recipe proof: `artifacts/verification/recipes-7ozhtxxa`. Screenshot inspection confirmed readable code and visible keyboard captions.
-- Commands: `env PLAYWRIGHT_BROWSERS_PATH=/Users/koval/dev/xplico/artifacts/release/browser-cache .venv/bin/python .agents/skills/verify/scripts/map.py` passed. Scoped ruff, strict mypy with MYPYPATH=src, structural checks, reference checks, persisted-decision reads, rejected-board CLI calls, and Play/Pause/keyboard checks passed.
+- Commands: `env PLAYWRIGHT_BROWSERS_PATH="$PWD/artifacts/release/browser-cache" .venv/bin/python .agents/skills/verify/scripts/map.py` passed. Scoped ruff, strict mypy with MYPYPATH=src, structural checks, reference checks, persisted-decision reads, rejected-board CLI calls, and Play/Pause/keyboard checks passed.
 - `bash scripts/verify-release.sh` passed in `artifacts/release/verify/run-yu4NDi`: lint, formatting, mypy (97 source files), 563 tests, sdist, wheel, and installed-wheel rendering outside source. These numbers are measured. Video was 1920x1080 at 30 fps; browser errors were empty.
 - Reused Playwright because Vercel agent-browser was unavailable in this session. No production dependency was added. Five recipes were seeded; this task does not prove every recipe or live GitHub acquisition.
 - Final independent recheck passed all four findings. Reports: `.audit/verification-skill-review.md` and `.audit/verification-skill-recheck.md`.
@@ -246,7 +246,7 @@ The board passes its receipt check. The focused renderer, transition and UI-evid
 Independent factual review found a screenshot-description error, which the parent corrected before the final render.
 The second native baoyu infographic candidate passed the unchanged text gate.
 The full release check and exact-artifact browser, click, vision and listening checks remain required before handoff.
-Their records are collected under `/private/tmp/xplico-battle-proof/` and the release verification directory.
+Their records are collected under `${TMPDIR:-/tmp}/xplico-battle-proof/` and the release verification directory.
 The final local output is `artifacts/game-review/light/Tuxemon-2370/labsheet/`.
 Existing study outputs and application code remain unchanged. Publication still requires the user's approval.
 
@@ -261,12 +261,12 @@ Independent reviewer Leibniz inspected all 17 page shots and the native baoyu in
 The parent found three video scenes with delayed added-code reveals and moved those reveals into the first sentence.
 Socrates checked the six changed cue anchors against the source board and reran the receipt check.
 The rebuilt 102.3-second labsheet video reuses the original narration.
-Final click and visual records are under `/private/tmp/xplico-battle-proof/final-click/` and `/private/tmp/xplico-battle-proof/final-vision/`.
+Final click and visual records are under `${TMPDIR:-/tmp}/xplico-battle-proof/final-click/` and `${TMPDIR:-/tmp}/xplico-battle-proof/final-vision/`.
 The Prove It Works principle required checking the generated page and video directly.
 The Fix Root Causes principle put the click fix in decorative callout hit testing and the timing fix in the source board.
 
 On 2026-10-22, the parent resumed the exact-output handoff check without changing the generated artifacts.
 The live page still answers at its existing local URL. Its screenshot pair remains readable.
 The rebuilt video's Parakeet check passes with no lost words or identifier gaps.
-The final proof set is `/private/tmp/xplico-battle-proof/handoff-current/`.
+The final proof set is `${TMPDIR:-/tmp}/xplico-battle-proof/handoff-current/`.
 The game example remains a local checkpoint. The existing repository typecheck and release-lint failures remain open.

@@ -1,7 +1,7 @@
 {
   "skill": "baoyu-infographic",
   "backend": "agent-drawn-chrome-headless",
-  "source": "/Users/koval/.codex/visualizations/2026/10/24/01a16f7c-3af9-7772-82c8-2b926cf5b501/infographic/pr-gate-reuse/infographic.html",
+  "source": ".codex/visualizations/2026/10/24/01a16f7c-3af9-7772-82c8-2b926cf5b501/infographic/pr-gate-reuse/infographic.html",
   "user_approval": "A delivery answer (done/ready claim or artifact handed over as ready) renders one inspected baoyu-infographic image inline",
   "image_sha256": "8ce5a22650d2c4568bd32b9ae2eec9c54b6e4ef808a9f760055151eee7292545",
   "prompt_sha256": "66fceea986635453e1274f545b1389794caeb664d899b745db99c54c3c2fbb12",

@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import wave
 from collections.abc import Awaitable, Coroutine, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,6 +33,8 @@ from xplico.explainer.page import files_url
 from xplico.explainer.themes import DEFAULT_LOOK, Look, look
 from xplico.explainer.timing import check_stamped_cues, fit_sentences
 from xplico.explainer.voice import Backend
+from xplico.fonts import FONT_BOOTSTRAP_JS, FONT_WAIT_JS, font_face_css, font_license_notice
+from xplico.install import playwright_install, tool_install
 from xplico.tones import key_script
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -44,9 +47,9 @@ CHROMIUM_ARGS: list[str] = (
 )
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>{css}{look}</style></head>
-<body class="video"><div id="app" class="emount"><div class="escale" id="scale"></div></div>
+<body class="video">{licenses}<div id="app" class="emount"><div class="escale" id="scale"></div></div>
 <script>window.BOARD = {board};</script>{key}<script>{js}
-xplicoMount(document.getElementById('scale'), window.BOARD, null);</script></body></html>"""
+{fonts}.then(() => xplicoMount(document.getElementById('scale'), window.BOARD, null));</script></body></html>"""
 
 # The progress bar ticks every frame while the stage holds still between cues. A run of
 # frames with the same DOM state except the bar shares one Chromium capture; only its
@@ -104,9 +107,9 @@ def check_tools(*, need_video: bool = True) -> None:
         import playwright.sync_api  # noqa: F401
     except ImportError as error:
         raise RenderError(
-            'Playwright is not installed. Run `uv tool install "xplico[video] @ '
-            'git+https://github.com/komaksym/xplico"` (or `uv sync --extra video` '
-            "inside a repo checkout), then `playwright install chromium`."
+            f"Playwright is not installed. Run `{tool_install()}`, then run "
+            f"`{playwright_install()}`. In a repo checkout, run "
+            f"`uv sync --python 3.12 --extra video` and `uv run {playwright_install()}`."
         ) from error
 
 
@@ -375,22 +378,39 @@ def _run_audio_ffmpeg(command: list[str], *, duration: float, clips: int, what: 
 
 
 def mix_narration(clips: list[tuple[float, Path]], cursor: float, out: Path) -> None:
-    inputs, chains = [], []
-    for n, (t, wav) in enumerate(clips):
-        inputs += ["-i", str(wav)]
-        chains.append(f"[{n}:a]adelay={int(round(t * 1000))}:all=1[a{n}]")
-    mix = "".join(f"[a{n}]" for n in range(len(clips)))
-    mix += (
-        f"amix=inputs={len(clips)}:normalize=0:dropout_transition=0,apad,atrim=0:{cursor:.3f}[out]"
-    )
-    _run_audio_ffmpeg(
-        ["ffmpeg", "-nostdin", "-v", "error", "-y", *inputs,
-         "-filter_complex", ";".join(chains + [mix]),
-         "-map", "[out]", "-ar", "48000", "-ac", "1", str(out)],
-        duration=cursor,
-        clips=len(clips),
-        what="ffmpeg narration mix",
-    )  # fmt: skip
+    """Sum 48 kHz mono PCM16 clips at their offsets into one padded narration WAV.
+
+    Uses in-process arithmetic so concurrent CI workers cannot trigger ffmpeg 8.0
+    multi-input filter deadlocks; the output is the same clamped 16-bit sum.
+    """
+    import numpy as np
+
+    total = round(cursor * 48000)
+    mixed = np.zeros(total, dtype=np.int64)
+    for t, wav in clips:
+        try:
+            with wave.open(str(wav), "rb") as clip:
+                layout = (clip.getnchannels(), clip.getsampwidth(), clip.getframerate())
+                if layout != (1, 2, 48000):
+                    raise RenderError(f"narration clip {wav} must be 48 kHz mono PCM16")
+                frames = clip.readframes(clip.getnframes())
+        except (OSError, wave.Error) as error:
+            raise RenderError(f"cannot read narration clip {wav}: {error}") from error
+        samples = np.frombuffer(frames, dtype="<i2").astype(np.int64)
+        start = int(round(t * 1000)) * 48
+        if start < 0 or start >= total:
+            continue
+        take = min(samples.size, total - start)
+        mixed[start : start + take] += samples[:take]
+    pcm = np.clip(mixed, -32768, 32767).astype("<i2")
+    try:
+        with wave.open(str(out), "wb") as target:
+            target.setnchannels(1)
+            target.setsampwidth(2)
+            target.setframerate(48000)
+            target.writeframes(pcm.tobytes())
+    except OSError as error:
+        raise RenderError(f"cannot write narration mix {out}: {error}") from error
 
 
 def silence(cursor: float, out: Path) -> None:
@@ -674,7 +694,7 @@ async def _record_async(
             except Exception as error:  # noqa: BLE001
                 raise RenderError(
                     f"Chromium cannot launch ({str(error).splitlines()[0]}). "
-                    "Run `playwright install chromium`."
+                    f"Run `{playwright_install()}`."
                 ) from error
 
         browser = await _launch()
@@ -684,7 +704,7 @@ async def _record_async(
 
             async def _open_page(target: Any, *, wait_screens: bool = False) -> Any:
                 p = await _bounded(
-                    target.new_page(viewport={"width": 1920, "height": 1080}),
+                    target.new_page(viewport={"width": 1920, "height": 1080}, color_scheme="light"),
                     "Chromium page open",
                 )
                 p.on("pageerror", lambda e: errors.append(str(e)))
@@ -693,6 +713,7 @@ async def _record_async(
                     lambda msg: errors.append(msg.text) if msg.type == "error" else None,
                 )
                 await _bounded(p.goto(player_uri), "Playwright page load")
+                await _bounded(p.evaluate(FONT_WAIT_JS), "Playwright font load")
                 await _bounded(
                     p.wait_for_function("window.ready === true", timeout=15000),
                     "Playwright page ready",
@@ -1090,11 +1111,13 @@ def record(
     player = out / "player.html"
     player.write_text(
         PAGE.format(
-            css=(ASSETS / "engine.css").read_text(),
+            css=font_face_css() + (ASSETS / "engine.css").read_text(),
             look=theme.css(),
             board=board_json(board),
             key=key_script(theme.ink),
             js=(ASSETS / "engine.js").read_text(),
+            fonts=FONT_BOOTSTRAP_JS,
+            licenses=font_license_notice(),
         )
     )
     cache = _render_cache_root()

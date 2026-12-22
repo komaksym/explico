@@ -2,7 +2,7 @@
 """Verify a PR explainer came from Xplico's own `xplico explain` pipeline.
 
 Requires `run.json`/`board.json` provenance, the three artifacts, the
-`sorting` look, Kokoro narration, a 30.0-120.0s video, and (in System View
+`stripe-editorial` look, Kokoro narration, a 30.0-120.0s video, and (in System View
 mode) zero `diff` scenes. Every active opt-out flag is recorded in the JSON
 `waivers` list and needs `--waiver-reason`; `--strict` fails whenever any
 waiver is active. Exit 0 prints a JSON PASS summary; exit 1 prints a JSON
@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-DEFAULT_LOOK = "sorting"
+DEFAULT_LOOK = "stripe-editorial"
 DEFAULT_VOICE = "kokoro"
 DEFAULT_MIN_SECONDS = 30.0
 DEFAULT_MAX_SECONDS = 120.0
