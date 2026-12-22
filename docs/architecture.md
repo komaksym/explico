@@ -108,7 +108,7 @@ xplico listen artifacts/explain/<run>
 
 Kokoro narration requires Python 3.12 (`<3.13`), PyTorch, spaCy, the `en_core_web_sm` model, and the eSpeak phonemizer runtime (`sudo apt-get install -y espeak-ng` on Linux). First synthesis downloads `hexgrad/Kokoro-82M` from Hugging Face. On Linux, avoid CUDA wheels by installing the `voice` extra with `uv pip install --torch-backend=cpu`; `uv tool install` and `uv sync` have no `--torch-backend` flag.
 
-From a local checkout:
+From a local checkout on macOS:
 
 ```sh
 uv sync --python 3.12 --extra video --extra voice --group voice-model
@@ -116,7 +116,36 @@ uv run playwright install chromium
 uv run xplico doctor
 ```
 
-On Linux, use `uv run playwright install --with-deps chromium` instead. For a tool install, run `uv tool install --python 3.12 --with-executables-from playwright "xplico[video] @ git+https://github.com/komaksym/xplico"`, then run `playwright install chromium` (or `playwright install --with-deps chromium` on Linux).
+On Linux, install `espeak-ng` first, sync without `--extra voice`, and add the voice extra
+with the CPU PyTorch backend so `uv sync` cannot resolve CUDA wheels:
+
+```sh
+sudo apt-get install -y espeak-ng
+uv sync --python 3.12 --extra video --group voice-model
+uv pip install --torch-backend=cpu --python .venv/bin/python -e ".[voice]"
+uv run playwright install --with-deps chromium
+uv run xplico doctor
+```
+
+For a tool install, keep Playwright and include the voice extra. On macOS:
+
+```sh
+uv tool install --python 3.12 --with-executables-from playwright \
+  "xplico[video,voice] @ git+https://github.com/komaksym/xplico"
+playwright install chromium
+```
+
+On Linux, install the platform eSpeak data and add the voice extra to the tool environment
+with CPU PyTorch:
+
+```sh
+sudo apt-get install -y espeak-ng
+uv tool install --python 3.12 --with-executables-from playwright \
+  "xplico[video] @ git+https://github.com/komaksym/xplico"
+uv pip install --torch-backend=cpu --python "$(uv tool dir)/xplico/bin/python" \
+  "xplico[voice] @ git+https://github.com/komaksym/xplico"
+playwright install --with-deps chromium
+```
 
 From a built wheel, install the `voice` extra on Python 3.12, then install the pinned spaCy model into that environment without pip:
 

@@ -6,7 +6,9 @@ import hashlib
 import json
 import re
 import subprocess
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = ROOT / "docs/HYGIENE-RETENTION.md"
@@ -120,6 +122,33 @@ def test_published_text_has_no_unlisted_home_paths() -> None:
         assert path in policy, f"retention policy must name retained path exception {path}"
 
 
+def _assert_relative_source(source: str) -> None:
+    assert source, "source path must not be empty"
+    posix = PurePosixPath(source)
+    windows = PureWindowsPath(source)
+    assert not source.startswith(("/", "\\")), source
+    assert not posix.is_absolute() and not windows.is_absolute(), source
+    assert not windows.drive and not windows.anchor, source
+    assert ".." not in posix.parts and ".." not in windows.parts, source
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "/absolute/path",
+        "C:/repo/file.md",
+        "C:\\repo\\file.md",
+        "\\\\server\\share\\file.md",
+        "../escape.md",
+        "a/../../escape.md",
+        "a\\..\\escape.md",
+    ],
+)
+def test_provenance_guard_rejects_non_relative_sources(source: str) -> None:
+    with pytest.raises(AssertionError):
+        _assert_relative_source(source)
+
+
 def test_provenance_hashes_and_source_paths() -> None:
     text = PROVENANCE.read_text(encoding="utf-8")
     assert not HOME_PATH.search(text)
@@ -133,7 +162,7 @@ def test_provenance_hashes_and_source_paths() -> None:
             rows.append((cells[0], cells[1], cells[2]))
     assert len(rows) == 8
     for local, source, expected in rows:
-        assert not source.startswith("/"), source
+        _assert_relative_source(source)
         assert not HOME_PATH.search(source), source
         target = ROOT / local
         assert target.is_file(), local
@@ -148,7 +177,7 @@ def test_provenance_hashes_and_source_paths() -> None:
     data = json.loads(
         (ROOT / "docs/media/pr-graphics/pr-gate/provenance.json").read_text(encoding="utf-8")
     )
-    assert not data["source"].startswith("/")
+    _assert_relative_source(data["source"])
     assert not HOME_PATH.search(data["source"])
     image = ROOT / "docs/media/pr-graphics/pr-gate/infographic.png"
     assert hashlib.sha256(image.read_bytes()).hexdigest() == data["image_sha256"]

@@ -47,7 +47,7 @@ All six pull requests come from GitHub's Copilot coding agent, and all six are m
 
 ## Defects
 
-A defect is output that a user sees and that the diff, or other xplico output, contradicts. In each repro, "explain URL" means `uv run xplico explain --source URL --voice none --out "$TMPDIR/xplico-check"` in a clone.
+A defect is output that a user sees and that the diff, or other xplico output, contradicts. In each repro, "explain URL" means `uv run xplico explain --source URL --voice none --out "${TMPDIR:-/tmp}/xplico-check"` in a clone.
 
 ### Statements that mislead a reviewer
 

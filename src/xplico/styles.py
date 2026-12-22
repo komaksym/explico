@@ -1,22 +1,8 @@
-"""Single typed source of truth for the unified Option 1 Stripe Editorial visual style."""
+"""Canonical typed Stripe Editorial palette and typography tokens."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal
-
-InfographicLayout = Literal["structural-breakdown", "binary-comparison"]
-
-
-@dataclass(frozen=True, slots=True)
-class SyntaxPalette:
-    """Syntax-highlighting token colors for Stripe Editorial code blocks."""
-
-    keyword: str = "#533afd"
-    function: str = "#0b4f8a"
-    string: str = "#0a6640"
-    comment: str = "#5a6c84"
-    number: str = "#9a3412"
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,7 +29,6 @@ class EditorialPalette:
     add_bg: str = "#eefaf3"
     del_ink: str = "#b42334"
     del_bg: str = "#fdf1f2"
-    syntax: SyntaxPalette = SyntaxPalette()
 
     def css_custom_properties(self) -> dict[str, str]:
         """Return the canonical ``:root`` CSS custom property mapping."""
@@ -97,35 +82,8 @@ class EditorialPalette:
             "add_bg": self.add_bg,
             "del_ink": self.del_ink,
             "del_bg": self.del_bg,
-            "syntax": {
-                "keyword": self.syntax.keyword,
-                "function": self.syntax.function,
-                "string": self.syntax.string,
-                "comment": self.syntax.comment,
-                "number": self.syntax.number,
-            },
         }
 
 
 STRIPE_EDITORIAL = EditorialPalette()
 CSS_TOKENS: dict[str, str] = STRIPE_EDITORIAL.css_custom_properties()
-
-
-def select_infographic_layout(
-    *,
-    subsystem_count: int = 0,
-    file_count: int = 0,
-    single_axis: bool = False,
-    comparison_mode: bool = False,
-) -> InfographicLayout:
-    """Choose the infographic layout family for a pull request.
-
-    Defaults to ``structural-breakdown`` (multi-layer architecture breakdown).
-    Chooses ``binary-comparison`` for focused single-axis behavior diffs
-    (at most two subsystems and six files) or when ``comparison_mode`` is set.
-    """
-    if comparison_mode:
-        return "binary-comparison"
-    if single_axis and subsystem_count <= 2 and file_count <= 6:
-        return "binary-comparison"
-    return "structural-breakdown"

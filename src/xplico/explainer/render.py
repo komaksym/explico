@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import wave
 from collections.abc import Awaitable, Coroutine, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,7 +33,8 @@ from xplico.explainer.page import files_url
 from xplico.explainer.themes import DEFAULT_LOOK, Look, look
 from xplico.explainer.timing import check_stamped_cues, fit_sentences
 from xplico.explainer.voice import Backend
-from xplico.fonts import FONT_BOOTSTRAP_JS, FONT_WAIT_JS, font_face_css
+from xplico.fonts import FONT_BOOTSTRAP_JS, FONT_WAIT_JS, font_face_css, font_license_notice
+from xplico.install import playwright_install, tool_install
 from xplico.tones import key_script
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -45,7 +47,7 @@ CHROMIUM_ARGS: list[str] = (
 )
 
 PAGE = """<!doctype html><html><head><meta charset="utf-8"><style>{css}{look}</style></head>
-<body class="video"><div id="app" class="emount"><div class="escale" id="scale"></div></div>
+<body class="video">{licenses}<div id="app" class="emount"><div class="escale" id="scale"></div></div>
 <script>window.BOARD = {board};</script>{key}<script>{js}
 {fonts}.then(() => xplicoMount(document.getElementById('scale'), window.BOARD, null));</script></body></html>"""
 
@@ -96,19 +98,6 @@ class Rendered:
     log: list[dict[str, Any]]
 
 
-def _playwright_install() -> str:
-    if sys.platform.startswith("linux"):
-        return "playwright install --with-deps chromium"
-    return "playwright install chromium"
-
-
-def _tool_install() -> str:
-    return (
-        "uv tool install --python 3.12 --with-executables-from playwright "
-        '"xplico[video] @ git+https://github.com/komaksym/xplico"'
-    )
-
-
 def check_tools(*, need_video: bool = True) -> None:
     if need_video and not shutil.which("ffmpeg"):
         raise RenderError("ffmpeg is not on PATH. Install it (for example `brew install ffmpeg`).")
@@ -118,9 +107,9 @@ def check_tools(*, need_video: bool = True) -> None:
         import playwright.sync_api  # noqa: F401
     except ImportError as error:
         raise RenderError(
-            f"Playwright is not installed. Run `{_tool_install()}`, then run "
-            f"`{_playwright_install()}`. In a repo checkout, run "
-            f"`uv sync --python 3.12 --extra video` and `uv run {_playwright_install()}`."
+            f"Playwright is not installed. Run `{tool_install()}`, then run "
+            f"`{playwright_install()}`. In a repo checkout, run "
+            f"`uv sync --python 3.12 --extra video` and `uv run {playwright_install()}`."
         ) from error
 
 
@@ -389,22 +378,39 @@ def _run_audio_ffmpeg(command: list[str], *, duration: float, clips: int, what: 
 
 
 def mix_narration(clips: list[tuple[float, Path]], cursor: float, out: Path) -> None:
-    inputs, chains = [], []
-    for n, (t, wav) in enumerate(clips):
-        inputs += ["-i", str(wav)]
-        chains.append(f"[{n}:a]adelay={int(round(t * 1000))}:all=1[a{n}]")
-    mix = "".join(f"[a{n}]" for n in range(len(clips)))
-    mix += (
-        f"amix=inputs={len(clips)}:normalize=0:dropout_transition=0,apad,atrim=0:{cursor:.3f}[out]"
-    )
-    _run_audio_ffmpeg(
-        ["ffmpeg", "-nostdin", "-v", "error", "-y", *inputs,
-         "-filter_complex", ";".join(chains + [mix]),
-         "-map", "[out]", "-ar", "48000", "-ac", "1", str(out)],
-        duration=cursor,
-        clips=len(clips),
-        what="ffmpeg narration mix",
-    )  # fmt: skip
+    """Sum 48 kHz mono PCM16 clips at their offsets into one padded narration WAV.
+
+    Uses in-process arithmetic so concurrent CI workers cannot trigger ffmpeg 8.0
+    multi-input filter deadlocks; the output is the same clamped 16-bit sum.
+    """
+    import numpy as np
+
+    total = round(cursor * 48000)
+    mixed = np.zeros(total, dtype=np.int64)
+    for t, wav in clips:
+        try:
+            with wave.open(str(wav), "rb") as clip:
+                layout = (clip.getnchannels(), clip.getsampwidth(), clip.getframerate())
+                if layout != (1, 2, 48000):
+                    raise RenderError(f"narration clip {wav} must be 48 kHz mono PCM16")
+                frames = clip.readframes(clip.getnframes())
+        except (OSError, wave.Error) as error:
+            raise RenderError(f"cannot read narration clip {wav}: {error}") from error
+        samples = np.frombuffer(frames, dtype="<i2").astype(np.int64)
+        start = int(round(t * 1000)) * 48
+        if start < 0 or start >= total:
+            continue
+        take = min(samples.size, total - start)
+        mixed[start : start + take] += samples[:take]
+    pcm = np.clip(mixed, -32768, 32767).astype("<i2")
+    try:
+        with wave.open(str(out), "wb") as target:
+            target.setnchannels(1)
+            target.setsampwidth(2)
+            target.setframerate(48000)
+            target.writeframes(pcm.tobytes())
+    except OSError as error:
+        raise RenderError(f"cannot write narration mix {out}: {error}") from error
 
 
 def silence(cursor: float, out: Path) -> None:
@@ -688,7 +694,7 @@ async def _record_async(
             except Exception as error:  # noqa: BLE001
                 raise RenderError(
                     f"Chromium cannot launch ({str(error).splitlines()[0]}). "
-                    f"Run `{_playwright_install()}`."
+                    f"Run `{playwright_install()}`."
                 ) from error
 
         browser = await _launch()
@@ -1111,6 +1117,7 @@ def record(
             key=key_script(theme.ink),
             js=(ASSETS / "engine.js").read_text(),
             fonts=FONT_BOOTSTRAP_JS,
+            licenses=font_license_notice(),
         )
     )
     cache = _render_cache_root()

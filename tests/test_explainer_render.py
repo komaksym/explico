@@ -1099,27 +1099,68 @@ def test_stalled_render_releases_cache_and_slot_locks(
     assert not list(cache.glob("*/meta.json"))
 
 
-@pytest.mark.parametrize("kind", ["mix", "silence"])
 def test_stuck_narration_ffmpeg_is_bounded_and_reaped(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("XPLICO_RENDER_STALL_TIMEOUT", "1.0")
     with _fake_ffmpeg(monkeypatch, tmp_path, "time.sleep(60)") as pidfile:
         started = time.monotonic()
         with pytest.raises(render.RenderError, match="(?i)ffmpeg|stalled|timed out") as exc:
-            if kind == "mix":
-                render.mix_narration(
-                    [(0.0, tmp_path / "clip.wav")],
-                    0.0,
-                    tmp_path / "narration.wav",
-                )
-            else:
-                render.silence(0.0, tmp_path / "narration.wav")
-        assert ("narration mix" if kind == "mix" else "silence") in str(exc.value)
+            render.silence(0.0, tmp_path / "narration.wav")
+        assert "silence" in str(exc.value)
         assert time.monotonic() - started < 2.5
         assert pidfile.exists()
         assert not _pid_alive(pidfile)
     assert "-nostdin" in (tmp_path / "ffmpeg.args").read_text().split("\0")
+
+
+def test_mix_narration_delays_clips_and_trims_without_ffmpeg(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import wave
+
+    import numpy as np
+
+    monkeypatch.setenv("PATH", "")
+
+    def clip(name: str, samples: list[int]) -> Path:
+        path = tmp_path / name
+        with wave.open(str(path), "wb") as target:
+            target.setnchannels(1)
+            target.setsampwidth(2)
+            target.setframerate(48000)
+            target.writeframes(np.array(samples, dtype="<i2").tobytes())
+        return path
+
+    first = clip("first.wav", [100, 200, 300])
+    second = clip("second.wav", [30000, 30000, 30000])
+    out = tmp_path / "narration.wav"
+    render.mix_narration([(0.0, first), (0.001, second)], 0.002, out)
+    with wave.open(str(out), "rb") as mixed:
+        assert (mixed.getnchannels(), mixed.getsampwidth(), mixed.getframerate()) == (1, 2, 48000)
+        samples = np.frombuffer(mixed.readframes(mixed.getnframes()), dtype="<i2")
+    assert samples.size == 96
+    assert samples[:3].tolist() == [100, 200, 300]
+    assert samples[48:51].tolist() == [30000, 30000, 30000]
+    assert not samples[3:48].any() and not samples[51:].any()
+
+
+def test_mix_narration_clamps_overlapping_clips(tmp_path: Path) -> None:
+    import wave
+
+    import numpy as np
+
+    source = tmp_path / "loud.wav"
+    with wave.open(str(source), "wb") as target:
+        target.setnchannels(1)
+        target.setsampwidth(2)
+        target.setframerate(48000)
+        target.writeframes(np.full(4, 30000, dtype="<i2").tobytes())
+    out = tmp_path / "mixed.wav"
+    render.mix_narration([(0.0, source), (0.0, source)], 4 / 48000, out)
+    with wave.open(str(out), "rb") as mixed:
+        samples = np.frombuffer(mixed.readframes(mixed.getnframes()), dtype="<i2")
+    assert samples.tolist() == [32767] * 4
 
 
 def test_healthy_long_audio_is_not_capped_by_stall_floor(

@@ -21,7 +21,6 @@ from xplico.styles import (
     CSS_TOKENS,
     STRIPE_EDITORIAL,
     EditorialPalette,
-    select_infographic_layout,
 )
 from xplico.tones import key_pairs
 
@@ -185,11 +184,6 @@ def test_styles_module_exposes_canonical_stripe_editorial_tokens() -> None:
     assert STRIPE_EDITORIAL.del_bg == "#fdf1f2"
     assert "Plus Jakarta Sans" in STRIPE_EDITORIAL.sans
     assert "JetBrains Mono" in STRIPE_EDITORIAL.mono
-    assert STRIPE_EDITORIAL.syntax.keyword == "#533afd"
-    assert STRIPE_EDITORIAL.syntax.function == "#0b4f8a"
-    assert STRIPE_EDITORIAL.syntax.string == "#0a6640"
-    assert STRIPE_EDITORIAL.syntax.comment == "#5a6c84"
-    assert STRIPE_EDITORIAL.syntax.number == "#9a3412"
 
     assert CSS_TOKENS["--canvas"] == "#ffffff"
     assert CSS_TOKENS["--ink"] == "#0a2540"
@@ -201,37 +195,6 @@ def test_styles_module_exposes_canonical_stripe_editorial_tokens() -> None:
     assert "--primary: #635bff;" in root_block
     payload = STRIPE_EDITORIAL.as_dict()
     assert payload["name"] == "stripe-editorial"
-    assert payload["syntax"] == {
-        "keyword": "#533afd",
-        "function": "#0b4f8a",
-        "string": "#0a6640",
-        "comment": "#5a6c84",
-        "number": "#9a3412",
-    }
-
-
-def test_select_infographic_layout_rules() -> None:
-    assert select_infographic_layout() == "structural-breakdown"
-    assert (
-        select_infographic_layout(subsystem_count=4, file_count=18, single_axis=False)
-        == "structural-breakdown"
-    )
-    assert (
-        select_infographic_layout(subsystem_count=1, file_count=2, single_axis=True)
-        == "binary-comparison"
-    )
-    assert (
-        select_infographic_layout(subsystem_count=2, file_count=6, single_axis=True)
-        == "binary-comparison"
-    )
-    assert (
-        select_infographic_layout(subsystem_count=4, file_count=12, single_axis=True)
-        == "structural-breakdown"
-    )
-    assert (
-        select_infographic_layout(subsystem_count=5, file_count=20, comparison_mode=True)
-        == "binary-comparison"
-    )
 
 
 def test_explain_render_page_and_preview_default_to_stripe_editorial(tmp_path: Path) -> None:
@@ -272,7 +235,7 @@ def test_editorial_look_is_registered_light_and_base_css_uses_stripe_tokens() ->
         for token in ("#ffffff", "#f6f9fc", "#e3e8ee", "#0a2540", "#596980", "#635bff"):
             assert token in css, f"missing {token!r} in {label}"
         for stale in ("#0E1320", "#121828", "#0E1015", "#ECEFF4", "#F0AC5F", "#58C4DD", "#FC6255"):
-            assert stale not in css, f"stale dark token {stale!r} in {label}"
+            assert stale.lower() not in css.lower(), f"stale dark token {stale!r} in {label}"
     for token in ("color-scheme: light", "Plus Jakarta Sans", "JetBrains Mono", "#533afd"):
         assert token in engine
     assert "--xplico-look" not in engine, "only the selected look theme writes the look marker"
@@ -313,7 +276,7 @@ def test_player_and_page_use_stripe_editorial_tokens_and_light_scheme(
         for token in CANONICAL_TOKENS:
             assert token in markup, f"missing {token!r} in {label}"
         for stale in STALE_DARK_TOKENS:
-            assert stale not in markup, f"stale dark token {stale!r} in {label}"
+            assert stale.lower() not in markup.lower(), f"stale dark token {stale!r} in {label}"
 
     assert "window.BOARD" in player
     assert "window.XPLICO_KEY" in player

@@ -246,7 +246,7 @@ The board passes its receipt check. The focused renderer, transition and UI-evid
 Independent factual review found a screenshot-description error, which the parent corrected before the final render.
 The second native baoyu infographic candidate passed the unchanged text gate.
 The full release check and exact-artifact browser, click, vision and listening checks remain required before handoff.
-Their records are collected under `$TMPDIR/xplico-battle-proof/` and the release verification directory.
+Their records are collected under `${TMPDIR:-/tmp}/xplico-battle-proof/` and the release verification directory.
 The final local output is `artifacts/game-review/light/Tuxemon-2370/labsheet/`.
 Existing study outputs and application code remain unchanged. Publication still requires the user's approval.
 
@@ -261,12 +261,12 @@ Independent reviewer Leibniz inspected all 17 page shots and the native baoyu in
 The parent found three video scenes with delayed added-code reveals and moved those reveals into the first sentence.
 Socrates checked the six changed cue anchors against the source board and reran the receipt check.
 The rebuilt 102.3-second labsheet video reuses the original narration.
-Final click and visual records are under `$TMPDIR/xplico-battle-proof/final-click/` and `$TMPDIR/xplico-battle-proof/final-vision/`.
+Final click and visual records are under `${TMPDIR:-/tmp}/xplico-battle-proof/final-click/` and `${TMPDIR:-/tmp}/xplico-battle-proof/final-vision/`.
 The Prove It Works principle required checking the generated page and video directly.
 The Fix Root Causes principle put the click fix in decorative callout hit testing and the timing fix in the source board.
 
 On 2026-10-22, the parent resumed the exact-output handoff check without changing the generated artifacts.
 The live page still answers at its existing local URL. Its screenshot pair remains readable.
 The rebuilt video's Parakeet check passes with no lost words or identifier gaps.
-The final proof set is `$TMPDIR/xplico-battle-proof/handoff-current/`.
+The final proof set is `${TMPDIR:-/tmp}/xplico-battle-proof/handoff-current/`.
 The game example remains a local checkpoint. The existing repository typecheck and release-lint failures remain open.

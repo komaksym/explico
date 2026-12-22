@@ -156,8 +156,8 @@ Keep `video.mp4`, `page.html`, and `infographic.png` in the same output folder. 
 **Separate `xplico audit` approval.** A complete board render creates `review-request.json` and a pending `review.json`; the explain JSON reports `"independent_review": "pending"` until approval. A passing `board check` or `check_passed: true` in `run.json` does not complete this gate. A fresh independent reviewer in a separate session, different from the board writer and every earlier reviewer of that round, copies `review.json` outside the output folder, preserves `round` and `sha256`, and fills `reviewer`, `status`, `evidence` for `claims`, `omissions`, `links`, `graphics`, and `motion`, and `findings`. Submit and check the result:
 
 ```sh
-xplico audit "$out" --submit "$response" --author "$writer_session"
-xplico audit "$out"
+xplico audit "<OUT_DIR>" --submit "<RESPONSE>" --author "<WRITER_SESSION>"
+xplico audit "<OUT_DIR>"
 ```
 
 Both commands must exit 0 with `status: "passed"`. A pass needs a changed `file:line` citation in `claims` and a video time in `motion`, plus specific observations in all five fields. Pending, self-review, a reused reviewer, stale hashes, or changed artifacts fail. On `changes_requested`, fix the board, rerender the output folder, and send the new round to a different reviewer. `xplico audit` records a local verdict only; Xplico still posts nothing.

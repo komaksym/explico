@@ -96,7 +96,14 @@ def test_player_page_and_review_graphic_embed_offline_fonts(tmp_path: Path) -> N
         assert 'font-family: "Plus Jakarta Sans"' in markup, label
         assert 'font-family: "JetBrains Mono"' in markup, label
         assert "src: url(data:font/woff2;base64," in markup, label
-        assert "http://" not in markup.split("</style>", 1)[0], label
+        head = markup.split("</style>", 1)[0]
+        assert "http://" not in head and "https://" not in head, label
+        for notice in (
+            "Copyright 2020 The Plus Jakarta Sans Project Authors",
+            "Copyright 2020 The JetBrains Mono Project Authors",
+            "SIL OPEN FONT LICENSE Version 1.1",
+        ):
+            assert notice in markup, (label, notice)
         for stale in ("Charter", "Georgia", "Times New Roman", "Arial", "Helvetica"):
             assert stale not in markup, (label, stale)
 
@@ -245,3 +252,26 @@ def test_review_graphic_draw_uses_loaded_fonts_and_passes_ocr_gate(tmp_path: Pat
     review_graphic.draw(info, png)
     assert png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
     assert gate(png, info).verdict == "pass"
+
+
+def test_font_license_notice_carries_both_complete_ofl_licenses() -> None:
+    from xplico.fonts import font_license_notice
+
+    notice = font_license_notice()
+    assert notice.startswith('<template id="xplico-font-licenses">')
+    assert notice.count("SIL OPEN FONT LICENSE Version 1.1") == 2
+    assert "Copyright 2020 The Plus Jakarta Sans Project Authors" in notice
+    assert "Copyright 2020 The JetBrains Mono Project Authors" in notice
+    assert notice.count("TERMINATION") == 2
+
+
+def test_review_graphic_footer_numbers_use_monospaced_slashed_zero() -> None:
+    from test_stripe_editorial_style import _review_brief
+    from xplico.presentation import review_graphic
+
+    html = review_graphic.render_html(_review_brief())
+    assert '<span class="num">2</span>' in html
+    assert '<span class="num">3</span>' in html
+    assert ".num { font-family:var(--mono); font-variant-numeric: slashed-zero }" in html
+    assert "font-variant-ligatures:none" in html
+    assert "letter-spacing:-0.03em; height:148px" not in html

@@ -40,10 +40,12 @@ Run `xplico doctor` first. Video and page rendering require Chromium and ffmpeg.
 Fetch the PR map without a board:
 
 ```sh
-xplico explain --source <PR_URL_OR_SPEC> --out <OUT_DIR>
+xplico explain --source <PR_URL_OR_SPEC> --voice none --out <OUT_ROOT>
 ```
 
-Read the generated `map.json` (title, files, symbols, edges, hunks, checks).
+The CLI prints JSON with `out`, the PR-specific folder under `<OUT_ROOT>`, and `map`.
+Use that printed `out` folder as `<OUT_DIR>` for the paths below, and read its `map.json`
+(title, files, symbols, edges, hunks, checks).
 
 ## 2. Read the board guide and follow it
 
@@ -91,18 +93,18 @@ Note any large uncovered files or test gaps so the reviewer knows what the video
 Use `--voice none` unless the user explicitly requests narration. Render the silent captioned System View bundle with the local review infographic:
 
 ```sh
-xplico explain --source <PR_URL_OR_SPEC> --map <OUT_DIR>/map.json --board <OUT_DIR>/board.json --look stripe-editorial --voice none --infographic local --out <OUT_DIR>
+xplico explain --source <PR_URL_OR_SPEC> --map <OUT_DIR>/map.json --board <OUT_DIR>/board.json --look stripe-editorial --voice none --infographic local --out <OUT_ROOT>
 ```
 
 If the user explicitly requests narration and `xplico doctor` reports `kokoro ok`, render with `--voice kokoro` instead:
 
 ```sh
-xplico explain --source <PR_URL_OR_SPEC> --map <OUT_DIR>/map.json --board <OUT_DIR>/board.json --look stripe-editorial --voice kokoro --infographic local --out <OUT_DIR>
+xplico explain --source <PR_URL_OR_SPEC> --map <OUT_DIR>/map.json --board <OUT_DIR>/board.json --look stripe-editorial --voice kokoro --infographic local --out <OUT_ROOT>
 ```
 
 If the user explicitly requests narration on macOS and `xplico doctor` reports `say ok`, use `--voice say` instead. If Kokoro is missing, for example in a video-only setup, do not install it without the user's approval and do not silently substitute another voice; tell the user the video is silent unless they approve the optional install.
 
-Verify the 3 product outputs exist: `video.mp4`, `page.html`, and `infographic.png`, alongside the evidence files `map.json`, `board.json`, and `run.json`, plus `infographic/check.json`. When you used `--voice none` or `--voice say`, tell the user whether the video is silent or uses the macOS system voice.
+Verify the printed `out` folder contains the 3 product outputs: `video.mp4`, `page.html`, and `infographic.png`, alongside the evidence files `map.json`, `board.json`, and `run.json`, plus `infographic/check.json`. When you used `--voice none` or `--voice say`, tell the user whether the video is silent or uses the macOS system voice.
 
 ## 8. Review your own frames and fix them
 

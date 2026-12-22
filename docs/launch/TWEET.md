@@ -41,7 +41,7 @@ The current full-run scoreboard contains 480 final grades and 44 wrong answers. 
 The [README](../../README.md) describes the current CLI and its dependencies.
 The [archived scoreboard](https://github.com/komaksym/xplico/blob/archive/eval-v0.2/eval/runs/2026-10-06-full/scoreboard.md) does not establish current comprehension performance.
 The [evaluation requirements](../mvp/EVAL.md) record the historical checks.
-The [archived human session](https://github.com/komaksym/xplico/blob/archive/eval-v0.2/eval/human/2026-10-06.md) still needs recorded answers.
+The [archived human session](https://github.com/komaksym/xplico/blob/archive/eval-v0.2/eval/human/2026-10-07.md) still needs recorded answers.
 
 Before publication, confirm that each claim matches the final candidate and its recorded evidence.
 Review the frame and any promo video for accuracy, readability, and permission to publish the displayed code.

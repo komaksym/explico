@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import html
+import re
 from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
 from xplico.explainer.review import Review
-from xplico.fonts import FONT_WAIT_JS, font_face_css
+from xplico.fonts import FONT_WAIT_JS, font_face_css, font_license_notice
 from xplico.presentation import card
 from xplico.presentation.infographic import BriefLine, InfographicBrief, Relation
 from xplico.styles import STRIPE_EDITORIAL as _S
@@ -112,6 +113,13 @@ def _evidence(text: str) -> str:
     return html.escape(" ".join(text.split()))
 
 
+_DIGITS = re.compile(r"\d+")
+
+
+def _numbers(text: str) -> str:
+    return _DIGITS.sub(r'<span class="num">\g<0></span>', text)
+
+
 def render_html(info: InfographicBrief) -> str:
     """The Stripe Editorial drawing source for one review infographic."""
 
@@ -136,12 +144,12 @@ def render_html(info: InfographicBrief) -> str:
         content += f"<article><b>{action}</b><code>{_evidence(evidence)}</code></article>"
     if labels("chip"):
         content += f"<p>{single('chip')}</p>"
-    content += f"<footer>{single('footer')}<span>{single('note')}</span></footer>"
+    content += f"<footer>{_numbers(single('footer'))}<span>{single('note')}</span></footer>"
     return (
         f"""<!doctype html><meta charset="utf-8"><style>{font_face_css()}{_S.css_root_block()}
             * {{ box-sizing:border-box; margin:0 }}
-            body {{ background:{_S.canvas_soft}; color:{_S.ink}; font:400 34px/1.32 var(--sans); font-feature-settings:"ss01"; padding:60px 94px }}
-            h1 {{ font:300 64px/1.12 var(--sans); letter-spacing:-0.03em; height:148px; text-wrap:balance }}
+            body {{ background:{_S.canvas_soft}; color:{_S.ink}; font:400 34px/1.32 var(--sans); font-feature-settings:"ss01"; font-variant-ligatures:none; padding:60px 94px }}
+            h1 {{ font:300 64px/1.12 var(--sans); height:148px; text-wrap:balance }}
             h2 {{ font:500 34px var(--sans); color:{_S.primary}; margin:18px 0 25px }}
             main {{ display:flex; align-items:center; margin-bottom:55px }}
             section {{ flex:1; min-width:0; text-align:center; border:5px solid {_S.part_blue};
@@ -156,16 +164,18 @@ def render_html(info: InfographicBrief) -> str:
               border:14px solid transparent; border-left:24px solid {_S.primary}; border-right:0 }}
             article {{ height:101px; border-top:2px solid {_S.hairline_strong}; align-items:center;
               display:grid; grid-template-columns:45% 55% }}
-            b {{ padding-right:25px; font:500 37px var(--mono) }}
-            code {{ font:400 40px var(--mono); color:{_S.part_blue}; text-align:right }}
+            b {{ padding-right:25px; font:500 37px var(--mono); font-variant-numeric: slashed-zero }}
+            code {{ font:400 40px var(--mono); color:{_S.part_blue}; text-align:right; font-variant-numeric: slashed-zero }}
             footer {{ position:absolute; bottom:0; left:0; right:0; padding:37px 94px;
               display:flex; justify-content:space-between; color:{_S.ink_2};
               font-family:var(--sans); font-weight:400; font-size:32px;
               font-variant-numeric:tabular-nums;
               background:{_S.canvas}; border-top:1px solid {_S.hairline} }}
             span {{ color:{_S.ink_mute}; font-size:30px }}
+            .num {{ font-family:var(--mono); font-variant-numeric: slashed-zero }}
             strong, p, b, code {{ white-space:nowrap; min-width:0 }}
         </style>"""
+        + font_license_notice()
         + content
     )
 

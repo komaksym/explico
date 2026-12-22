@@ -17,18 +17,19 @@ Source paths are relative to the original design-audit workspace root; the host-
 
 ## Vendored code
 
-Added 2026-10-10. scripts/vendor-prlens.mjs rebuilds the bundle and checks every hash below. src/xplico/presentation/map_assets/prlens.lock.json holds the same pins.
+Added 2026-10-10 and kept as historical tooling documentation. The map renderer, its
+vendored assets, and `src/xplico/presentation/map_assets/prlens.lock.json` were removed
+from the package in PR #16, so the row below records the earlier vendored snapshot only.
+The retained `scripts/vendor-prlens.mjs` and `scripts/verify_prlens_vendor.py` show how
+that snapshot was built and checked; they are not a current rebuild or maintenance path.
 
-The browser bundle replaces unused manifest exports with small shims to remove `node:crypto`.
-Xplico uses only the rendered SVG and hit-target atlas, not the renderer's asset manifests.
-Golden validation uses the unmodified pinned schema before bundling. Python validates each page contract.
-The license header remains in the bundle. Rendering checks its recorded hash before embedding it.
-
-Maintainer regression checks use `scripts/verify_prlens_vendor.py` through pytest.
-Set `XPLICO_VENDOR_TARBALLS` and `XPLICO_VENDOR_NODE_MODULES` to the pinned offline inputs first.
-These explicit checks need Node.js. They do not run in the default Python test suite.
-
-The map renderer and its vendored assets were removed from the package in PR #16. The row below records the earlier vendored snapshot and is kept for history.
+The historical browser bundle replaced unused manifest exports with small shims to remove
+`node:crypto`, and xplico used only the rendered SVG and hit-target atlas, not the renderer's
+asset manifests. Golden validation used the unmodified pinned schema before bundling, and
+Python validated each page contract. The license header remained in the bundle, and
+rendering checked its recorded hash before embedding it. The historical offline checks
+read `XPLICO_VENDOR_TARBALLS` and `XPLICO_VENDOR_NODE_MODULES`, needed Node.js, and did
+not run in the default Python test suite.
 
 | Local file | Source | SHA-256 |
 |---|---|---|

@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Renamed the package and CLI from `prc` to `xplico` (`#47`).
+- Renamed the package and CLI from `explico` to `xplico` (`#50`).
 - Rewrote `README.md` into a concise open-source landing page and moved evaluation and architecture internals to `docs/evaluation.md` and `docs/architecture.md`.
 - Made Stripe Editorial the default look for new renders and previews; `sorting` and `dark` remain explicit look options.
 - Moved internal planning documents (`PLANS.md`, `CONTEXT.md`, `START-HERE.md`, `reports/`) into `docs/internal/` and untracked local working directories (`.audit/`, `.scratch/`, `.codex-pr-infographics/`).

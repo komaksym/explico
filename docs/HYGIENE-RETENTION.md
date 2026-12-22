@@ -23,7 +23,7 @@ The retention audit identified 32 tracked text files whose content includes loca
 - `docs/mvp/PLAN.md`
 - `docs/mvp/diff-scene.md`
 - `docs/internal/START-HERE.md`
-- `prompts/xplico-rename-pr50.md` (reference style path made relative; receipt prompt hash refreshed)
+- `prompts/xplico-rename-pr50.md` (external home-relative style reference documented; receipt prompt hash refreshed)
 
 Temporary or private-workspace path strings and a private-repository reference were also scrubbed from `docs/launch/READINESS-2026-10-08.md`, `docs/internal/START-HERE.md`, and `docs/internal/PLANS.md`. A home-path string can disclose environment detail. It is neither a secret-plugin finding nor proof that the content is safe to publish. No live credential was found in the tracked-text scan; example and fixture addresses in captured evidence are not credentials and remain as evidence.
 
@@ -53,7 +53,7 @@ These public historical records keep their local path strings for evidence and p
 
 The other twelve recovered blobs match current bytes. Keep `recovered.json` and the renamed evidence bytes unchanged; the eight mismatches record post-recovery rename drift, not a failed recovery.
 
-All five media provenance records match their current prompt files. PR #50 (`280fb03`) refreshed `prompt_sha256` after the `explico` to `xplico` prompt edits, so those hashes cover the current prompt bytes. All five records' `image_sha256` values match their current `infographic.png` bytes. Keep the recorded prompt and image hashes as provenance; a later prompt edit needs its own hash refresh.
+All five media provenance records match their current prompt files. PR #50 (`280fb03`) refreshed `prompt_sha256` after the `explico` to `xplico` prompt edits, and the 0.3.1 branch refreshed the rename prompt receipt after documenting its external style reference, so those hashes cover the current prompt bytes. All five records' `image_sha256` values match their current `infographic.png` bytes. Keep the recorded prompt and image hashes as provenance; a later prompt edit needs its own hash refresh.
 
 ### Active tooling and CI path references
 

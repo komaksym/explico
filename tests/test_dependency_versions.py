@@ -38,6 +38,13 @@ def _voice_requirements() -> dict[str, Requirement]:
     return {requirement.name.lower(): requirement for requirement in requirements}
 
 
+PYTHON_312 = {"python_version": "3.12", "python_full_version": "3.12.0"}
+
+
+def _active_for_python_312(requirement: Requirement) -> bool:
+    return requirement.marker is None or requirement.marker.evaluate(PYTHON_312)
+
+
 def test_release_version_is_consistent_across_package_and_support_docs() -> None:
     import xplico
 
@@ -68,6 +75,9 @@ def test_voice_extra_and_lock_exclude_flagged_osv_versions() -> None:
     for package, (fixed, blocked, advisory) in VOICE_FLOORS.items():
         requirement = requirements.get(package)
         assert requirement is not None, f"voice extra must floor {package} ({advisory})"
+        assert _active_for_python_312(requirement), (
+            f"voice extra marker must enable {package} on Python 3.12"
+        )
         assert Version(locked[package]) in requirement.specifier, (
             f"voice extra {package} must allow locked release {locked[package]}"
         )
@@ -82,6 +92,7 @@ def test_voice_extra_and_lock_exclude_flagged_osv_versions() -> None:
 def test_voice_extra_constrains_torch_below_216_and_above_osv_fix() -> None:
     config = _pyproject()
     torch = _voice_requirements()["torch"]
+    assert _active_for_python_312(torch), "voice extra marker must enable torch on Python 3.12"
     assert Version("2.15.0") in torch.specifier
     assert Version("2.16.0") not in torch.specifier
     assert Version("2.12.1") not in torch.specifier

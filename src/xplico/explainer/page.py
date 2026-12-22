@@ -33,7 +33,7 @@ from xplico.explainer.review import review
 from xplico.explainer.themes import DEFAULT_LOOK, look
 from xplico.explainer.units import Unit, units
 from xplico.explainer.units import key as unit_key
-from xplico.fonts import FONT_BOOTSTRAP_JS, font_face_css
+from xplico.fonts import FONT_BOOTSTRAP_JS, font_face_css, font_license_notice
 from xplico.presentation.urlpolicy import github_blob_url
 from xplico.tones import key_html, key_script
 
@@ -898,6 +898,7 @@ def render_page(
         + (ASSETS / "page.css").read_text()
         + theme.css()
         + "</style></head><body class='pg'>"
+        + font_license_notice()
         + body
         + f"<script>window.XPLICO={_json(data)};</script>"
         + key_script(theme.ink)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import html
 from functools import lru_cache
 from pathlib import Path
 
@@ -13,6 +14,10 @@ FONTS_DIR = Path(__file__).resolve().parent / "explainer" / "assets" / "fonts"
 FONT_WEIGHTS = {
     "Plus Jakarta Sans": ("plus-jakarta-sans-latin.woff2", "200 800"),
     "JetBrains Mono": ("jetbrains-mono-latin.woff2", "100 800"),
+}
+FONT_LICENSES = {
+    "Plus Jakarta Sans": "OFL-PlusJakartaSans.txt",
+    "JetBrains Mono": "OFL-JetBrainsMono.txt",
 }
 
 FONT_BOOTSTRAP_JS = """Promise.all([
@@ -52,7 +57,7 @@ def font_face_css() -> str:
     Data URIs keep generated pages, players, and review graphics self-contained
     and make them independent of network access.
     """
-    rules = ["/* Bundled offline fonts. SIL Open Font License 1.1; see assets/fonts/OFL-*.txt. */"]
+    rules = ["/* Bundled offline fonts under SIL Open Font License 1.1; full notices follow. */"]
     for family, (filename, weight) in FONT_WEIGHTS.items():
         data = base64.b64encode((FONTS_DIR / filename).read_bytes()).decode("ascii")
         rules.append(
@@ -65,3 +70,14 @@ def font_face_css() -> str:
             "}"
         )
     return "\n".join(rules)
+
+
+@lru_cache(maxsize=1)
+def font_license_notice() -> str:
+    """Return the bundled OFL copyright notices and complete license text for generated HTML."""
+    blocks = []
+    for family, license_file in FONT_LICENSES.items():
+        text = (FONTS_DIR / license_file).read_text(encoding="utf-8").strip()
+        blocks.append(f"[{family}]\n{text}")
+    body = html.escape("\n\n".join(blocks), quote=False)
+    return f'<template id="xplico-font-licenses">\n{body}\n</template>'

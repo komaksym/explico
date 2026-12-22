@@ -5,7 +5,7 @@
 - Structure: Hero top banner title on torn deckle cream paper strip above 3 layered construction-paper bento panels (1 large hero teal panel on the left, 2 stacked pastel panels on the right: soft peach top-right, warm butter yellow bottom-right) with generous whitespace and soft drop shadows.
 
 ## Style (`craft-handmade` paper-cutout)
-- Match reference style: `.agents/references/style-refs/01-ref-craft-handmade-pastel-paper.png`
+- Match reference style from the external home-relative agents directory (not bundled in this repository): `~/.agents/references/style-refs/01-ref-craft-handmade-pastel-paper.png`
 - Color Palette:
   - Primary: Warm pastels, soft saturated colors, craft paper tones
   - Background: Light cream (#FFF8F0), textured paper (#F5F0E6)

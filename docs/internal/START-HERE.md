@@ -36,7 +36,7 @@ The project moved from an earlier local workspace to its current checkout. The o
 ## Commands
 
 ```bash
-cd <repo-root>
+cd "$(git rev-parse --show-toplevel)"
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest && uv build   # verify, about 3 min
 uv run xplico explain --source fixture:shop --board tests/data/boards/shop.json \
   --infographic tests/data/infographic/shop-brief.png --voice none --out "$PWD/artifacts/explain"
