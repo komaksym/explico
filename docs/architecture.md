@@ -132,6 +132,8 @@ For a tool install, keep Playwright and include the voice extra. On macOS:
 ```sh
 uv tool install --python 3.12 --with-executables-from playwright \
   "xplico[video,voice] @ git+https://github.com/komaksym/xplico"
+uv pip install --python "$(uv tool dir)/xplico/bin/python" \
+  "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
 playwright install chromium
 ```
 
@@ -144,6 +146,8 @@ uv tool install --python 3.12 --with-executables-from playwright \
   "xplico[video] @ git+https://github.com/komaksym/xplico"
 uv pip install --torch-backend=cpu --python "$(uv tool dir)/xplico/bin/python" \
   "xplico[voice] @ git+https://github.com/komaksym/xplico"
+uv pip install --python "$(uv tool dir)/xplico/bin/python" \
+  "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
 playwright install --with-deps chromium
 ```
 

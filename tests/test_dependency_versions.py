@@ -124,6 +124,17 @@ def test_pip_free_model_install_command_matches_voice_model_url() -> None:
         assert f"en-core-web-sm @ {KOKORO_MODEL_URL}" in text, path
         assert "spacy download" not in text, path
 
+    architecture = (ROOT / "docs/architecture.md").read_text()
+    tool_blocks = [
+        block
+        for block in re.findall(r"```sh\n(.*?)```", architecture, re.DOTALL)
+        if "uv tool install" in block
+    ]
+    assert len(tool_blocks) == 2
+    for block in tool_blocks:
+        assert "uv pip install --python" in block, block
+        assert f"en-core-web-sm @ {KOKORO_MODEL_URL}" in block, block
+
 
 def test_publishable_metadata_has_no_direct_url_dependency(tmp_path: Path) -> None:
     config = _pyproject()

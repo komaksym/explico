@@ -166,13 +166,14 @@ def render_html(info: InfographicBrief) -> str:
               display:grid; grid-template-columns:45% 55% }}
             b {{ padding-right:25px; font:500 37px var(--mono); font-variant-numeric: slashed-zero }}
             code {{ font:400 40px var(--mono); color:{_S.part_blue}; text-align:right; font-variant-numeric: slashed-zero }}
+            h1, h2, .literal, b, code {{ font-variant-ligatures:none }}
             footer {{ position:absolute; bottom:0; left:0; right:0; padding:37px 94px;
               display:flex; justify-content:space-between; color:{_S.ink_2};
               font-family:var(--sans); font-weight:400; font-size:32px;
               font-variant-numeric:tabular-nums;
               background:{_S.canvas}; border-top:1px solid {_S.hairline} }}
             span {{ color:{_S.ink_mute}; font-size:30px }}
-            .num {{ font-family:var(--mono); font-variant-numeric: slashed-zero }}
+            .num {{ color:inherit; font-family:var(--mono); font-size:inherit; font-variant-numeric: slashed-zero }}
             strong, p, b, code {{ white-space:nowrap; min-width:0 }}
         </style>"""
         + font_license_notice()

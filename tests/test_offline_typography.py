@@ -272,6 +272,9 @@ def test_review_graphic_footer_numbers_use_monospaced_slashed_zero() -> None:
     html = review_graphic.render_html(_review_brief())
     assert '<span class="num">2</span>' in html
     assert '<span class="num">3</span>' in html
-    assert ".num { font-family:var(--mono); font-variant-numeric: slashed-zero }" in html
-    assert "font-variant-ligatures:none" in html
+    assert (
+        ".num { color:inherit; font-family:var(--mono); font-size:inherit; "
+        "font-variant-numeric: slashed-zero }"
+    ) in html
+    assert "h1, h2, .literal, b, code { font-variant-ligatures:none }" in html
     assert "letter-spacing:-0.03em; height:148px" not in html
