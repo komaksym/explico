@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Xplico works: capture a pull request, write a cited storyboard, check and render local review files</title>
+<!--
+Palette copied verbatim from craft-handmade.md:
+## Color Palette
+
+- Primary: Warm pastels, soft saturated colors, craft paper tones
+- Background: Light cream (#FFF8F0), textured paper (#F5F0E6)
+- Accents: Bold highlights, construction paper colors
+-->
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;width:1920px;height:1080px;overflow:hidden}
+  body{
+    background:#E9DFCE;
+    font-family:"Avenir Next","Avenir","Trebuchet MS","Helvetica Neue",Arial,sans-serif;
+    color:#17324D;
+  }
+  .canvas{
+    position:absolute;left:26px;top:26px;width:1868px;height:1028px;
+    background:#FFF8F0;border:4px solid #1E293B;border-radius:32px;overflow:hidden;
+    background-image:
+      radial-gradient(rgba(30,41,59,.055) 1.2px,transparent 1.3px),
+      radial-gradient(rgba(30,41,59,.03) 1px,transparent 1.2px),
+      linear-gradient(112deg,rgba(245,240,230,.9),rgba(255,248,240,.35) 46%,rgba(245,240,230,.8));
+    background-size:23px 23px,37px 37px,100% 100%;
+    background-position:4px 7px,15px 3px,0 0;
+  }
+  .canvas::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(ellipse at 50% 30%,transparent 58%,rgba(190,171,141,.16) 100%);
+  }
+  .title-wrap{
+    position:absolute;left:214px;top:34px;width:1440px;height:136px;
+    transform:rotate(-.45deg);
+    filter:drop-shadow(0 7px 0 rgba(190,171,141,.7)) drop-shadow(0 15px 16px rgba(30,41,59,.18));
+  }
+  .title-paper{
+    position:absolute;inset:0;background:#FFFDF7;
+    clip-path:polygon(.5% 14%,4% 5%,9% 9%,14% 3%,21% 8%,27% 2%,34% 9%,41% 4%,48% 9%,55% 2%,63% 8%,70% 3%,77% 10%,84% 4%,91% 9%,96% 5%,99.4% 15%,99% 34%,99.6% 56%,99% 78%,99.4% 90%,95% 96%,89% 92%,83% 98%,76% 93%,69% 99%,62% 93%,55% 98%,47% 92%,40% 97%,33% 92%,26% 98%,19% 92%,12% 97%,6% 92%,1% 96%,.4% 82%,1% 62%,.3% 40%,.8% 25%);
+  }
+  .title-paper.back{background:#E8DBC4;transform:translate(5px,4px) rotate(.4deg)}
+  .title-paper.front{display:flex;align-items:center;justify-content:center;padding:0 90px 4px}
+  h1{
+    margin:0;font-size:106px;line-height:1;font-weight:800;letter-spacing:-2px;
+    color:#17324D;text-align:center;white-space:nowrap;
+    text-shadow:0 3px 0 rgba(190,171,141,.45);
+  }
+
+  .panel-wrap{position:absolute;filter:drop-shadow(0 15px 0 rgba(190,171,141,.72)) drop-shadow(0 20px 20px rgba(30,41,59,.17))}
+  .p1{left:44px;top:238px;width:530px;height:744px;transform:rotate(-.65deg)}
+  .p2{left:616px;top:230px;width:580px;height:756px;transform:rotate(.35deg)}
+  .p3{left:1238px;top:238px;width:586px;height:744px;transform:rotate(-.3deg)}
+  .paper{
+    position:absolute;inset:0;overflow:hidden;
+    clip-path:polygon(.6% 1.8%,6% .7%,13% 1.6%,20% .5%,28% 1.7%,36% .6%,45% 1.5%,53% .5%,62% 1.7%,71% .7%,80% 1.6%,88% .5%,95% 1.4%,99.3% 1.9%,99.7% 11%,99.1% 21%,99.8% 32%,99.2% 43%,99.7% 54%,99.1% 65%,99.8% 76%,99.2% 86%,99.6% 95%,96% 98.8%,89% 98%,82% 99.2%,74% 98.2%,66% 99.3%,58% 98.2%,50% 99.2%,42% 98.2%,34% 99.3%,26% 98.2%,18% 99.2%,11% 98.3%,5% 99.1%,.7% 98.4%,.4% 90%,1% 80%,.3% 69%,.9% 58%,.3% 47%,.9% 36%,.3% 25%,.8% 15%);
+    background-image:radial-gradient(rgba(255,255,255,.28) 1.4px,transparent 1.5px),radial-gradient(rgba(23,50,77,.05) 1px,transparent 1.2px),linear-gradient(160deg,rgba(255,255,255,.25),transparent 55%);
+    background-size:27px 27px,39px 39px,100% 100%;
+  }
+  .p1 .paper{background-color:#B8E0D2}
+  .p2 .paper{background-color:#FAD6C0}
+  .p3 .paper{background-color:#FBE8A6}
+  .paper::before{
+    content:"";position:absolute;inset:10px 12px;border-radius:18px;
+    border:2px dashed rgba(255,255,255,.38);pointer-events:none;
+  }
+  .label-wrap{
+    position:absolute;left:22px;top:24px;max-width:calc(100% - 40px);
+    filter:drop-shadow(0 5px 0 rgba(23,50,77,.16)) drop-shadow(0 3px 5px rgba(30,41,59,.12));
+  }
+  .p1 .label-wrap{transform:rotate(-1.7deg)}
+  .p2 .label-wrap{transform:rotate(1.1deg)}
+  .p3 .label-wrap{transform:rotate(-1.2deg)}
+  .label-paper{
+    background:#FFFDF7;padding:11px 22px 14px;
+    clip-path:polygon(1% 12%,9% 3%,17% 10%,27% 4%,38% 11%,49% 3%,60% 10%,71% 4%,82% 10%,92% 4%,99% 18%,98% 48%,99% 78%,93% 94%,84% 88%,74% 97%,64% 90%,54% 97%,44% 89%,34% 97%,24% 89%,14% 96%,5% 89%,1% 72%,2% 48%,.5% 30%);
+  }
+  .label-paper h2{
+    margin:0;font-size:54px;line-height:1.02;font-weight:800;letter-spacing:-1.2px;
+    color:#17324D;white-space:nowrap;
+  }
+  .p1 .label-paper h2{font-size:66px}
+  .p3 .label-paper h2{font-size:56px}
+
+  .art{position:absolute;left:22px;right:22px;top:124px;height:318px;display:flex;align-items:center;justify-content:center}
+  .art svg{width:100%;height:100%;display:block}
+  .p2 .art{top:126px;height:330px;left:26px;right:26px}
+  .p3 .art{top:122px;height:292px;left:30px;right:30px}
+
+  .items{position:absolute;left:32px;right:26px;display:flex;flex-direction:column}
+  .p1 .items{bottom:48px;gap:24px}
+  .p2 .items{bottom:48px;gap:24px}
+  .p3 .items{bottom:42px;gap:16px}
+  .item{display:flex;align-items:center;gap:12px;min-width:0}
+  .item svg{flex:0 0 auto;display:block}
+  .item span{font-size:50px;line-height:1.08;font-weight:700;letter-spacing:-.8px;color:#17324D;white-space:nowrap}
+  .p2 .item span{font-size:56px}
+  .p3 .item span{font-size:52px}
+  .p3 .item{gap:13px}
+
+  .arrow{position:absolute;z-index:6;width:128px;height:104px;overflow:visible;filter:drop-shadow(0 7px 0 rgba(190,171,141,.75)) drop-shadow(0 8px 8px rgba(30,41,59,.2))}
+  .a1{left:531px;top:548px;transform:rotate(-4deg)}
+  .a2{left:1153px;top:542px;transform:rotate(2.5deg)}
+
+  .spark{position:absolute;z-index:8;pointer-events:none}
+  .s1{left:120px;top:58px;width:66px;height:66px;transform:rotate(-9deg)}
+  .s2{left:1600px;top:60px;width:68px;height:68px;transform:rotate(12deg)}
+  .s3{left:1726px;top:162px;width:40px;height:40px;transform:rotate(-8deg)}
+  .s4{left:44px;top:188px;width:42px;height:42px;transform:rotate(14deg)}
+  .s5{left:1748px;top:986px;width:48px;height:48px;transform:rotate(-12deg)}
+  .dot{position:absolute;border-radius:50%;z-index:7;box-shadow:0 3px 0 rgba(190,171,141,.6)}
+  .d1{left:188px;top:122px;width:13px;height:13px;background:#FAD6C0}
+  .d2{left:1556px;top:126px;width:15px;height:15px;background:#B8E0D2}
+  .d3{left:556px;top:212px;width:12px;height:12px;background:#FBE8A6}
+  .d4{left:1164px;top:204px;width:14px;height:14px;background:#B8E0D2}
+  .d5{left:68px;top:1006px;width:16px;height:16px;background:#FBE8A6}
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="title-wrap" aria-hidden="true"><div class="title-paper back"></div><div class="title-paper front"><h1>How Xplico works</h1></div></div>
+
+  <div class="panel-wrap p1">
+    <div class="paper"></div>
+    <div class="label-wrap"><div class="label-paper"><h2>Capture</h2></div></div>
+    <div class="art" aria-hidden="true">
+      <svg viewBox="0 0 420 310" fill="none" stroke="#17324D" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+        <defs><filter id="ps1" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#17324D" flood-opacity=".2"/></filter></defs>
+        <!-- stacked request papers -->
+        <g filter="url(#ps1)">
+          <rect x="44" y="48" width="214" height="212" rx="18" fill="#FFF8F0" transform="rotate(-5 151 154)"/>
+          <rect x="72" y="32" width="224" height="224" rx="18" fill="#FFFDF7"/>
+          <rect x="72" y="32" width="224" height="54" rx="18" fill="#FBE8A6"/>
+          <path d="M72 86h224" stroke-width="5"/>
+          <circle cx="102" cy="59" r="9" fill="#E98167" stroke="none"/>
+          <circle cx="130" cy="59" r="9" fill="#B8E0D2" stroke="none"/>
+          <circle cx="158" cy="59" r="9" fill="#FAD6C0" stroke="none"/>
+          <!-- branch graph on paper -->
+          <path d="M136 122v82M136 160h66v44M136 160h-38v40" stroke-width="6" stroke="#17324D"/>
+          <circle cx="136" cy="118" r="14" fill="#FAD6C0"/>
+          <circle cx="202" cy="206" r="14" fill="#B8E0D2"/>
+          <circle cx="96" cy="204" r="14" fill="#FBE8A6"/>
+          <path d="M176 116h84M176 146h62M176 176h48" stroke-width="8" stroke="#9FB4C7"/>
+        </g>
+        <!-- paper tag -->
+        <g filter="url(#ps1)" transform="rotate(8 292 94)">
+          <rect x="242" y="68" width="106" height="56" rx="14" fill="#FAD6C0"/>
+          <path d="M264 96h60" stroke-width="7" stroke="#17324D"/>
+        </g>
+        <!-- magnifier -->
+        <g filter="url(#ps1)">
+          <circle cx="298" cy="196" r="58" fill="#B8E0D2" fill-opacity=".82" stroke-width="10"/>
+          <path d="M300 190l30-30" stroke-width="12" stroke="#E98167"/>
+          <path d="M340 232l38 42" stroke-width="18" stroke="#17324D"/>
+          <path d="M268 170c12-15 28-20 46-18" stroke="#FFF8F0" stroke-width="7"/>
+        </g>
+        <!-- small paper scrap and sparkle -->
+        <path d="M362 52l11 21 22 4-16 16 4 23-21-11-21 11 4-23-16-16 22-4z" fill="#FBE8A6" stroke="none"/>
+        <circle cx="38" cy="262" r="12" fill="#FAD6C0" stroke="none"/>
+      </svg>
+    </div>
+    <div class="items">
+      <div class="item"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="5" y="4" width="24" height="32" rx="5" fill="#FFF8F0" stroke="#17324D" stroke-width="3.5"/><path d="M12 14h11M12 21h8" stroke="#E98167" stroke-width="4" stroke-linecap="round"/><circle cx="29" cy="29" r="8" fill="#B8E0D2" stroke="#17324D" stroke-width="3.5"/></svg><span>Pull request</span></div>
+      <div class="item"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="11" cy="10" r="5" fill="#FAD6C0" stroke="#17324D" stroke-width="3.5"/><circle cx="29" cy="29" r="5" fill="#B8E0D2" stroke="#17324D" stroke-width="3.5"/><path d="M11 15v7c0 4 3 7 7 7h6" stroke="#17324D" stroke-width="4" fill="none" stroke-linecap="round"/></svg><span>Changed symbols</span></div>
+    </div>
+  </div>
+
+  <div class="panel-wrap p2">
+    <div class="paper"></div>
+    <div class="label-wrap"><div class="label-paper"><h2>Write storyboard</h2></div></div>
+    <div class="art" aria-hidden="true">
+      <svg viewBox="0 0 500 320" fill="none" stroke="#17324D" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+        <defs><filter id="ps2" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#17324D" flood-opacity=".2"/></filter></defs>
+        <!-- storyboard sheet -->
+        <g filter="url(#ps2)" transform="rotate(3 354 160)">
+          <rect x="242" y="42" width="220" height="238" rx="18" fill="#FFFDF7"/>
+          <rect x="264" y="66" width="176" height="42" rx="10" fill="#FBE8A6"/>
+          <rect x="264" y="124" width="176" height="40" rx="10" fill="#B8E0D2"/>
+          <rect x="264" y="180" width="176" height="40" rx="10" fill="#FAD6C0"/>
+          <path d="M284 147l10 10 20-22M284 203l10 10 20-22" stroke-width="6" stroke="#17324D"/>
+          <path d="M326 88h86M322 148h90M322 202h72" stroke-width="7" stroke="#9FB4C7"/>
+        </g>
+        <!-- robot agent -->
+        <g filter="url(#ps2)">
+          <path d="M112 104c0-42 30-68 74-68s74 26 74 68v36c0 34-26 54-74 54s-74-20-74-54z" fill="#FFF8F0"/>
+          <path d="M186 36V18" stroke-width="7"/>
+          <circle cx="186" cy="14" r="10" fill="#FBE8A6"/>
+          <circle cx="158" cy="102" r="10" fill="#17324D" stroke="none"/>
+          <circle cx="214" cy="102" r="10" fill="#17324D" stroke="none"/>
+          <path d="M164 132c14 12 30 12 44 0" stroke-width="6"/>
+          <rect x="96" y="200" width="180" height="90" rx="24" fill="#B8E0D2"/>
+          <path d="M126 202v-24M246 202v-24" stroke-width="7"/>
+          <!-- arm holding pencil -->
+          <path d="M270 226c34-10 46-34 38-64" stroke-width="8"/>
+          <path d="M300 170l38-46" stroke-width="12" stroke="#E98167"/>
+          <path d="M338 124l10-12 6 12-10 8z" fill="#FBE8A6" stroke-width="5"/>
+        </g>
+        <!-- sparkle and scrap -->
+        <path d="M64 62l10 20 21 4-15 15 4 22-20-11-20 11 4-22-15-15 21-4z" fill="#FBE8A6" stroke="none"/>
+        <circle cx="444" cy="250" r="14" fill="#B8E0D2" stroke="none"/>
+        <path d="M48 244c20-10 38-8 54 0" stroke="#E98167" stroke-width="7" stroke-dasharray="4 14"/>
+      </svg>
+    </div>
+    <div class="items">
+      <div class="item"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><rect x="4" y="5" width="26" height="30" rx="5" fill="#FFF8F0" stroke="#17324D" stroke-width="3.5"/><path d="M11 14h12M11 21h8" stroke="#9FB4C7" stroke-width="3.5" stroke-linecap="round"/><path d="M25 31l12-20 5 4-12 20-7 2z" fill="#FBE8A6" stroke="#17324D" stroke-width="3"/></svg><span>Agent cites lines</span></div>
+      <div class="item"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l14 6v11c0 8-5 14-14 17C11 34 6 28 6 20V9z" fill="#B8E0D2" stroke="#17324D" stroke-width="3.5"/><path d="M12 20l6 6 11-12" stroke="#17324D" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><span>Checked claims</span></div>
+    </div>
+  </div>
+
+  <div class="panel-wrap p3">
+    <div class="paper"></div>
+    <div class="label-wrap"><div class="label-paper"><h2>Check and render</h2></div></div>
+    <div class="art" aria-hidden="true">
+      <svg viewBox="0 0 560 290" fill="none" stroke="#17324D" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+        <defs><filter id="ps3" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#17324D" flood-opacity=".2"/></filter></defs>
+        <!-- check shield -->
+        <g filter="url(#ps3)">
+          <path d="M126 38l86 32v76c0 48-30 82-86 104-56-22-86-56-86-104V70z" fill="#FFFDF7"/>
+          <path d="M126 62l60 22v60c0 32-20 54-60 72-40-18-60-40-60-72V84z" fill="#9FD3B0" stroke="none"/>
+          <path d="M86 158l28 28 52-58" stroke="#FFFDF7" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+        </g>
+        <!-- output cards fanned to the right -->
+        <g filter="url(#ps3)" transform="rotate(-4 340 90)">
+          <rect x="238" y="24" width="148" height="104" rx="16" fill="#FFF8F0"/>
+          <rect x="252" y="38" width="120" height="76" rx="10" fill="#FAD6C0"/>
+          <path d="M304 58l30 18-30 18z" fill="#E98167" stroke-width="5"/>
+        </g>
+        <g filter="url(#ps3)" transform="rotate(3 380 170)">
+          <rect x="278" y="104" width="164" height="112" rx="16" fill="#FFFDF7"/>
+          <rect x="292" y="118" width="136" height="20" rx="7" fill="#B8E0D2"/>
+          <path d="M310 118v20M326 118v20" stroke-width="4"/>
+          <path d="M306 156h98M306 174h72M306 192h54" stroke-width="7" stroke="#9FB4C7"/>
+        </g>
+        <g filter="url(#ps3)" transform="rotate(-2 430 220)">
+          <rect x="386" y="118" width="150" height="124" rx="16" fill="#FFF8F0"/>
+          <rect x="400" y="132" width="122" height="96" rx="10" fill="#FFFDF7" stroke-width="4"/>
+          <rect x="414" y="190" width="20" height="26" rx="5" fill="#E98167" stroke="none"/>
+          <rect x="442" y="170" width="20" height="46" rx="5" fill="#B8E0D2" stroke="none"/>
+          <rect x="470" y="148" width="20" height="68" rx="5" fill="#FBE8A6" stroke="none"/>
+          <path d="M404 224h114" stroke-width="5"/>
+        </g>
+        <!-- independent audit stamp -->
+        <g filter="url(#ps3)" transform="rotate(10 420 236)">
+          <circle cx="420" cy="236" r="38" fill="#B8E0D2"/>
+          <circle cx="420" cy="236" r="28" fill="none" stroke-width="4" stroke-dasharray="6 8"/>
+          <path d="M404 236l11 11 21-24" stroke-width="7" stroke="#17324D"/>
+        </g>
+        <!-- arrows / small paper accents -->
+        <path d="M190 170c18-6 34-6 50 2" stroke-width="7" stroke="#E98167" stroke-dasharray="4 13"/>
+        <path d="M44 246c20-8 36-7 52-1" stroke-width="7" stroke="#17324D" stroke-dasharray="4 14"/>
+      </svg>
+    </div>
+    <div class="items">
+      <div class="item"><svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><rect x="3" y="7" width="32" height="24" rx="6" fill="#FFF8F0" stroke="#17324D" stroke-width="3.5"/><path d="M16 14l9 5-9 5z" fill="#E98167" stroke="none"/></svg><span>Video</span></div>
+      <div class="item"><svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><rect x="3" y="5" width="32" height="28" rx="5" fill="#FFFDF7" stroke="#17324D" stroke-width="3.5"/><rect x="3" y="5" width="32" height="9" rx="4" fill="#B8E0D2" stroke="#17324D" stroke-width="3"/><path d="M10 23h12M10 28h8" stroke="#E98167" stroke-width="3.5" stroke-linecap="round"/></svg><span>Page</span></div>
+      <div class="item"><svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><rect x="4" y="4" width="30" height="30" rx="6" fill="#FFF8F0" stroke="#17324D" stroke-width="3.5"/><rect x="10" y="20" width="5" height="8" rx="2" fill="#E98167" stroke="none"/><rect x="17" y="15" width="5" height="13" rx="2" fill="#B8E0D2" stroke="none"/><rect x="24" y="11" width="5" height="17" rx="2" fill="#FBE8A6" stroke="none"/></svg><span>Infographic</span></div>
+      <div class="item"><svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true"><circle cx="16" cy="16" r="10" fill="#B8E0D2" stroke="#17324D" stroke-width="3.5"/><path d="M24 24l10 9" stroke="#17324D" stroke-width="5" stroke-linecap="round"/><path d="M11 16l4 4 7-7" stroke="#17324D" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg><span>Independent audit</span></div>
+    </div>
+  </div>
+
+  <svg class="arrow a1" viewBox="0 0 128 104" aria-hidden="true"><path d="M8 40c24-14 46-11 68-12l-4-22 48 42-48 44 5-25c-22-1-44 8-67-7z" fill="#E98167" stroke="#17324D" stroke-width="5" stroke-linejoin="round"/><path d="M26 42c20-4 36-2 54 0" stroke="#FFF8F0" stroke-width="5" stroke-linecap="round" fill="none"/></svg>
+  <svg class="arrow a2" viewBox="0 0 128 104" aria-hidden="true"><path d="M8 40c24-14 46-11 68-12l-4-22 48 42-48 44 5-25c-22-1-44 8-67-7z" fill="#E98167" stroke="#17324D" stroke-width="5" stroke-linejoin="round"/><path d="M26 42c20-4 36-2 54 0" stroke="#FFF8F0" stroke-width="5" stroke-linecap="round" fill="none"/></svg>
+
+  <svg class="spark s1" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 2c3 20 12 31 36 38-24 7-33 18-36 38-3-20-12-31-36-38C28 33 37 22 40 2z" fill="#FBE8A6"/><path d="M40 22c1 9 6 15 18 18-12 3-17 9-18 18-1-9-6-15-18-18 12-3 17-9 18-18z" fill="#FFFDF7"/></svg>
+  <svg class="spark s2" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 2c3 20 12 31 36 38-24 7-33 18-36 38-3-20-12-31-36-38C28 33 37 22 40 2z" fill="#FAD6C0"/><path d="M40 22c1 9 6 15 18 18-12 3-17 9-18 18-1-9-6-15-18-18 12-3 17-9 18-18z" fill="#FFF8F0"/></svg>
+  <svg class="spark s3" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 4c3 18 11 28 32 36-21 8-29 18-32 36-3-18-11-28-32-36 21-8 29-18 32-36z" fill="#B8E0D2"/></svg>
+  <svg class="spark s4" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 4c3 18 11 28 32 36-21 8-29 18-32 36-3-18-11-28-32-36 21-8 29-18 32-36z" fill="#FBE8A6"/></svg>
+  <svg class="spark s5" viewBox="0 0 80 80" aria-hidden="true"><path d="M40 4c3 18 11 28 32 36-21 8-29 18-32 36-3-18-11-28-32-36 21-8 29-18 32-36z" fill="#FAD6C0"/></svg>
+  <span class="dot d1"></span><span class="dot d2"></span><span class="dot d3"></span><span class="dot d4"></span><span class="dot d5"></span>
+</div>
+</body>
+</html>

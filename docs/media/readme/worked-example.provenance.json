@@ -1,0 +1,32 @@
+{
+  "product": "Xplico",
+  "source_pr": "https://github.com/marshmallow-code/webargs/pull/832",
+  "head_sha": "be8461c20e8c74b3860c826af7927f966c9262d7",
+  "base_sha": "44e2037a5607f3655f47d475272eab01d49aaaa0",
+  "command": "xplico explain --source https://github.com/marshmallow-code/webargs/pull/832 --map map.json --board board.json --infographic local --voice none --out \"$PWD/artifacts/explain\"",
+  "voice": "none",
+  "check_passed": true,
+  "duration_seconds": 32.07,
+  "capture_note": "Captured from the real local Xplico render of the stored map at head be8461c: page.html scene 2 screenshot at 1440 px, captioned video.mp4 frame at 11.0 seconds, and the local OCR-checked infographic.png, composited without redrawing product UI.",
+  "artifacts": {
+    "video.mp4": {
+      "sha256": "452535c5703b1590a4e5da88478fa0423ad30f033f1f2326e2107dd784340588",
+      "bytes": 968823,
+      "captured_in": "worked-example.jpg"
+    },
+    "page.html": {
+      "sha256": "7beca2c9ce5e647a90e3300f25a89ee628b43ffb1e1922eb7eafead4d43265c6",
+      "bytes": 4664135,
+      "captured_in": "worked-example.jpg"
+    },
+    "infographic.png": {
+      "sha256": "aaa5f4bc38162e63e47ab553bac80225af3c430c43fcd4c10783a9ab026e3023",
+      "bytes": 132589,
+      "captured_in": "worked-example.jpg"
+    }
+  },
+  "image_path": "docs/media/readme/worked-example.jpg",
+  "image_sha256": "e4b226389299da03f7f12f483b85a78391caa395c9ceccc5a39d8e977786e214",
+  "renderer": "headless Chrome via Playwright (offline render_jpeg.py)",
+  "created_at": "2026-12-23T21:45:51.715424+00:00"
+}

@@ -1,0 +1,16 @@
+{
+  "source_pr": "https://github.com/vllm-project/vllm/pull/71659",
+  "demo_url": "https://github.com/komaksym/xplico/releases/latest/download/xplico-demo-12s.mp4",
+  "duration_seconds": 12,
+  "frames_seconds": [
+    2.0,
+    4.0,
+    5.0
+  ],
+  "capture_note": "Three real frames extracted from the public 12-second Xplico demo video, then composed into one linked preview strip without redrawing product UI. The center frame advertises the play action; left shows the System View flow and right shows the summary page.",
+  "source_video_sha256": "fcd058f9b452e64ef82a96149eb39a1db7632a1300e0e61ae10c30cb2fc04466",
+  "image_path": "docs/media/readme/demo-12s-preview.jpg",
+  "image_sha256": "bf4067c5fb57c734c31ddce13cd8a97aa534fecec9655e52ed996c7310c853b9",
+  "renderer": "headless Chrome via Playwright (offline render_jpeg.py)",
+  "created_at": "2026-12-23T21:44:46.155262+00:00"
+}
