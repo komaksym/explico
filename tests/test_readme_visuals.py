@@ -37,6 +37,16 @@ def _strip_details(text: str) -> str:
         text = updated
 
 
+def _raw_section(text: str, heading: str) -> str:
+    start = text.index(heading)
+    end = text.find("\n## ", start + len(heading))
+    return text[start:] if end == -1 else text[start:end]
+
+
+def _visible_section(text: str, heading: str) -> str:
+    return _raw_section(_strip_details(text), heading)
+
+
 def _visible_plain_text(text: str) -> str:
     text = _strip_details(text)
     text = re.sub(r"```[a-z]*", " ", text)
@@ -173,7 +183,7 @@ def test_readme_keeps_core_content_visible_and_folds_advanced_details() -> None:
     visible = _strip_details(text)
     plain = _visible_plain_text(text)
     words = _word_tokens(plain)
-    assert 250 <= len(words) <= 850, f"visible README word count {len(words)}"
+    assert 250 <= len(words) <= 399, f"visible README word count {len(words)}"
 
     visible_prompt = re.search(r"```text\n(.*?)\n\s*```", visible, re.S)
     assert visible_prompt, "copyable agent prompt must stay visible"
@@ -274,6 +284,99 @@ def test_readme_embeds_checked_workflow_and_judgment_infographics() -> None:
         assert not re.search(r'\b(?:src|href)\s*=\s*["\']https?://', html)
         assert not re.search(r"@import|url\(\s*['\"]?https?://", html)
         assert "<script" not in html.lower()
+
+
+def test_readme_caption_intro_and_status_are_concise() -> None:
+    text = _readme()
+    visible = _strip_details(text)
+    lines = [line.strip() for line in visible.splitlines() if line.strip()]
+    caption = next(line for line in lines if line.startswith("*Real output"))
+    intro = next(line for line in lines if line.startswith("Xplico turns"))
+    status = next(line for line in lines if line.startswith("**Status:**"))
+    assert len(_word_tokens(_visible_plain_text(caption))) <= 22
+    assert len(_word_tokens(_visible_plain_text(intro))) <= 20
+    assert intro.count(".") == 1
+    assert len(_word_tokens(_visible_plain_text(status))) <= 22
+    for repeated in ("video", "page", "infographic"):
+        assert repeated not in status.lower()
+
+
+def test_readme_install_commands_are_separate_and_choose_one() -> None:
+    text = _readme()
+    visible = _strip_details(text)
+    install = _visible_section(text, "## Install")
+    blocks = re.findall(r"```(?:sh)?\n(.*?)```", install, re.S)
+    install_blocks = [block for block in blocks if "uv tool install" in block]
+    codex_blocks = [block for block in blocks if "xplico skill install codex" in block]
+    claude_blocks = [block for block in blocks if "xplico skill install claude" in block]
+    assert len(install_blocks) == 1
+    assert "playwright install chromium" in install_blocks[0]
+    assert "xplico doctor" in install_blocks[0]
+    assert "skill install" not in install_blocks[0]
+    assert len(codex_blocks) == 1 and len(claude_blocks) == 1
+    assert "skill install claude" not in codex_blocks[0]
+    assert "skill install codex" not in claude_blocks[0]
+    assert re.search(r"\b(?:choose|pick) one\b", install, re.I)
+    assert 'xplico skill install codex --dest "$PWD"' in visible
+    assert "xplico skill install claude --dest ~/.claude/skills" in visible
+    assert visible.count("uv tool install --python 3.12 --with-executables-from playwright") == 1
+    setup = _raw_section(text, "## Setup")
+    assert "uv tool install --python 3.12 --with-executables-from playwright" not in setup
+
+
+def test_readme_worked_example_shows_code_and_full_size_link_and_folds_citations() -> None:
+    text = _readme()
+    worked_visible = _visible_section(text, "## Worked example")
+    code_match = re.search(r"```(?:\w+)?\n(.*?)```", worked_visible, re.S)
+    assert code_match, "worked example needs a short visible code block"
+    code = code_match.group(1)
+    for line in ("empty_value = 0", '"1,,3"', "[1, 0, 3]", "(1, 0, 3)"):
+        assert line in code, line
+    for label in ("setting", "input", "output"):
+        assert label in code.lower(), label
+    image = f"{RAW}docs/media/readme/worked-example.jpg"
+    assert re.search(
+        rf'<a href="{re.escape(image)}">\s*<img[^>]+src="{re.escape(image)}"',
+        worked_visible,
+    ), "worked example image must link to the full-size screenshot"
+    assert "full size" in worked_visible.lower() or "zoom" in worked_visible.lower()
+    assert "src/webargs/fields.py:85" not in worked_visible
+    assert "tests/test_core.py:1119" not in worked_visible
+    worked_raw = _raw_section(text, "## Worked example")
+    assert "src/webargs/fields.py:85" in worked_raw
+    assert "tests/test_core.py:1119" in worked_raw
+    assert "<details>" in worked_raw and "<summary>" in worked_raw
+
+
+def test_readme_judgment_explains_concrete_checker_misses() -> None:
+    text = _readme()
+    checked = _visible_section(text, "## What is checked, what you judge")
+    lowered = checked.lower()
+    assert len(_word_tokens(_visible_plain_text(checked))) <= 80
+    assert "do not prove" in lowered or "does not prove" in lowered
+    assert "wrong interpretation" in lowered or "wrong reading" in lowered
+    assert "dynamic" in lowered and "arrow" in lowered
+    assert "omissions" in lowered
+
+
+def test_readme_spacy_wheel_install_stays_copyable_in_fenced_shell() -> None:
+    text = _readme()
+    narration = _raw_section(text, "## Optional narration")
+    command = (
+        'uv pip install --python "$(uv tool dir)/xplico/bin/python" \\\n'
+        '  "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/'
+        'en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"'
+    )
+    assert f"```sh\n{command}\n```" in narration
+
+
+def test_readme_uses_well_named_expandable_sections() -> None:
+    text = _readme()
+    summaries = re.findall(r"<summary>(.*?)</summary>", text, re.S)
+    assert len(summaries) >= 5
+    assert len(set(summaries)) == len(summaries)
+    for summary in summaries:
+        assert 2 <= len(summary.split()) <= 10, summary
 
 
 def test_readme_worked_example_is_a_real_captured_run_with_provenance() -> None:
