@@ -15,7 +15,7 @@ Public writes require the owner's explicit approval under decision D21. This che
 3. **Use the existing repository.** Confirm that `git remote -v` has an `origin` that identifies the `komaksym/xplico` repository and that `main` is the default branch. Publish approved work through a pull request against `origin/main`.
 
 4. **Verify PyPI ownership and metadata before recommending a PyPI install.**
-   - On 2026-12-21, `https://pypi.org/pypi/xplico/json` returned 404 and `https://pypi.org/simple/xplico/` returned 404. No Python package named `xplico` resolves there, so no PyPI owner or release can be verified. Do not recommend `pip install xplico` or claim the name is owned until the owner configures the PyPI project and publishes; keep the GitHub install in `README.md`.
+   - The public index lists an unverified `xplico` 0.1.0 distribution, not the current package version. Treat ownership of the PyPI project as unverified until the owner confirms control. Do not recommend `pip install xplico` or claim the name is owned until the owner configures the PyPI project and publishes; keep the GitHub install in `README.md`.
    - Build and validate the local distributions:
 
      ```sh

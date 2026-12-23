@@ -12,7 +12,7 @@ from packaging.requirements import Requirement
 from packaging.version import Version
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPECTED_VERSION = "0.3.1"
+EXPECTED_VERSION = "0.3.2"
 
 # First fixed releases from OSV PyPI advisories for the optional voice dependency graph.
 VOICE_FLOORS = {
@@ -61,8 +61,24 @@ def test_release_version_is_consistent_across_package_and_support_docs() -> None
         re.MULTILINE,
     )
     assert f"[{EXPECTED_VERSION}]: https://github.com/komaksym/xplico/" in changelog
+    assert (
+        f"[Unreleased]: https://github.com/komaksym/xplico/compare/v{EXPECTED_VERSION}...HEAD"
+        in changelog
+    )
+    release = changelog.split(f"## [{EXPECTED_VERSION}]", 1)[1].split("\n## ", 1)[0]
+    references = set(re.findall(r"(?<!\w)#\d+\b", release))
+    assert {"#52", "#53", "#54", "#55", "#56"} <= references
+    assert "## [0.3.1] - 2026-12-21" in changelog
+    previous = changelog.split("## [0.3.1] - 2026-12-21", 1)[1].split("\n## ", 1)[0]
+    assert "Renamed the package and CLI from `explico` to `xplico` (`#50`)." in previous
+    assert "[0.3.1]: https://github.com/komaksym/xplico/releases/tag/v0.3.1" in changelog
     assert "## [0.2.0] - 2026-12-11" in changelog
     assert "## [0.1.0] - 2026-12-09" in changelog
+
+    status = (ROOT / "docs/mvp/STATUS.md").read_text()
+    assert f"Version `{EXPECTED_VERSION}`" in status
+    verify_skill = (ROOT / ".agents/skills/verify/SKILL.md").read_text()
+    assert f"(currently `xplico {EXPECTED_VERSION}`)" in verify_skill
 
     security = (ROOT / "SECURITY.md").read_text()
     assert "| `0.3.x` | Yes |" in security
