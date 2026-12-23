@@ -18,7 +18,7 @@ The CLI provides `explain`, `board`, `skill`, `audit`, `doctor`, and `listen`. H
 - `xplico board check` verifies cited lines, exact substrings, supported symbols and edges, cue references, and explicit numeric assertions. It does not prove every prose claim.
 - `--infographic local` requires a board, `tesseract`, and a `review_question` on every source scene reached by the review. Missing or invalid scene questions fail generation.
 - A complete render starts with a pending `review.json`. The separate `xplico audit` gate needs a fresh independent reviewer; `check_passed: true` does not replace it.
-- `xplico skill install` supports `claude` and `codex`. Claude's `--dest` is a skills directory and receives `xplico-explain/SKILL.md`. Codex's `--dest "$PWD"` is the target project folder and receives or updates `AGENTS.md`. Gemini CLI and other agents/models, including DeepSeek, are untested.
+- `xplico skill install` supports `claude` and `codex`. Claude's `--dest` is a skills directory and receives `xplico-explain/SKILL.md`. Codex's `--dest "$PWD"` is the target project folder and receives or updates `AGENTS.md`. DeepSeek V4.1 Flash is end-to-end tested for this MVP via `xplico skill print`; Gemini CLI, Cursor, and other agents/models are untested for this MVP.
 
 ## Verification and acceptance
 

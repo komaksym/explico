@@ -623,14 +623,31 @@ def test_cite_invalid_shape_or_missing_match_fails_cleanly(bad_cite: Any, want: 
     assert want in message
 
 
+@pytest.mark.parametrize("match_text", ["…", "...", "  …  ", " . . . "])
+def test_cite_match_with_only_ellipses_fails_cleanly(match_text: str) -> None:
+    m, board = tiny()
+    board["scenes"][0]["cite"] = [{"line": "src/oracle.py:1", "match": match_text}]
+
+    with pytest.raises(SystemExit) as error:
+        verify_board(board, m)
+
+    message = str(error.value)
+    assert "receipts failed:" in message
+    assert "scene 0:" in message
+    assert "match" in message
+    assert "ellips" in message.lower()
+
+
 def test_board_guide_documents_cite_match_and_valid_title_cues() -> None:
     board_md = (
         Path(__file__).resolve().parents[1] / "src" / "xplico" / "explainer" / "assets" / "BOARD.md"
     ).read_text()
 
-    cite_match = re.search(r'"cite":\s*(\[[^\]]+\])', board_md)
-    assert cite_match, "BOARD.md must show a JSON cite array example"
-    cite_example = json.loads(cite_match.group(1))
+    cite_key = re.search(r'"cite":\s*', board_md)
+    assert cite_key, "BOARD.md must show a JSON cite array example"
+    start = cite_key.end()
+    assert board_md[start : start + 1] == "[", "BOARD.md cite example must start with '['"
+    cite_example, _ = json.JSONDecoder().raw_decode(board_md[start:])
     assert isinstance(cite_example, list) and cite_example
     for entry in cite_example:
         assert isinstance(entry, dict)
@@ -648,6 +665,14 @@ def test_board_guide_documents_cite_match_and_valid_title_cues() -> None:
         if snippet.strip().startswith("[")
     ]
     assert cue_arrays, "BOARD.md title section must include a parseable cue example"
+    nonempty_arrays = [cues for cues in cue_arrays if cues]
+    assert nonempty_arrays, "BOARD.md title section must show a non-empty cue example"
+    title_verbs = {
+        cue_obj.get("do", "claim" if "claim" in cue_obj else None)
+        for cues in nonempty_arrays
+        for cue_obj in cues
+    }
+    assert title_verbs & VERBS["title"], "BOARD.md must show a valid title cue verb"
     m, board = tiny()
     for cues in cue_arrays:
         assert isinstance(cues, list)

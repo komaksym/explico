@@ -818,6 +818,9 @@ class Checker:
         if match is None:
             return None
         needle = match.strip("…").strip()
+        if not re.sub(r"[\s.…]", "", needle):
+            self.fail(f"{ref}: 'match' {match!r} has no text beyond ellipses")
+            return None
         if needle not in got:
             self.fail(f"{ref}: {needle!r} is not on that line ({got.strip()[:90]!r})")
             return None
@@ -1056,6 +1059,12 @@ def verify_board(
                 ck.fail(
                     f"scene {i}: cite[{k}] for {line_ref!r} needs a nonempty 'match' string "
                     "with exact text from that diff line"
+                )
+                continue
+            if not re.sub(r"[\s.…]", "", match_text):
+                ck.fail(
+                    f"scene {i}: cite[{k}] for {line_ref!r} needs a 'match' with text from "
+                    "that diff line, not only ellipses"
                 )
                 continue
             ck.line(line_ref, match_text)

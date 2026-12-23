@@ -825,14 +825,71 @@ def test_read_mode_invokes_tesseract_with_relative_filename_and_parent_cwd(
         seen["cwd"] = kwargs.get("cwd")
         return types.SimpleNamespace(returncode=0, stdout="")
 
+    monkeypatch.setattr(gate.shutil, "which", lambda name: "/opt/tesseract/bin/tesseract")
     monkeypatch.setattr(subprocess, "run", fake_run)
 
     words = gate._read_mode(png, "3", "150")
 
     assert words == ()
-    assert seen["cmd"][:3] == ["tesseract", "infographic.png", "stdout"]
+    assert seen["cmd"][:3] == ["/opt/tesseract/bin/tesseract", "infographic.png", "stdout"]
     assert "/" not in seen["cmd"][1] and "\\" not in seen["cmd"][1]
     assert seen["cwd"] == png.resolve().parent
+
+
+def test_read_mode_passes_absolute_tesseract_binary_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    nested = tmp_path / "deep" / "nested"
+    nested.mkdir(parents=True)
+    png = blank_png(nested / "shot.png")
+    relative = str(Path("relative-bin") / "tesseract")
+    binary = str(Path(relative).resolve())
+    seen: dict[str, Any] = {}
+
+    def fake_run(cmd: list[str], **kwargs: Any) -> Any:
+        seen["cmd"] = cmd
+        return types.SimpleNamespace(returncode=0, stdout="")
+
+    monkeypatch.setattr(
+        gate.shutil, "which", lambda name: relative if name == "tesseract" else None
+    )
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    assert gate._read_mode(png, "3", "") == ()
+    assert seen["cmd"][0] == binary
+    assert Path(seen["cmd"][0]).is_absolute()
+
+
+def test_read_mode_prefixes_option_like_filename_with_dot_slash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    png = blank_png(tmp_path / "-weird.png")
+    seen: dict[str, Any] = {}
+
+    def fake_run(cmd: list[str], **kwargs: Any) -> Any:
+        seen["cmd"] = cmd
+        return types.SimpleNamespace(returncode=0, stdout="")
+
+    monkeypatch.setattr(gate.shutil, "which", lambda name: "/usr/local/bin/tesseract")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    assert gate._read_mode(png, "3", "") == ()
+    assert seen["cmd"][0] == "/usr/local/bin/tesseract"
+    assert seen["cmd"][1] == "./-weird.png"
+
+
+def test_read_mode_returns_none_when_tesseract_is_missing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    png = blank_png(tmp_path / "shot.png")
+    monkeypatch.setattr(gate.shutil, "which", lambda name: None)
+
+    def fail_run(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("subprocess.run must not run when tesseract is missing")
+
+    monkeypatch.setattr(subprocess, "run", fail_run)
+
+    assert gate._read_mode(png, "3", "") is None
 
 
 @pytest.mark.skipif(not gate.tesseract_version(), reason="Tesseract is unavailable")

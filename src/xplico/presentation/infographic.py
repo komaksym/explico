@@ -1575,8 +1575,13 @@ def _filtered_png(png: Path, kind: str) -> Path | None:
 
 
 def _read_mode(png: Path, psm: str, dpi: str) -> tuple[OcrWord, ...] | None:
+    found = shutil.which("tesseract")
+    if found is None:
+        return None
+    tesseract = str(Path(found).resolve())
     resolved = png.resolve()
-    args = ["tesseract", resolved.name, "stdout", "--psm", psm]
+    name = f"./{resolved.name}" if resolved.name.startswith("-") else resolved.name
+    args = [tesseract, name, "stdout", "--psm", psm]
     if dpi:
         args += ["--dpi", dpi]
     env = {**os.environ, "OMP_THREAD_LIMIT": os.environ.get("OMP_THREAD_LIMIT") or "1"}
