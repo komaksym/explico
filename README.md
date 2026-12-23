@@ -12,119 +12,146 @@
   </picture>
 </a>
 
-*Real Xplico render of [vllm-project/vllm#71659](https://github.com/vllm-project/vllm/pull/71659): interactive page, silent captioned video, and one-page infographic — [download the 12-second demo](https://github.com/komaksym/xplico/releases/latest/download/xplico-demo-12s.mp4).*
+*Real output for [vllm-project/vllm#71659](https://github.com/vllm-project/vllm/pull/71659): silent captioned video, clickable page, and checked infographic. [Watch the 12-second demo](https://github.com/komaksym/xplico/releases/latest/download/xplico-demo-12s.mp4).*
 
-Xplico turns a GitHub pull request into three local review aids: a short explainer video, a clickable page that opens the changed code and tests, and a one-page infographic you can share. Your coding agent writes the explanation from the captured diff, and Xplico checks the storyboard's cited lines, exact substrings, symbols, cues, and explicit numeric assertions before rendering.
+Xplico turns a pull request into a local captioned video, clickable page, and checked infographic.
 
-**Status:** alpha. Verified on macOS with Python 3.12. The Xplico CLI runs locally, makes no LLM calls, and needs no account, model API key, or provider subscription. It writes local files only and never posts comments, uploads videos, or pushes repositories. Citation checks do not prove every prose claim; review the narration and rendered frames against the captured diff.
+**Status:** alpha. Verified on macOS with Python 3.12. Local only: no account, model API key, uploads, or posts.
+
+## Install
+
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first. If `uv` warns that its tool bin is not on `PATH`, run `uv tool update-shell` and open a new terminal.
+
+```sh
+REPO="git+https://github.com/komaksym/xplico"
+uv tool install --python 3.12 \
+  --with-executables-from playwright \
+  "xplico[video] @ $REPO"
+playwright install chromium
+xplico doctor
+```
+
+Then choose one agent:
+
+**Codex** (writes `AGENTS.md` here):
+
+```sh
+xplico skill install codex --dest "$PWD"
+```
+
+**Claude Code** (writes `xplico-explain/SKILL.md` under `~/.claude/skills`):
+
+```sh
+xplico skill install claude --dest ~/.claude/skills
+```
+
+Other agents: run `xplico skill print`. On Linux use `playwright install --with-deps chromium`; read every `xplico doctor` line.
+
+No agent? Offline smoke test:
+
+```sh
+xplico explain --source fixture:shop \
+  --voice none --out "$PWD/xplico-smoke"
+```
+
+<details>
+<summary>Setup details: Linux, system tools, and agent paths</summary>
+
+## Setup
+
+**Codex.** Run `xplico skill install codex --dest "$PWD"` inside the target project folder. It writes or updates `AGENTS.md` with the installed xplico-explain instructions. That path is the project folder, not a skills directory under `~/.codex/skills`.
+
+**Claude Code.** Run `xplico skill install claude --dest ~/.claude/skills`. It creates `xplico-explain/SKILL.md` there with the installed xplico-explain skill. Install Claude Code from [Anthropic's official setup guide](https://code.claude.com/docs/en/setup).
+
+**Other agents.** Gemini, OpenCode, DeepSeek V4.1 Flash (open-weight), Cursor, and local models use `xplico skill print`.
+
+**System requirements:** Python 3.12, `git`, `ffmpeg`/`ffprobe`, and `tesseract` on `PATH`; Windows is untested. Public GitHub pull requests need no token. Set `GITHUB_TOKEN` only for private repositories or higher rate limits. It is never used for model access.
+
+</details>
 
 ## Quick start
+
+Let your agent set it up: point it at this repository or `README.md` and say: "Set up Xplico using this README."
+
+Open your project in Codex CLI or Claude Code and paste this prompt, replacing the PR URL:
+
+```text
+Use the installed xplico-explain instructions
+to explain this pull request:
+https://github.com/marshmallow-code/webargs/pull/832
+
+Render all three local files: video.mp4,
+page.html, and infographic.png. Complete
+the independent review and post nothing.
+```
+
+Codex reads the installed xplico-explain instructions from `AGENTS.md`; Claude Code uses the installed xplico-explain skill. Other agents use `xplico skill print`.
+
+<details>
+<summary>Agent access and plans</summary>
 
 **Agent access:** Xplico itself is a local CLI with no account, sign-in, model API key, or provider subscription. Your coding agent is separate and uses its own provider account:
 
 - **Codex CLI:** [OpenAI's Codex pricing](https://developers.openai.com/codex/pricing) lists Codex CLI for ChatGPT Plus, Pro, Business, Enterprise, and Edu plans. You can also sign in with an [OpenAI API key](https://developers.openai.com/codex/auth) billed separately at API rates. Free and Go ChatGPT plans do not list Codex CLI access, and a ChatGPT chat-app account alone does not grant it.
 - **Claude Code:** [Anthropic's setup guide](https://code.claude.com/docs/en/setup) and [authentication docs](https://code.claude.com/docs/en/authentication) require Claude Pro, Max, Ultra, Team, or Enterprise, a Claude Console account, or a supported cloud provider. The free claude.ai plan does not include Claude Code. A claude.ai chat-app account alone does not grant Claude Code access, and subscription and Console/API billing are separate.
 
-**Let your agent set it up.** Point your coding agent at this repo or `README.md` and say: "Set up Xplico using this README." It follows the [self-setup rules](https://github.com/komaksym/xplico/blob/main/README.md#setup): install `xplico[video]`, install Chromium, check `xplico doctor`, then run `xplico skill install claude` or `xplico skill install codex` for Claude Code or Codex. For any other agent or model, including Gemini, OpenCode / DeepSeek, Cursor, and local models, it runs `xplico skill print` to read the exact workflow instructions.
+</details>
 
-Or set it up yourself:
+## Worked example: marshmallow-code/webargs#832
 
-1. [Set up Xplico and your agent skill](https://github.com/komaksym/xplico/blob/main/README.md#setup).
-2. Open your project folder in Codex CLI or Claude Code and paste this prompt, replacing the example pull request URL with your own. Codex reads the installed xplico-explain instructions from `AGENTS.md`; Claude Code uses the installed xplico-explain skill.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/komaksym/xplico/main/docs/media/readme/worked-example-dark.jpg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/komaksym/xplico/main/docs/media/readme/worked-example-light.jpg">
+  <img alt="Real Xplico run for marshmallow-code/webargs#832: clickable page, captioned video frame, and infographic" src="https://raw.githubusercontent.com/komaksym/xplico/main/docs/media/readme/worked-example-light.jpg">
+</picture>
 
-   ```text
-   Use the installed xplico-explain instructions to explain this pull request: https://github.com/marshmallow-code/webargs/pull/832
+Full size: [Light](https://raw.githubusercontent.com/komaksym/xplico/main/docs/media/readme/worked-example-light.jpg) · [Dark](https://raw.githubusercontent.com/komaksym/xplico/main/docs/media/readme/worked-example-dark.jpg)
 
-   Render all three local files: video.mp4, page.html, and infographic.png. Complete the independent review and post nothing.
-   ```
-3. Open the printed `page.html`, watch `video.mp4`, and inspect `infographic.png` before sharing. Follow the [review gates](https://github.com/komaksym/xplico/blob/main/README.md#review-gates-before-handoff) before handoff.
+The real pull request [marshmallow-code/webargs#832](https://github.com/marshmallow-code/webargs/pull/832) adds `empty_value` to `DelimitedList` and `DelimitedTuple`:
 
-Without a coding agent, try the offline demo in [First successful run](https://github.com/komaksym/xplico/blob/main/README.md#first-successful-run).
-
-## Setup
-
-### Let your agent set it up
-
-Point your coding agent at this repo or `README.md` and say: "Set up Xplico using this README." The agent can follow these rules without hunting for source folders:
-
-1. Install `xplico[video]`, install Chromium, and check `xplico doctor`:
-
-   ```sh
-   uv tool install --python 3.12 --with-executables-from playwright \
-     "xplico[video] @ git+https://github.com/komaksym/xplico"
-   playwright install chromium
-   xplico doctor
-   ```
-
-   On Linux, run `playwright install --with-deps chromium` instead. `xplico doctor` exits 0 even when a required tool is missing, so read every line.
-
-2. For Claude Code or Codex, run `xplico skill install claude` or `xplico skill install codex`. Add `--dest ~/.claude/skills` for Claude Code or `--dest "$PWD"` for Codex to skip the confirmation prompt in a non-interactive shell.
-
-3. For any other agent or model, including Gemini, OpenCode / DeepSeek, Cursor, and local models, run `xplico skill print` to read the exact workflow instructions. Save that output into the agent's own rules or skills folder if it needs a persistent copy. No folder hunting is needed.
-
-**MVP model notes:** Codex (ChatGPT paid plans), Claude Code, and DeepSeek V4.1 Flash (open-weight, via `xplico skill print`) are end-to-end tested for this MVP. Gemini, Cursor, and local models can run the exact same CLI and `xplico skill print` workflow, but they are untested for this MVP. Stronger tool-use and JSON models work best.
-
-### Install Xplico
-
-Install Xplico from GitHub with [`uv`](https://docs.astral.sh/uv/):
-
-```sh
-uv tool install --python 3.12 --with-executables-from playwright \
-  "xplico[video] @ git+https://github.com/komaksym/xplico"
-playwright install chromium
-xplico doctor
+```text
+setting: empty_value = 0
+input:   "1,,3"
+output:  [1, 0, 3]  (DelimitedList)
+         (1, 0, 3)  (DelimitedTuple)
 ```
 
-On Linux, install Chromium's system libraries with `playwright install --with-deps chromium` instead of `playwright install chromium`. If `uv` warns that its tool bin directory is not on `PATH`, run `uv tool update-shell`, open a new terminal, and rerun `xplico doctor`. `doctor` exits 0 even when a required tool is missing, so read every line.
+Xplico rendered all three from the captured diff.
 
-**System requirements:** Python 3.12 (the package pins `>=3.12,<3.13`), `git`, `ffmpeg`/`ffprobe`, and `tesseract` on `PATH`. On macOS, install the system tools with `brew install uv ffmpeg tesseract` and use `uv`'s official installer if `uv` is not present. On Ubuntu or Debian, install `uv` from its official guide and run `sudo apt update && sudo apt install -y git ffmpeg tesseract-ocr`. Windows is untested.
+<details>
+<summary>Citations, capture command, and provenance</summary>
 
-Public GitHub pull requests need no token. Set `GITHUB_TOKEN` only for private repositories or higher GitHub API rate limits. It is never used for model access.
-
-### Install the agent skill
-
-**Codex.** Run this inside the target project folder. `--dest` is that project folder, and the installer writes or updates `AGENTS.md` there:
+The checked storyboard quotes `src/webargs/fields.py:85` and the new tests at `tests/test_core.py:1119`, `tests/test_core.py:1133`, and `tests/test_core.py:1139`. Another test sets `empty_value = missing` with `load_default` to fill an empty item. Xplico verified every quote and rendered a 32-second silent captioned video, a clickable page, and a local infographic.
 
 ```sh
-xplico skill install codex --dest "$PWD"
+xplico explain --source https://github.com/marshmallow-code/webargs/pull/832 \
+  --voice none --out "$PWD/xplico-run"
 ```
 
-That writes or updates `$PWD/AGENTS.md` with the installed xplico-explain instructions. It is not a skills directory. For Codex, `AGENTS.md` is the project instruction file, not a file installed under `~/.codex/skills`. Install Codex CLI from [OpenAI's official CLI docs](https://developers.openai.com/codex/cli/).
+</details>
 
-**Claude Code.** `--dest` is a skills directory. The installer creates `xplico-explain/SKILL.md` inside it:
+## How it works
 
-```sh
-xplico skill install claude --dest ~/.claude/skills
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/komaksym/xplico/main/docs/media/readme/workflow-dark.jpg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/komaksym/xplico/main/docs/media/readme/workflow-light.jpg">
+  <img alt="How Xplico works: capture a pull request, write a cited storyboard, check and render video, page, and infographic, then audit" src="https://raw.githubusercontent.com/komaksym/xplico/main/docs/media/readme/workflow-light.jpg">
+</picture>
 
-That writes the installed xplico-explain skill to `~/.claude/skills/xplico-explain/SKILL.md`. Install Claude Code from [Anthropic's official setup guide](https://code.claude.com/docs/en/setup) and sign in before running `claude`.
+Capture once. Your agent writes the storyboard; Xplico checks and renders; an independent reviewer audits before handoff.
 
-## First successful run
+## What is checked, what you judge
 
-After installing, run the built-in offline fixture. It needs no GitHub token, network request, or coding agent:
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/komaksym/xplico/main/docs/media/readme/verification-dark.jpg">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/komaksym/xplico/main/docs/media/readme/verification-light.jpg">
+  <img alt="Checked or judged? Xplico checks cited lines, exact substrings, symbols and edges, and numeric assertions; you judge prose truth, missing context, arrow direction, and narration fit" src="https://raw.githubusercontent.com/komaksym/xplico/main/docs/media/readme/verification-light.jpg">
+</picture>
 
-```sh
-xplico explain --source fixture:shop --voice none --out "$PWD/xplico-first-run"
-```
+`xplico board check` verifies cited lines, exact substrings, symbols and edges, cues, and numeric assertions; the infographic gate checks OCR text and ink. **Checks do not prove prose is true.** A cited line can support a wrong interpretation, static analysis can miss dynamic calls, or an arrow can point backwards. Judge truth, context, and omissions yourself; a fresh independent reviewer audits before handoff.
 
-The CLI prints JSON with `out`, `map`, and `comment` paths. `out` is the PR-specific output folder inside `--out`. This boardless run writes `map.json`, `comment.md`, `run.json`, and `infographic/` brief, check, and prompt files under the printed `out` folder. It does not render `video.mp4`, `page.html`, or `infographic.png`; those need a checked `board.json`.
-
-### Render all three artifacts offline from a checkout
-
-This example uses the bundled fixture board and draws the infographic locally. It needs no network after dependencies are installed.
-
-```sh
-git clone https://github.com/komaksym/xplico.git
-cd xplico
-uv sync --python 3.12 --extra video
-uv run playwright install chromium
-uv run xplico doctor
-uv run xplico explain --source fixture:shop \
-  --board tests/data/boards/shop.json --infographic local --voice none \
-  --out "$PWD/artifacts/explain"
-```
-
-On Linux, run `uv run playwright install --with-deps chromium` for the browser install. The output folder is `artifacts/explain/fixture-org-demo-1-50dc5a6c6a9e/`. It contains `video.mp4`, `page.html`, `infographic.png`, and the supporting evidence files listed below. With `--voice none`, the video is silent with captions; it is not narrated.
+<details>
+<summary>Manual PR run and output files</summary>
 
 ## Explain your own PR
 
@@ -137,7 +164,7 @@ On Linux, run `uv run playwright install --with-deps chromium` for the browser i
 
    The printed `out` value is the PR folder; use it as `<OUT_DIR>` below. The printed `map` path is `<OUT_DIR>/map.json`.
 
-2. Install the agent instructions or skill using the command in [Setup](https://github.com/komaksym/xplico/blob/main/README.md#setup), then start your agent in the target project folder. Use `xplico skill print` for any other agent or model. Use the [Quick start prompt](https://github.com/komaksym/xplico/blob/main/README.md#quick-start) with the pull request URL, or ask the agent to follow the installed xplico-explain instructions with `<OUT_DIR>` and the render command:
+2. Install the agent instructions or skill using the command in [Install](https://github.com/komaksym/xplico/blob/main/README.md#install), then start your agent in the target project folder. Use `xplico skill print` for any other agent or model. Use the [Quick start prompt](https://github.com/komaksym/xplico/blob/main/README.md#quick-start) with the pull request URL, or ask the agent to follow the installed xplico-explain instructions with `<OUT_DIR>` and the render command:
 
    ```sh
    xplico explain --source https://github.com/marshmallow-code/webargs/pull/832 \
@@ -156,6 +183,11 @@ On Linux, run `uv run playwright install --with-deps chromium` for the browser i
 | Gated infographic | `infographic.png` | Locally drawn or supplied diagram checked by OCR and connecting-ink gates against `infographic/brief.json`. |
 
 Keep `video.mp4`, `page.html`, and `infographic.png` in the same output folder. A complete board render also writes `map.json`, `board.json`, `run.json`, `comment.md`, `infographic/brief.json`, `infographic/check.json`, `infographic/prompt.md`, `review-request.json`, and `review.json`. A boardless run writes `map.json`, `comment.md`, `run.json`, and `infographic/brief.json`, `infographic/check.json`, and `infographic/prompt.md`; it does not write `video.mp4`, `page.html`, or `infographic.png`.
+
+</details>
+
+<details>
+<summary>Review gates and checker limits</summary>
 
 ## Review gates before handoff
 
@@ -176,6 +208,11 @@ Both commands must exit 0 with `status: "passed"`. A pass needs a changed `file:
 - Board checks do not prove that prose is true. Titles, subtitles, and notes can contain unchecked claims, and a valid citation can support a wrong interpretation. Review the narration and frames against the code.
 - Parsers cover Python, JavaScript, TypeScript, and TSX. Unsupported languages remain in file counts and diffs with file-level output. Static call analysis can miss dynamic calls or use name-only matches.
 - The infographic gate verifies brief text through OCR and connecting ink between required relation pairs. It does not verify arrow direction or arrowheads; inspect the image.
+
+</details>
+
+<details>
+<summary>Agent access, models, and optional narration</summary>
 
 ## Agents, models, and access paths
 
@@ -217,21 +254,25 @@ uv pip install --torch-backend=cpu --python "$(uv tool dir)/xplico/bin/python" \
 Then add the pinned spaCy model to that tool environment without pip:
 
 ```sh
-uv pip install --python "$(uv tool dir)/xplico/bin/python" \
-  "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
+MODEL="https://github.com/explosion/spacy-models"
+MODEL="$MODEL/releases/download"
+NAME="en_core_web_sm-3.8.0"
+WHEEL="$MODEL/$NAME/$NAME-py3-none-any.whl"
+uv pip install --python \
+  "$(uv tool dir)/xplico/bin/python" \
+  "en-core-web-sm @ $WHEEL"
 ```
 
 For a checkout, install the model with `uv sync --extra video --extra voice --group voice-model`. On Linux, install `espeak-ng` first and add the voice extra to `.venv` with `uv pip install --torch-backend=cpu --python .venv/bin/python -e ".[voice]"` after `uv sync --extra video --group voice-model` to avoid CUDA wheels.
 
+</details>
+
 ## Documentation
 
-- [Architecture, checker guarantees, and infographic gate](https://github.com/komaksym/xplico/blob/main/docs/architecture.md)
-- [Bundled `xplico-explain` skill](https://github.com/komaksym/xplico/blob/main/src/xplico/skill/SKILL.md)
+- [Architecture and checker guarantees](https://github.com/komaksym/xplico/blob/main/docs/architecture.md)
+- [Bundled xplico-explain skill](https://github.com/komaksym/xplico/blob/main/src/xplico/skill/SKILL.md)
 - [System View flight test](https://github.com/komaksym/xplico/blob/main/docs/flight-tests/system-view-swarm-deploy-116/README.md)
 - [Release checklist](https://github.com/komaksym/xplico/blob/main/docs/launch/PUBLISH.md)
-- [Contributing](https://github.com/komaksym/xplico/blob/main/CONTRIBUTING.md)
-- [Code of Conduct](https://github.com/komaksym/xplico/blob/main/CODE_OF_CONDUCT.md)
-- [Security policy](https://github.com/komaksym/xplico/blob/main/SECURITY.md)
-- [Changelog](https://github.com/komaksym/xplico/blob/main/CHANGELOG.md)
+- [Contributing](https://github.com/komaksym/xplico/blob/main/CONTRIBUTING.md), [Code of Conduct](https://github.com/komaksym/xplico/blob/main/CODE_OF_CONDUCT.md), [Security](https://github.com/komaksym/xplico/blob/main/SECURITY.md), [Changelog](https://github.com/komaksym/xplico/blob/main/CHANGELOG.md)
 
-Released under the [MIT License](https://github.com/komaksym/xplico/blob/main/LICENSE).
+MIT licensed.

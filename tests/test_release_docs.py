@@ -6,10 +6,26 @@ import re
 import tomllib
 from pathlib import Path
 
+import pytest
+
+from readme_links import (
+    BLOB,
+    RAW,
+    HTMLTargets,
+    UnsafeLink,
+    require_https_target,
+    require_readme_target,
+    resolve_repo_target,
+)
+
 ROOT = Path(__file__).resolve().parents[1]
 
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)\)")
 DEMO_URL = "https://github.com/komaksym/xplico/releases/latest/download/xplico-demo-12s.mp4"
+
+
+def _normalized(text: str) -> str:
+    return " ".join(text.replace("\\\n", " ").split())
 
 
 def _section(text: str, heading: str) -> str:
@@ -19,19 +35,80 @@ def _section(text: str, heading: str) -> str:
 
 
 def test_readme_links_are_absolute_and_repo_targets_exist() -> None:
-    text = (ROOT / "README.md").read_text()
-    targets = LINK.findall(text)
-    assert targets, "README must contain links and images"
-    prefixes = (
-        "https://github.com/komaksym/xplico/blob/main/",
-        "https://raw.githubusercontent.com/komaksym/xplico/main/",
-    )
-    for target in targets:
-        assert target.startswith("https://"), target
-        for prefix in prefixes:
-            if target.startswith(prefix):
-                relative = target.removeprefix(prefix).split("#", 1)[0].split("?", 1)[0]
-                assert (ROOT / relative).is_file(), target
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    parser = HTMLTargets()
+    parser.feed(text)
+    markdown_targets = LINK.findall(text)
+    html_targets = [target for _, _, target in parser.targets]
+    assert markdown_targets, "README must contain Markdown links and images"
+    assert html_targets, "README must contain HTML link and media attributes"
+    for target in markdown_targets + html_targets:
+        require_readme_target(target, ROOT)
+    media_targets = [
+        (tag, name, target) for tag, name, target in parser.targets if name in ("src", "srcset")
+    ]
+    assert media_targets, "README must contain HTML media attributes"
+    for tag, name, target in media_targets:
+        assert tag in {"img", "source"}, (tag, name, target)
+        assert target.startswith(RAW), target
+        local = require_readme_target(target, ROOT)
+        assert local is not None and local.is_file(), target
+
+
+def test_require_https_target_rejects_malformed_hostnames() -> None:
+    require_https_target("https://github.com/komaksym/xplico")
+    require_https_target("https://example.com:443/path")
+    for target in (
+        "https://",
+        "https:///path",
+        "https://?query",
+        "https://:443/path",
+        "https://user@/path",
+        "https://foo bar/baz",
+        "https://foo\tbar/baz",
+        "https://example.com:bad/path",
+        "https://[::1",
+    ):
+        with pytest.raises(UnsafeLink):
+            require_https_target(target)
+
+
+def test_repo_target_resolution_rejects_relative_missing_traversal_and_symlink_escape(
+    tmp_path: Path,
+) -> None:
+    root = tmp_path / "repo"
+    (root / "docs").mkdir(parents=True)
+    inside = root / "docs" / "inside.png"
+    inside.write_bytes(b"inside")
+    outside = tmp_path / "outside.png"
+    outside.write_bytes(b"outside")
+    escape = root / "docs" / "escape.png"
+    escape.symlink_to(outside)
+
+    for target in ("docs/inside.png", "http://example.com/inside.png"):
+        with pytest.raises(UnsafeLink):
+            require_https_target(target)
+    with pytest.raises(UnsafeLink):
+        require_readme_target("docs/inside.png", root)
+    assert resolve_repo_target(f"{RAW}docs/inside.png?raw=true", root) == inside.resolve()
+    assert resolve_repo_target(f"{RAW}docs/inside.png", root) == inside.resolve()
+    require_readme_target(f"{RAW}docs/inside.png", root)
+    with pytest.raises(UnsafeLink):
+        require_readme_target(f"{RAW}docs/missing.png", root)
+    for target in (
+        f"{RAW}../outside.png",
+        f"{RAW}docs/../../outside.png",
+        f"{RAW}/etc/passwd",
+        f"{RAW}docs\\..\\outside.png",
+        f"{RAW}%2e%2e/outside.png",
+        f"{RAW}docs/%2e%2e/%2e%2e/outside.png",
+        f"{RAW}docs%2f..%2f..%2foutside.png",
+        f"{RAW}%252e%252e/outside.png",
+        f"{RAW}docs/escape.png",
+        f"{BLOB}docs/../../outside.png",
+    ):
+        with pytest.raises(UnsafeLink):
+            resolve_repo_target(target, root)
 
 
 def test_readme_documents_current_product_and_access_paths() -> None:
@@ -52,9 +129,16 @@ def test_readme_documents_current_product_and_access_paths() -> None:
     for stale in ("card.png", "doc.html", "map.html"):
         assert stale not in text, stale
 
-    assert "uv tool install --python 3.12 --with-executables-from playwright" in text
-    assert "playwright install --with-deps chromium" in text
-    assert "xplico skill install claude --dest ~/.claude/skills" in text
+    commands = _normalized(text)
+    assert 'REPO="git+https://github.com/komaksym/xplico"' in commands
+    assert (
+        'uv tool install --python 3.12 --with-executables-from playwright "xplico[video] @ $REPO"'
+    ) in commands
+    assert "playwright install chromium" in commands
+    assert "playwright install --with-deps chromium" in commands
+    assert "xplico doctor" in commands
+    assert "xplico explain --source fixture:shop --voice none" in commands
+    assert "xplico skill install claude --dest ~/.claude/skills" in commands
     assert 'xplico skill install codex --dest "$PWD"' in text
     assert "--dest ~/.codex/skills" not in text
     assert "AGENTS.md" in text and "xplico-explain/SKILL.md" in text
@@ -77,11 +161,13 @@ def test_readme_is_timeless_for_pypi_metadata() -> None:
     assert "PyPI" not in text
     assert "0.3.1" not in text
     assert "0.3.2" not in text
-    commands = " ".join(text.replace("\\\n", " ").split())
+    commands = _normalized(text)
+    assert 'REPO="git+https://github.com/komaksym/xplico"' in commands
+    expanded = commands.replace("$REPO", "git+https://github.com/komaksym/xplico")
     assert (
         "uv tool install --python 3.12 --with-executables-from playwright "
         '"xplico[video] @ git+https://github.com/komaksym/xplico"'
-    ) in commands
+    ) in expanded
     assert "pip install xplico" not in text
     assert "uv tool install xplico" not in text
 
@@ -137,16 +223,23 @@ def test_readme_documents_agent_self_setup_and_skill_print_for_any_model() -> No
     text = (ROOT / "README.md").read_text()
     quick_start = _section(text, "## Quick start")
     setup = _section(text, "## Setup")
+    install = _section(text, "## Install")
     access = _section(text, "## Agents, models, and access paths")
 
-    for section in (quick_start, setup):
-        assert "Let your agent set it up" in section
-        assert "Set up Xplico using this README." in section
+    assert "Let your agent set it up" in quick_start
+    assert "Set up Xplico using this README." in quick_start
+    assert "Let your agent set it up" not in setup
+    assert "Set up Xplico using this README." not in setup
 
-    assert "Install `xplico[video]`" in setup
-    assert "playwright install chromium" in setup
-    assert "playwright install --with-deps chromium" in setup
-    assert "xplico doctor" in setup
+    for phrase in (
+        "xplico[video]",
+        "playwright install chromium",
+        "playwright install --with-deps chromium",
+        "xplico doctor",
+        "xplico explain --source fixture:shop",
+    ):
+        assert phrase in install, phrase
+
     assert "xplico skill install claude" in setup
     assert "xplico skill install codex" in setup
     assert "xplico skill print" in setup
@@ -162,16 +255,23 @@ def test_readme_documents_agent_self_setup_and_skill_print_for_any_model() -> No
         assert target in setup, target
     assert "open-weight" in setup
 
-    for section in (setup, access):
-        assert "tested for this MVP" in section
-        assert "untested for this MVP" in section
-        assert "DeepSeek" in section and "local models" in section
-        assert "DeepSeek V4.1 Flash" in section
-        assert "tool-use" in section and "JSON" in section
-        assert "stronger" in section.lower()
-        tested_line = next(line for line in section.splitlines() if "DeepSeek V4.1 Flash" in line)
-        assert "end-to-end tested for this MVP" in tested_line
-        assert "Gemini" in section and "untested for this MVP" in section
+    assert "end-to-end tested for this MVP" not in setup
+    assert "untested for this MVP" not in setup
+    assert "end-to-end tested for this MVP" not in quick_start
+    assert "untested for this MVP" not in quick_start
+
+    for phrase in (
+        "tested for this MVP",
+        "untested for this MVP",
+        "DeepSeek V4.1 Flash",
+        "tool-use",
+        "JSON",
+    ):
+        assert phrase in access, phrase
+    assert "stronger" in access.lower()
+    tested_line = next(line for line in access.splitlines() if "DeepSeek V4.1 Flash" in line)
+    assert "end-to-end tested for this MVP" in tested_line
+    assert "Gemini" in access and "untested for this MVP" in access
 
 
 def test_readme_access_table_separates_agents_from_models() -> None:
