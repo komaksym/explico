@@ -1,32 +1,52 @@
-"""Visual-first README checks: hero, demo preview, worked example, diagrams, and receipts."""
+"""Visual-first README checks: hero, worked example, diagrams, and receipts."""
 
 from __future__ import annotations
 
 import hashlib
 import json
 import re
+import shutil
+import subprocess
 from collections import Counter
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 README_PATH = ROOT / "README.md"
 MEDIA = ROOT / "docs" / "media" / "readme"
 DEMO_URL = "https://github.com/komaksym/xplico/releases/latest/download/xplico-demo-12s.mp4"
-RAW = "https://raw.githubusercontent.com/komaksym/xplico/main/"
-BLOB = "https://github.com/komaksym/xplico/blob/main/"
 
 PALETTE_BLOCK = (
-    "- Primary: Warm pastels, soft saturated colors, craft paper tones\n"
-    "- Background: Light cream (#FFF8F0), textured paper (#F5F0E6)\n"
-    "- Accents: Bold highlights, construction paper colors"
+    "- Dark canvas: #0D1117, elevated cards: #161B22, hairline borders: #30363D, crisp ink: #E6EDF3\n"
+    "- Light canvas: #FFFFFF and #F6F8FB, borders: #D0D7DE, ink: #1F2328\n"
+    "- Accents: blue #818CF8 / #4F46E5, teal #2DD4BF / #0D9488, "
+    "amber #F5B942 / #C2410C, green #3FB950 / #1A7F37"
 )
-PALETTE_HEXES = ("#FFF8F0", "#F5F0E6", "#B8E0D2", "#FAD6C0", "#FBE8A6", "#1E293B")
+PALETTE_HEXES = ("#0D1117", "#161B22", "#30363D", "#E6EDF3", "#FFFFFF", "#F6F8FB", "#D0D7DE", "#1F2328")
+EXPECTED_MEDIA = {
+    "workflow-dark.jpg",
+    "workflow-light.jpg",
+    "workflow.html",
+    "workflow.receipt.json",
+    "verification-dark.jpg",
+    "verification-light.jpg",
+    "verification.html",
+    "verification.receipt.json",
+    "worked-example-dark.jpg",
+    "worked-example-light.jpg",
+    "worked-example.provenance.json",
+}
 
 
 def _readme() -> str:
     return README_PATH.read_text(encoding="utf-8")
+
+
+def _normalized(text: str) -> str:
+    return " ".join(text.replace("\\\n", " ").split())
 
 
 def _strip_details(text: str) -> str:
@@ -125,57 +145,87 @@ def _prompt_words(prompt: str) -> tuple[int, list[str]]:
     return declared, words
 
 
-def test_readme_hero_is_preserved_and_demo_preview_is_immediately_linked() -> None:
+def _ocr_text(path: Path) -> str:
+    done = subprocess.run(
+        ["tesseract", str(path), "stdout", "--psm", "11"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=120,
+    )
+    return done.stdout.lower()
+
+
+def test_readme_has_one_adaptive_hero_linked_to_demo() -> None:
     text = _readme()
     hero_start = text.index("<picture>")
-    hero_end = text.index("</picture>")
+    hero_end = text.index("</picture>") + len("</picture>")
     hero = text[hero_start:hero_end]
-    assert f'srcset="{RAW}docs/images/xplico-hero-dark.png"' in hero
-    assert f'srcset="{RAW}docs/images/xplico-hero-light.png"' in hero
-    assert f'src="{RAW}docs/images/xplico-hero-light.png"' in hero
-    assert f'<a href="{DEMO_URL}">' in text[max(0, hero_start - 100) : hero_start]
+    assert f'<a href="{DEMO_URL}">' in text[max(0, hero_start - 160) : hero_start]
+    dark = "docs/images/xplico-hero-dark.png"
+    light = "docs/images/xplico-hero-light.png"
+    assert f'srcset="{dark}"' in hero
+    assert f'srcset="{light}"' in hero
+    assert f'src="{light}"' in hero
+    assert text.count("<picture>") == 4
     for name in ("xplico-hero-dark.png", "xplico-hero-light.png"):
         assert (ROOT / "docs/images" / name).is_file()
-
-    preview_url = f"{RAW}docs/media/readme/demo-12s-preview.jpg"
-    preview_anchor = f'<a href="{DEMO_URL}">'
-    after_hero = text[hero_end:]
-    assert preview_anchor in after_hero
-    between = after_hero[: after_hero.index("<img", after_hero.index(preview_anchor))]
-    assert preview_url in after_hero
-    assert "## " not in between
-    bridge = re.sub(r"</?(?:picture|a)(?:\s[^>]*)?>", "", between).strip()
-    assert bridge == "", bridge
+    assert "demo-12s-preview" not in text
+    assert not (MEDIA / "demo-12s-preview.jpg").exists()
+    assert not (MEDIA / "demo-12s-preview.provenance.json").exists()
     assert text.count(DEMO_URL) == 2
-
-    preview = MEDIA / "demo-12s-preview.jpg"
-    data = preview.read_bytes()
-    width, height = _jpeg_size(data)
-    assert width >= 1400 and width > height
-    provenance = json.loads((MEDIA / "demo-12s-preview.provenance.json").read_text())
-    assert provenance["demo_url"] == DEMO_URL
-    assert provenance["duration_seconds"] == 12
-    assert len(provenance["frames_seconds"]) == 3
-    assert provenance["image_path"] == "docs/media/readme/demo-12s-preview.jpg"
-    assert provenance["image_sha256"] == hashlib.sha256(data).hexdigest()
-    assert provenance["source_pr"] == "https://github.com/vllm-project/vllm/pull/71659"
+    between = text[hero_end : text.index("## Install")]
+    assert "<img" not in between
+    assert "*Real output for" in between
+    assert "Watch the 12-second demo" in between
+    status = next(line for line in text.splitlines() if line.startswith("**Status:**"))
+    assert "model API key" in status
+    assert "no account, API key" not in status
 
 
-def test_readme_has_no_relative_or_missing_media_targets() -> None:
+def test_readme_media_targets_are_relative_and_exist() -> None:
     text = _readme()
-    html_targets = re.findall(r'(?:src|href)="([^"]+)"', text)
-    assert html_targets, "README should use explicit absolute HTML media links"
-    for target in html_targets:
-        assert target.startswith("https://"), target
-        for prefix in (RAW, BLOB):
-            if target.startswith(prefix):
-                relative = target.removeprefix(prefix).split("#", 1)[0].split("?", 1)[0]
-                assert (ROOT / relative).is_file(), target
+    assert "raw.githubusercontent.com" not in text
+    assert "<style" not in text.lower() and "style=" not in text.lower()
+    for block in re.findall(r"<picture>.*?</picture>", text, flags=re.S):
+        dark = re.search(
+            r'<source media="\(prefers-color-scheme: dark\)" srcset="([^"]+)">', block
+        )
+        light = re.search(
+            r'<source media="\(prefers-color-scheme: light\)" srcset="([^"]+)">', block
+        )
+        image = re.search(r'<img\b[^>]*\bsrc="([^"]+)"', block)
+        assert dark and light and image, block
+        assert dark.group(1) != light.group(1)
+        assert dark.group(1).startswith("docs/") and "-dark." in dark.group(1)
+        assert light.group(1).startswith("docs/") and "-light." in light.group(1)
+        assert image.group(1) == light.group(1)
+        for target in (dark.group(1), light.group(1)):
+            assert (ROOT / target).is_file(), target
+    for tag in re.findall(r"<(?:img|source|a)\b[^>]*>", text):
+        attrs = dict(re.findall(r'([\w-]+)="([^"]*)"', tag))
+        for attr in ("src", "srcset"):
+            if attr not in attrs:
+                continue
+            target = attrs[attr]
+            assert not target.startswith(("http://", "https://")), target
+            assert target.startswith("docs/"), target
+            assert (ROOT / target).is_file(), target
+        if tag.startswith("<a ") and "href" in attrs:
+            target = attrs["href"]
+            if target.startswith("https://"):
+                continue
+            assert not target.startswith("http://"), target
+            relative = target.split("#", 1)[0].split("?", 1)[0]
+            assert relative and (ROOT / relative).is_file(), target
     for match in re.finditer(r"<img\b[^>]*>", text):
         tag = match.group(0)
         alt = re.search(r'alt="([^"]+)"', tag)
         assert alt and len(alt.group(1)) >= 24, tag
-    assert "<style" not in text.lower() and "style=" not in text.lower()
+
+
+def test_readme_media_directory_has_no_stale_previews() -> None:
+    assert {path.name for path in MEDIA.iterdir() if path.is_file()} == EXPECTED_MEDIA
 
 
 def test_readme_keeps_core_content_visible_and_folds_advanced_details() -> None:
@@ -189,13 +239,16 @@ def test_readme_keeps_core_content_visible_and_folds_advanced_details() -> None:
     assert visible_prompt, "copyable agent prompt must stay visible"
     assert len(visible_prompt.group(1).split()) <= 55
     assert re.search(r"```sh\n", visible), "copyable shell commands must stay visible"
-    install = (
-        "uv tool install --python 3.12 --with-executables-from playwright "
-        '"xplico[video] @ git+https://github.com/komaksym/xplico"'
+    install = _normalized(visible).replace(
+        "$REPO", "git+https://github.com/komaksym/xplico"
     )
-    assert install in " ".join(visible.replace("\\\n", " ").split())
+    assert (
+        'uv tool install --python 3.12 --with-executables-from playwright '
+        '"xplico[video] @ git+https://github.com/komaksym/xplico"'
+    ) in install
     assert "playwright install chromium" in visible
     assert "xplico doctor" in visible
+    assert "xplico explain --source fixture:shop" in _normalized(visible)
     assert "https://github.com/marshmallow-code/webargs/pull/832" in visible
     assert "## Limits" in visible or "## What is checked, what you judge" in visible
     assert "does not prove" in visible.lower() or "do not prove" in visible.lower()
@@ -217,47 +270,55 @@ def test_readme_keeps_core_content_visible_and_folds_advanced_details() -> None:
 def test_readme_embeds_checked_workflow_and_judgment_infographics() -> None:
     text = _readme()
     expected = {
-        "workflow": 40,
-        "verification": 40,
+        "workflow": 24,
+        "verification": 28,
     }
     for slug, budget in expected.items():
-        image_rel = f"docs/media/readme/{slug}.jpg"
-        image_url = f"{RAW}{image_rel}"
-        assert image_url in text, image_url
-        image = ROOT / image_rel
+        image_rels = {
+            theme: f"docs/media/readme/{slug}-{theme}.jpg" for theme in ("dark", "light")
+        }
+        for image_rel in image_rels.values():
+            assert image_rel in text, image_rel
+        image_bytes = {
+            theme: (ROOT / rel).read_bytes() for theme, rel in image_rels.items()
+        }
+        assert image_bytes["dark"] != image_bytes["light"]
+        for rel in image_rels.values():
+            data = (ROOT / rel).read_bytes()
+            assert _jpeg_size(data) == (1920, 1080)
+            assert len(data) <= 220_000
         html_path = MEDIA / f"{slug}.html"
-        receipt_path = MEDIA / f"{slug}.jpg.receipt.json"
+        receipt_path = MEDIA / f"{slug}.receipt.json"
         prompt_path = ROOT / "prompts" / f"readme-{slug}.md"
-        for path in (image, html_path, receipt_path, prompt_path):
+        for path in (html_path, receipt_path, prompt_path):
             assert path.is_file(), path
 
-        data = image.read_bytes()
-        assert _jpeg_size(data) == (1920, 1080)
         receipt = json.loads(receipt_path.read_text())
         prompt = prompt_path.read_text()
         html = html_path.read_text()
 
         assert receipt["skill"] == "baoyu-infographic"
         assert receipt["backend"].startswith("agent-drawn-html-jpeg")
-        assert receipt["style"] == "craft-handmade"
+        assert receipt["style"] == "editorial-dark-light"
         assert receipt["layout"] == "bento-grid"
         assert receipt["aspect_ratio"] == "16:9"
         assert receipt["source"] == f"docs/media/readme/{slug}.html"
         assert receipt["prompt_path"] == f"prompts/readme-{slug}.md"
-        assert receipt["image_path"] == image_rel
+        assert receipt["image_paths"] == image_rels
+        for theme in image_rels:
+            assert receipt["image_sha256"][theme] == hashlib.sha256(image_bytes[theme]).hexdigest()
         assert (ROOT / receipt["source"]).is_file()
         assert len(receipt["purpose"]) >= 20
         assert len(receipt["visual_note"]) >= 20
         assert len(receipt["user_approval"]) >= 20
         assert "renderer" in receipt
-        assert receipt["image_sha256"] == hashlib.sha256(data).hexdigest()
         assert receipt["prompt_sha256"] == hashlib.sha256(prompt.encode()).hexdigest()
         created = datetime.fromisoformat(receipt["created_at"])
         assert created.tzinfo is not None
 
         declared, words = _prompt_words(prompt)
         assert declared == len(words) == receipt["word_count"]
-        assert 10 <= declared <= budget <= 40
+        assert 10 <= declared <= budget <= 30
         assert len([w for w in words if re.search(r"\d", w)]) <= 1
         assert not any(w.lower().startswith(("http", "www.")) for w in words)
         assert not any("/" in w or ".py" in w or ".json" in w for w in words)
@@ -279,11 +340,54 @@ def test_readme_embeds_checked_workflow_and_judgment_infographics() -> None:
         for hex_code in PALETTE_HEXES:
             assert hex_code.lower() in prompt.lower(), (slug, hex_code)
             assert hex_code.lower() in html.lower(), (slug, hex_code)
-        assert re.search(r"<html[^>]*\blang=\"en\"", html)
+        assert "craft-handmade" not in prompt.lower()
+        assert "craft-handmade" not in html.lower()
+        assert "#fff8f0" not in html.lower()
+        assert "prefers-color-scheme: dark" in html
+        assert re.search(r'<html[^>]*\blang="en"', html)
         assert re.search(r'<meta[^>]+name="viewport"', html)
         assert not re.search(r'\b(?:src|href)\s*=\s*["\']https?://', html)
         assert not re.search(r"@import|url\(\s*['\"]?https?://", html)
         assert "<script" not in html.lower()
+
+    jpgs = sorted(MEDIA.glob("*.jpg"))
+    assert len(jpgs) == 6
+    assert all(path.stat().st_size <= 220_000 for path in jpgs)
+    assert sum(path.stat().st_size for path in jpgs) <= 1_200_000
+
+
+@pytest.mark.skipif(not shutil.which("tesseract"), reason="Tesseract is unavailable")
+def test_readme_diagram_jpegs_contain_expected_text_via_ocr() -> None:
+    for slug in ("workflow", "verification"):
+        _, words = _prompt_words((ROOT / "prompts" / f"readme-{slug}.md").read_text())
+        required = {
+            token for token in (re.sub(r"[^a-z0-9]", "", word.lower()) for word in words) if token
+        }
+        for theme in ("dark", "light"):
+            ocr_tokens = set(re.findall(r"[a-z0-9]+", _ocr_text(MEDIA / f"{slug}-{theme}.jpg")))
+            assert not required - ocr_tokens, (slug, theme, sorted(required - ocr_tokens))
+    worked_required = {
+        "real",
+        "xplico",
+        "run",
+        "marshmallow",
+        "code",
+        "webargs",
+        "832",
+        "page",
+        "html",
+        "scene",
+        "infographic",
+        "png",
+        "video",
+        "mp4",
+        "11",
+    }
+    for theme in ("dark", "light"):
+        ocr_tokens = set(
+            re.findall(r"[a-z0-9]+", _ocr_text(MEDIA / f"worked-example-{theme}.jpg"))
+        )
+        assert not worked_required - ocr_tokens, (theme, sorted(worked_required - ocr_tokens))
 
 
 def test_readme_caption_intro_and_status_are_concise() -> None:
@@ -319,9 +423,43 @@ def test_readme_install_commands_are_separate_and_choose_one() -> None:
     assert re.search(r"\b(?:choose|pick) one\b", install, re.I)
     assert 'xplico skill install codex --dest "$PWD"' in visible
     assert "xplico skill install claude --dest ~/.claude/skills" in visible
-    assert visible.count("uv tool install --python 3.12 --with-executables-from playwright") == 1
+    assert 'REPO="git+https://github.com/komaksym/xplico"' in install_blocks[0]
+    normalized_install = _normalized(install_blocks[0])
+    assert (
+        'uv tool install --python 3.12 --with-executables-from playwright '
+        '"xplico[video] @ $REPO"'
+    ) in normalized_install
+    expanded = normalized_install.replace("$REPO", "git+https://github.com/komaksym/xplico")
+    assert (
+        'uv tool install --python 3.12 --with-executables-from playwright '
+        '"xplico[video] @ git+https://github.com/komaksym/xplico"'
+    ) in expanded
+    assert (
+        _normalized(visible).count(
+            'uv tool install --python 3.12 --with-executables-from playwright '
+            '"xplico[video] @ $REPO"'
+        )
+        == 1
+    )
+    assert "uv tool update-shell" in install
+    assert "PATH" in install and "new terminal" in install
+    assert "docs.astral.sh/uv/getting-started/installation/" in install
+    smoke_blocks = [block for block in blocks if "fixture:shop" in block]
+    assert len(smoke_blocks) == 1
+    assert _normalized(smoke_blocks[0]) == (
+        'xplico explain --source fixture:shop --voice none --out "$PWD/xplico-smoke"'
+    )
     setup = _raw_section(text, "## Setup")
-    assert "uv tool install --python 3.12 --with-executables-from playwright" not in setup
+    assert "uv tool install" not in setup
+
+
+def test_readme_visible_code_blocks_fit_phone_width() -> None:
+    visible = _strip_details(_readme())
+    blocks = re.findall(r"```[a-z]*\n(.*?)```", visible, re.S)
+    assert blocks
+    for block in blocks:
+        longest = max(block.splitlines(), key=len)
+        assert len(longest) <= 54, longest
 
 
 def test_readme_worked_example_shows_code_and_full_size_link_and_folds_citations() -> None:
@@ -334,11 +472,16 @@ def test_readme_worked_example_shows_code_and_full_size_link_and_folds_citations
         assert line in code, line
     for label in ("setting", "input", "output"):
         assert label in code.lower(), label
-    image = f"{RAW}docs/media/readme/worked-example.jpg"
+    light = "docs/media/readme/worked-example-light.jpg"
+    dark = "docs/media/readme/worked-example-dark.jpg"
     assert re.search(
-        rf'<a href="{re.escape(image)}">\s*<img[^>]+src="{re.escape(image)}"',
+        rf'<a href="{re.escape(light)}">\s*<picture>\s*'
+        rf'<source media="\(prefers-color-scheme: dark\)" srcset="{re.escape(dark)}">\s*'
+        rf'<source media="\(prefers-color-scheme: light\)" srcset="{re.escape(light)}">\s*'
+        rf'<img[^>]+src="{re.escape(light)}"',
         worked_visible,
-    ), "worked example image must link to the full-size screenshot"
+        re.S,
+    ), "worked example image must link to full-size screenshot with dark and light variants"
     assert "full size" in worked_visible.lower() or "zoom" in worked_visible.lower()
     assert "src/webargs/fields.py:85" not in worked_visible
     assert "tests/test_core.py:1119" not in worked_visible
@@ -362,12 +505,27 @@ def test_readme_judgment_explains_concrete_checker_misses() -> None:
 def test_readme_spacy_wheel_install_stays_copyable_in_fenced_shell() -> None:
     text = _readme()
     narration = _raw_section(text, "## Optional narration")
-    command = (
-        'uv pip install --python "$(uv tool dir)/xplico/bin/python" \\\n'
-        '  "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/'
-        'en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"'
+    blocks = re.findall(r"```sh\n(.*?)```", narration, re.S)
+    spacy_blocks = [block for block in blocks if "en-core-web-sm" in block]
+    assert len(spacy_blocks) == 1
+    block = spacy_blocks[0]
+    assert 'MODEL="https://github.com/explosion/spacy-models"' in block
+    assert 'MODEL="$MODEL/releases/download"' in block
+    assert 'NAME="en_core_web_sm-3.8.0"' in block
+    assert 'WHEEL="$MODEL/$NAME/$NAME-py3-none-any.whl"' in block
+    normalized = _normalized(block)
+    assert normalized.endswith(
+        'uv pip install --python "$(uv tool dir)/xplico/bin/python" '
+        '"en-core-web-sm @ $WHEEL"'
     )
-    assert f"```sh\n{command}\n```" in narration
+    reconstructed = (
+        "https://github.com/explosion/spacy-models"
+        "/releases/download/en_core_web_sm-3.8.0"
+        "/en_core_web_sm-3.8.0-py3-none-any.whl"
+    )
+    assert reconstructed.endswith("/en_core_web_sm-3.8.0-py3-none-any.whl")
+    for line in block.splitlines():
+        assert len(line) <= 54, line
 
 
 def test_readme_uses_well_named_expandable_sections() -> None:
@@ -385,16 +543,17 @@ def test_readme_worked_example_is_a_real_captured_run_with_provenance() -> None:
     worked = worked[: worked.find("\n## ", 1)]
     assert "marshmallow-code/webargs#832" in worked
     assert "https://github.com/marshmallow-code/webargs/pull/832" in worked
-    assert f"{RAW}docs/media/readme/worked-example.jpg" in worked
+    assert "docs/media/readme/worked-example-light.jpg" in worked
+    assert "docs/media/readme/worked-example-dark.jpg" in worked
     assert "empty_value" in worked and '"1,,3"' in worked
     assert "[1, 0, 3]" in worked and "(1, 0, 3)" in worked
     assert "src/webargs/fields.py:85" in worked or "line 85" in worked
     assert "example.com" not in text and "placeholder" not in worked.lower()
 
-    image = MEDIA / "worked-example.jpg"
-    data = image.read_bytes()
-    width, height = _jpeg_size(data)
-    assert width >= 1400 and width > height
+    paths = {
+        "dark": "docs/media/readme/worked-example-dark.jpg",
+        "light": "docs/media/readme/worked-example-light.jpg",
+    }
     provenance = json.loads((MEDIA / "worked-example.provenance.json").read_text())
     assert provenance["source_pr"] == "https://github.com/marshmallow-code/webargs/pull/832"
     assert provenance["head_sha"] == "be8461c20e8c74b3860c826af7927f966c9262d7"
@@ -402,15 +561,20 @@ def test_readme_worked_example_is_a_real_captured_run_with_provenance() -> None:
     assert "xplico explain" in provenance["command"]
     assert "--infographic local" in provenance["command"]
     assert provenance["voice"] == "none"
-    assert provenance["image_path"] == "docs/media/readme/worked-example.jpg"
-    assert provenance["image_sha256"] == hashlib.sha256(data).hexdigest()
+    assert provenance["image_paths"] == paths
+    for theme, rel in paths.items():
+        data = (ROOT / rel).read_bytes()
+        width, height = _jpeg_size(data)
+        assert width >= 1400 and width > height
+        assert len(data) <= 220_000
+        assert provenance["image_sha256"][theme] == hashlib.sha256(data).hexdigest()
     assert len(provenance["capture_note"]) >= 40
     artifacts = provenance["artifacts"]
     assert set(artifacts) == {"video.mp4", "page.html", "infographic.png"}
     for name, info in artifacts.items():
         assert re.fullmatch(r"[0-9a-f]{64}", info["sha256"]), name
         assert info["bytes"] > 1000, name
-        assert info["captured_in"] in {"worked-example.jpg", "artifacts only"}
+        assert info["captured_in"] == "worked-example-dark.jpg and worked-example-light.jpg"
 
 
 def test_readme_headings_and_navigation_are_accessible() -> None:

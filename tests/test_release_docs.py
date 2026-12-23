@@ -10,6 +10,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)\)")
 DEMO_URL = "https://github.com/komaksym/xplico/releases/latest/download/xplico-demo-12s.mp4"
+RAW = "https://raw.githubusercontent.com/komaksym/xplico/main/"
+BLOB = "https://github.com/komaksym/xplico/blob/main/"
+
+
+def _normalized(text: str) -> str:
+    return " ".join(text.replace("\\\n", " ").split())
 
 
 def _section(text: str, heading: str) -> str:
@@ -18,20 +24,22 @@ def _section(text: str, heading: str) -> str:
     return text[start:] if end == -1 else text[start:end]
 
 
-def test_readme_links_are_absolute_and_repo_targets_exist() -> None:
+def test_readme_links_are_safe_and_repo_targets_exist() -> None:
     text = (ROOT / "README.md").read_text()
     targets = LINK.findall(text)
     assert targets, "README must contain links and images"
-    prefixes = (
-        "https://github.com/komaksym/xplico/blob/main/",
-        "https://raw.githubusercontent.com/komaksym/xplico/main/",
-    )
     for target in targets:
-        assert target.startswith("https://"), target
-        for prefix in prefixes:
-            if target.startswith(prefix):
-                relative = target.removeprefix(prefix).split("#", 1)[0].split("?", 1)[0]
-                assert (ROOT / relative).is_file(), target
+        if target.startswith("https://"):
+            for prefix in (BLOB, RAW):
+                if target.startswith(prefix):
+                    relative = target.removeprefix(prefix).split("#", 1)[0].split("?", 1)[0]
+                    assert (ROOT / relative).is_file(), target
+            continue
+        assert not target.startswith("http://"), target
+        relative = target.split("#", 1)[0].split("?", 1)[0]
+        assert relative, target
+        assert (ROOT / relative).exists(), target
+    assert "raw.githubusercontent.com" not in text
 
 
 def test_readme_documents_current_product_and_access_paths() -> None:
@@ -52,9 +60,17 @@ def test_readme_documents_current_product_and_access_paths() -> None:
     for stale in ("card.png", "doc.html", "map.html"):
         assert stale not in text, stale
 
-    assert "uv tool install --python 3.12 --with-executables-from playwright" in text
-    assert "playwright install --with-deps chromium" in text
-    assert "xplico skill install claude --dest ~/.claude/skills" in text
+    commands = _normalized(text)
+    assert 'REPO="git+https://github.com/komaksym/xplico"' in commands
+    assert (
+        "uv tool install --python 3.12 --with-executables-from playwright "
+        '"xplico[video] @ $REPO"'
+    ) in commands
+    assert "playwright install chromium" in commands
+    assert "playwright install --with-deps chromium" in commands
+    assert "xplico doctor" in commands
+    assert "xplico explain --source fixture:shop --voice none" in commands
+    assert "xplico skill install claude --dest ~/.claude/skills" in commands
     assert 'xplico skill install codex --dest "$PWD"' in text
     assert "--dest ~/.codex/skills" not in text
     assert "AGENTS.md" in text and "xplico-explain/SKILL.md" in text
@@ -77,11 +93,13 @@ def test_readme_is_timeless_for_pypi_metadata() -> None:
     assert "PyPI" not in text
     assert "0.3.1" not in text
     assert "0.3.2" not in text
-    commands = " ".join(text.replace("\\\n", " ").split())
+    commands = _normalized(text)
+    assert 'REPO="git+https://github.com/komaksym/xplico"' in commands
+    expanded = commands.replace("$REPO", "git+https://github.com/komaksym/xplico")
     assert (
         "uv tool install --python 3.12 --with-executables-from playwright "
         '"xplico[video] @ git+https://github.com/komaksym/xplico"'
-    ) in commands
+    ) in expanded
     assert "pip install xplico" not in text
     assert "uv tool install xplico" not in text
 
@@ -137,16 +155,23 @@ def test_readme_documents_agent_self_setup_and_skill_print_for_any_model() -> No
     text = (ROOT / "README.md").read_text()
     quick_start = _section(text, "## Quick start")
     setup = _section(text, "## Setup")
+    install = _section(text, "## Install")
     access = _section(text, "## Agents, models, and access paths")
 
-    for section in (quick_start, setup):
-        assert "Let your agent set it up" in section
-        assert "Set up Xplico using this README." in section
+    assert "Let your agent set it up" in quick_start
+    assert "Set up Xplico using this README." in quick_start
+    assert "Let your agent set it up" not in setup
+    assert "Set up Xplico using this README." not in setup
 
-    assert "Install `xplico[video]`" in setup
-    assert "playwright install chromium" in setup
-    assert "playwright install --with-deps chromium" in setup
-    assert "xplico doctor" in setup
+    for phrase in (
+        "xplico[video]",
+        "playwright install chromium",
+        "playwright install --with-deps chromium",
+        "xplico doctor",
+        "xplico explain --source fixture:shop",
+    ):
+        assert phrase in install, phrase
+
     assert "xplico skill install claude" in setup
     assert "xplico skill install codex" in setup
     assert "xplico skill print" in setup
@@ -162,16 +187,23 @@ def test_readme_documents_agent_self_setup_and_skill_print_for_any_model() -> No
         assert target in setup, target
     assert "open-weight" in setup
 
-    for section in (setup, access):
-        assert "tested for this MVP" in section
-        assert "untested for this MVP" in section
-        assert "DeepSeek" in section and "local models" in section
-        assert "DeepSeek V4.1 Flash" in section
-        assert "tool-use" in section and "JSON" in section
-        assert "stronger" in section.lower()
-        tested_line = next(line for line in section.splitlines() if "DeepSeek V4.1 Flash" in line)
-        assert "end-to-end tested for this MVP" in tested_line
-        assert "Gemini" in section and "untested for this MVP" in section
+    assert "end-to-end tested for this MVP" not in setup
+    assert "untested for this MVP" not in setup
+    assert "end-to-end tested for this MVP" not in quick_start
+    assert "untested for this MVP" not in quick_start
+
+    for phrase in (
+        "tested for this MVP",
+        "untested for this MVP",
+        "DeepSeek V4.1 Flash",
+        "tool-use",
+        "JSON",
+    ):
+        assert phrase in access, phrase
+    assert "stronger" in access.lower()
+    tested_line = next(line for line in access.splitlines() if "DeepSeek V4.1 Flash" in line)
+    assert "end-to-end tested for this MVP" in tested_line
+    assert "Gemini" in access and "untested for this MVP" in access
 
 
 def test_readme_access_table_separates_agents_from_models() -> None:

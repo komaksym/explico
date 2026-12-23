@@ -1,44 +1,37 @@
-Create one local paper-cutout workflow infographic for the Xplico README.
+Create one local editorial workflow diagram for the Xplico README in dark and light variants.
 
 ## Image Specifications
 
 - Type: Infographic
-- Layout: bento-grid (three torn-paper panels in workflow order)
-- Style: craft-handmade (paper-cutout)
+- Layout: bento-grid (three editorial panels in workflow order over an audit strip)
+- Style: editorial-dark-light (matches xplico-hero-dark.png and xplico-hero-light.png)
 - Aspect Ratio: 16:9 (1920 x 1080)
 - Language: English
-- Renderer: local agent-drawn HTML rendered offline to JPEG (quality 90)
+- Renderer: local agent-drawn HTML rendered offline to JPEG with Playwright color_scheme dark and light
 
-## Color Palette (craft-handmade)
+## Color Palette (editorial)
 
-- Primary: Warm pastels, soft saturated colors, craft paper tones
-- Background: Light cream (#FFF8F0), textured paper (#F5F0E6)
-- Accents: Bold highlights, construction paper colors
+- Dark canvas: #0D1117, elevated cards: #161B22, hairline borders: #30363D, crisp ink: #E6EDF3
+- Light canvas: #FFFFFF and #F6F8FB, borders: #D0D7DE, ink: #1F2328
+- Accents: blue #818CF8 / #4F46E5, teal #2DD4BF / #0D9488, amber #F5B942 / #C2410C, green #3FB950 / #1A7F37
 
-Visual-first tokens: teal #B8E0D2, peach #FAD6C0, butter #FBE8A6, navy #1E293B / #17324D, coral #E98167, cream #FFF8F0 and #FFFDF7.
-
-## On-image text (23 words):
+## On-image text (20 words):
 
 - Title: How Xplico works
 - Panel 1 label: Capture
 - Panel 1 item: Pull request
-- Panel 1 item: Changed symbols
 - Panel 2 label: Write storyboard
-- Panel 2 item: Agent cites lines
+- Panel 2 item: Cited lines
 - Panel 2 item: Checked claims
 - Panel 3 label: Check and render
 - Panel 3 item: Video
 - Panel 3 item: Page
 - Panel 3 item: Infographic
-- Panel 3 item: Independent audit
+- Audit label: Independent audit
 
 ## Layout & Visual Elements
 
-- Cream textured canvas with a navy rounded border, torn deckle edges everywhere, soft layered drop shadows, and small four-point sparkles.
-- Top torn cream banner with the navy heavy sans title.
-- Three bento panels left to right, slightly rotated: teal for Capture, peach for Write storyboard, butter for Check and render.
-- Panel 1 art: stacked paper pull-request sheets with a branch graph and a large paper-cut magnifier, plus a coral paper tag.
-- Panel 2 art: a friendly paper-cut robot agent with a pencil filling a checked storyboard sheet with teal, peach, and butter rows.
-- Panel 3 art: a teal check shield next to three fanned output cards for video, page, and infographic, with a dashed audit stamp.
-- Two hand-cut coral arrows link the panels in order.
-- Each panel has a small paper-cut checklist icon beside every item. Navy bold sans labels stay large for mobile legibility and have strong contrast on every pastel panel.
+- One HTML source with prefers-color-scheme light and dark variables, rendered headlessly to both variants.
+- Light canvas #FFFFFF with #F6F8FB panels, #D0D7DE hairline borders, and #1F2328 ink; dark canvas #0D1117 with #161B22 panels, #30363D hairline borders, and #E6EDF3 ink.
+- Heavy sans title above three rounded bento panels with blue, teal, and amber top rules and sparse geometric line art. No mascot, no paper texture.
+- Large bold labels and items sized for 390px mobile width, plus one full-width audit strip with a green shield icon.

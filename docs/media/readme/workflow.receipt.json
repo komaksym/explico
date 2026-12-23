@@ -1,0 +1,24 @@
+{
+  "skill": "baoyu-infographic",
+  "style": "editorial-dark-light",
+  "layout": "bento-grid",
+  "aspect_ratio": "16:9",
+  "backend": "agent-drawn-html-jpeg (headless Chrome)",
+  "source": "docs/media/readme/workflow.html",
+  "renderer": "headless Chrome via Playwright (offline HTML to JPEG, color_scheme light and dark)",
+  "prompt_path": "prompts/readme-workflow.md",
+  "prompt_sha256": "a7e7eb15e887076eebc53bc8736756af52e9d18246d1d9edec2f8842324d2d6e",
+  "image_paths": {
+    "dark": "docs/media/readme/workflow-dark.jpg",
+    "light": "docs/media/readme/workflow-light.jpg"
+  },
+  "image_sha256": {
+    "dark": "2c748493f84ed830630e9c8de3e3dc6f88c296b029bac55740a40c4023146a60",
+    "light": "2ea1e4de238bf11c42a72ddd3f13038c8531e2bb4bf90da141be88f2b267c6dc"
+  },
+  "word_count": 20,
+  "purpose": "Explain the Xplico workflow: capture a pull request, write a cited storyboard, check and render local files, then run an independent audit.",
+  "visual_note": "Viewed the final 1920x1080 dark and light JPEGs: dark canvas #0D1117 with #161B22 panels and light canvas #FFFFFF with #F6F8FB panels, each titled 'How Xplico works' with three panels 'Capture', 'Write storyboard', and 'Check and render', items 'Pull request', 'Cited lines', 'Checked claims', 'Video', 'Page', and 'Infographic', and a full-width 'Independent audit' strip.",
+  "user_approval": "Implemented the PR #58 visual audit fixes: a single adaptive editorial art direction matching xplico-hero-dark.png and xplico-hero-light.png, native dark and light JPEG pairs, and sparse large typography for 390px mobile legibility.",
+  "created_at": "2026-12-23T22:52:55.854622+00:00"
+}
