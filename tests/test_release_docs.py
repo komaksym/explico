@@ -55,6 +55,24 @@ def test_readme_links_are_absolute_and_repo_targets_exist() -> None:
         assert local is not None and local.is_file(), target
 
 
+def test_require_https_target_rejects_malformed_hostnames() -> None:
+    require_https_target("https://github.com/komaksym/xplico")
+    require_https_target("https://example.com:443/path")
+    for target in (
+        "https://",
+        "https:///path",
+        "https://?query",
+        "https://:443/path",
+        "https://user@/path",
+        "https://foo bar/baz",
+        "https://foo\tbar/baz",
+        "https://example.com:bad/path",
+        "https://[::1",
+    ):
+        with pytest.raises(UnsafeLink):
+            require_https_target(target)
+
+
 def test_repo_target_resolution_rejects_relative_missing_traversal_and_symlink_escape(
     tmp_path: Path,
 ) -> None:

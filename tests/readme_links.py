@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from html.parser import HTMLParser
 from pathlib import Path
-from urllib.parse import unquote
+from urllib.parse import unquote, urlsplit
 
 RAW = "https://raw.githubusercontent.com/komaksym/xplico/main/"
 BLOB = "https://github.com/komaksym/xplico/blob/main/"
@@ -39,7 +39,18 @@ class HTMLTargets(HTMLParser):
 
 
 def require_https_target(target: str) -> None:
-    if not target.startswith("https://"):
+    try:
+        parsed = urlsplit(target)
+        _ = parsed.port
+    except ValueError as error:
+        raise UnsafeLink(f"README link must be absolute HTTPS: {target}") from error
+    hostname = parsed.hostname
+    if (
+        parsed.scheme != "https"
+        or not parsed.netloc
+        or not hostname
+        or any(character.isspace() for character in target + hostname)
+    ):
         raise UnsafeLink(f"README link must be absolute HTTPS: {target}")
 
 
