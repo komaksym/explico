@@ -4,7 +4,15 @@
 [![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://github.com/komaksym/xplico/blob/main/LICENSE)
 
-![One pull request, three ways to review: infographic, video, and interactive HTML page](https://raw.githubusercontent.com/komaksym/xplico/main/docs/images/xplico-review.png)
+<a href="https://github.com/komaksym/xplico/releases/latest/download/xplico-demo-12s.mp4">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/komaksym/xplico/main/docs/images/xplico-hero-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/komaksym/xplico/main/docs/images/xplico-hero-light.png">
+    <img alt="Xplico review bundle for vllm-project/vllm#71659: interactive page, silent captioned video, and one-page infographic" src="https://raw.githubusercontent.com/komaksym/xplico/main/docs/images/xplico-hero-light.png">
+  </picture>
+</a>
+
+*Real Xplico render of [vllm-project/vllm#71659](https://github.com/vllm-project/vllm/pull/71659): interactive page, silent captioned video, and one-page infographic — [download the 12-second demo](https://github.com/komaksym/xplico/releases/latest/download/xplico-demo-12s.mp4).*
 
 Xplico turns a GitHub pull request into three local review aids: a short explainer video, a clickable page that opens the changed code and tests, and a one-page infographic you can share. Your coding agent writes the explanation from the captured diff, and Xplico checks the storyboard's cited lines, exact substrings, symbols, cues, and explicit numeric assertions before rendering.
 
