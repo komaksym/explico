@@ -38,6 +38,30 @@ def _voice_requirements() -> dict[str, Requirement]:
     return {requirement.name.lower(): requirement for requirement in requirements}
 
 
+def _expanded_shell_blocks(text: str) -> list[str]:
+    blocks: list[str] = []
+    for block in re.findall(r"```sh\n(.*?)```", text, re.DOTALL):
+        variables: dict[str, str] = {}
+        lines: list[str] = []
+        for line in block.replace("\\\n", " ").splitlines():
+            assignment = re.fullmatch(r'([A-Z][A-Z0-9_]*)="([^"]*)"', line.strip())
+            if assignment:
+                name, value = assignment.groups()
+                for key in sorted(variables, key=len, reverse=True):
+                    value = value.replace(f"${{{key}}}", variables[key]).replace(
+                        f"${key}", variables[key]
+                    )
+                variables[name] = value
+                continue
+            for key in sorted(variables, key=len, reverse=True):
+                line = line.replace(f"${{{key}}}", variables[key]).replace(
+                    f"${key}", variables[key]
+                )
+            lines.append(line)
+        blocks.append(" ".join(" ".join(lines).split()))
+    return blocks
+
+
 PYTHON_312 = {"python_version": "3.12", "python_full_version": "3.12.0"}
 
 
@@ -130,17 +154,27 @@ def test_pip_free_model_install_command_matches_voice_model_url() -> None:
     assert "uv sync --extra video --extra voice --group voice-model" in KOKORO_INSTALL_HINT
     assert "spacy download" not in KOKORO_INSTALL_HINT
 
-    for path in (
-        ROOT / "README.md",
-        ROOT / "docs/architecture.md",
-        ROOT / ".agents/skills/verify/SKILL.md",
-    ):
+    architecture_path = ROOT / "docs/architecture.md"
+    verify_skill_path = ROOT / ".agents/skills/verify/SKILL.md"
+    for path in (architecture_path, verify_skill_path):
         text = path.read_text()
         assert "uv pip install --python" in text, path
         assert f"en-core-web-sm @ {KOKORO_MODEL_URL}" in text, path
         assert "spacy download" not in text, path
 
-    architecture = (ROOT / "docs/architecture.md").read_text()
+    readme = (ROOT / "README.md").read_text()
+    assert "uv pip install --python" in readme
+    assert "spacy download" not in readme
+    readme_commands = _expanded_shell_blocks(readme)
+    expected_model = f'"en-core-web-sm @ {KOKORO_MODEL_URL}"'
+    assert any(
+        "uv pip install --python" in command
+        and "$(uv tool dir)/xplico/bin/python" in command
+        and expected_model in command
+        for command in readme_commands
+    ), "README must keep the wrapped pinned spaCy model install command"
+
+    architecture = architecture_path.read_text()
     tool_blocks = [
         block
         for block in re.findall(r"```sh\n(.*?)```", architecture, re.DOTALL)
