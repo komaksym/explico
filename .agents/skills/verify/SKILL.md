@@ -27,7 +27,7 @@ fi
 .venv/bin/python -m xplico.cli --version
 ```
 
-Require help output listing `--version`, `explain`, `board`, `skill`, `doctor`, `listen`, and `audit`; `skill --help` lists `print` and `install`. `xplico --version` exits 0 and prints `xplico <project.version>` from `pyproject.toml` (currently `xplico 0.3.1`). Xplico exits after each command; no server requires teardown.
+Require help output listing `--version`, `explain`, `board`, `skill`, `doctor`, `listen`, and `audit`; `skill --help` lists `print` and `install`. `xplico --version` exits 0 and prints `xplico <xplico.__version__>` (currently `xplico 0.3.1`). Xplico exits after each command; no server requires teardown.
 
 ## Doctor
 

@@ -34,7 +34,7 @@ Use `--infographic local` only when the board qualifies:
 
 - It needs `--board` and no other PNG. A board render with `--voice` other than `none` and no `--infographic` defaults to local; supply repeatable `--infographic <PNG>` paths to gate pre-rendered PNGs instead.
 - Every source scene reached by the review needs a `review_question` about observable behavior: ends with `?`, at least three words, no `Verify`/`Trace`/`Inspect` lead, with source and matching test citations. System View scenes without one fail local generation.
-- Local generation also requires the gated duration to be at most 120 seconds and `tesseract ok` in doctor; check `run.json` infographic verdict `pass` and `infographic/check.json` afterwards. Require `verdict: "pass"` with empty `failed_modes` for every candidate; a `tool` verdict on a nested absolute or local candidate means Tesseract path handling regressed.
+- Local generation also requires the gated duration to be at most 120 seconds and `tesseract ok` in doctor; check `run.json` infographic verdict `pass` and `infographic/check.json` afterwards. Require `verdict: "pass"` with empty `failed_modes` for every candidate. A `tool` verdict can come from any unavailable or failing OCR/filter subprocess, not only nested path handling; inspect `failed_modes` and the error output to diagnose it.
 
 ## Verify the slug output
 
