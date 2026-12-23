@@ -161,7 +161,7 @@ def test_readme_documents_agent_self_setup_and_skill_print_for_any_model() -> No
         assert "tool-use" in section and "JSON" in section
         assert "stronger" in section.lower()
         tested_line = next(line for line in section.splitlines() if "DeepSeek V4.1 Flash" in line)
-        assert "tested for this MVP" in tested_line
+        assert "end-to-end tested for this MVP" in tested_line
         assert "Gemini" in section and "untested for this MVP" in section
 
 
@@ -174,7 +174,7 @@ def test_readme_access_table_separates_agents_from_models() -> None:
     assert "Codex CLI" in agent_row and "Claude Code" in agent_row
     assert "DeepSeek" not in agent_row
     assert "DeepSeek V4.1 Flash" in model_row
-    assert "tested for this MVP" in model_row
+    assert "end-to-end tested for this MVP" in model_row
     assert "OpenCode" in model_row or "coding agent" in model_row
 
 
