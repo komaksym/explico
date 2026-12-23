@@ -62,7 +62,7 @@ Point your coding agent at this repo or `README.md` and say: "Set up Xplico usin
 
 3. For any other agent or model, including Gemini, OpenCode / DeepSeek, Cursor, and local models, run `xplico skill print` to read the exact workflow instructions. Save that output into the agent's own rules or skills folder if it needs a persistent copy. No folder hunting is needed.
 
-**MVP model notes:** Codex (ChatGPT paid plans) and Claude Code are tested for this MVP. Gemini, open-weight models like DeepSeek, and local models can run the exact same CLI and `xplico skill print` workflow, but they are untested for this MVP. Stronger tool-use and JSON models work best.
+**MVP model notes:** Codex (ChatGPT paid plans), Claude Code, and DeepSeek V4.1 Flash (open-weight, via `xplico skill print`) are end-to-end tested for this MVP. Gemini, Cursor, and local models can run the exact same CLI and `xplico skill print` workflow, but they are untested for this MVP. Stronger tool-use and JSON models work best.
 
 ### Install Xplico
 
@@ -184,7 +184,7 @@ Xplico is a local CLI with no account system, sign-in, model API key, or provide
 | Part | Role | Account and billing |
 | --- | --- | --- |
 | Xplico CLI (`xplico`) | Captures the pull request, checks `board.json`, and renders local files. It selects no model and makes no LLM calls. | No account, subscription, or model API key. Optional `GITHUB_TOKEN` is only for GitHub access. |
-| Coding agent CLI or app | Reads `map.json` and the diff, then writes `board.json` using the installed or printed `xplico-explain` instructions. Codex CLI and Claude Code are tested for this MVP; other agents and models use `xplico skill print`. | Separate provider account and plan or API billing, configured in the coding agent. |
+| Coding agent CLI or app | Reads `map.json` and the diff, then writes `board.json` using the installed or printed `xplico-explain` instructions. Codex CLI, Claude Code, and DeepSeek V4.1 Flash are end-to-end tested for this MVP; other agents and models use `xplico skill print`. | Separate provider account and plan or API billing, configured in the coding agent. |
 | Model | The model selected inside that coding agent. | Xplico does not configure, proxy, or bill models. |
 | Chat-app accounts | A ChatGPT or claude.ai chat-app account is not coding-agent CLI access. | Check the provider's official plan and authentication docs for CLI eligibility. |
 
@@ -192,7 +192,7 @@ Xplico is a local CLI with no account system, sign-in, model API key, or provide
 
 **Claude Code.** Install and authenticate with [Anthropic's official setup guide](https://code.claude.com/docs/en/setup) and [authentication docs](https://code.claude.com/docs/en/authentication). Claude Code requires Claude Pro, Max, Ultra, Team, or Enterprise, a Claude Console account, or a supported cloud provider such as Amazon Bedrock, Google Cloud's Agent Platform, or Microsoft Foundry. The free claude.ai plan does not include Claude Code. Subscription and Console/API billing are separate.
 
-**MVP model notes.** Codex (ChatGPT paid plans) and Claude Code are tested for this MVP. Only `claude` and `codex` are `xplico skill install` targets, and there is no `xplico skill install gemini` command. Gemini, open-weight models like DeepSeek, Cursor, Antigravity CLI, and local models can run the exact same CLI and `xplico skill print` workflow, but they are untested for this MVP. Stronger tool-use and JSON models work best.
+**MVP model notes.** Codex (ChatGPT paid plans), Claude Code, and DeepSeek V4.1 Flash (open-weight, via `xplico skill print`) are end-to-end tested for this MVP. Only `claude` and `codex` are `xplico skill install` targets, and there is no `xplico skill install gemini` command. Gemini, Cursor, Antigravity CLI, and local models can run the exact same CLI and `xplico skill print` workflow, but they are untested for this MVP. Stronger tool-use and JSON models work best.
 
 ## Optional narration
 

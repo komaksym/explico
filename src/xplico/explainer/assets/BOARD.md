@@ -38,12 +38,12 @@ Every factual scene must bind back to `map.json`:
 - Line ref: `"path/to/file.py:42"` (head line) or `"path/to/file.py:-18"` (removed base line).
 - Symbol ID: `"path/to/file.py::qualname"` from `map.json`.
 - Edge pair: `["source_id", "target_id"]` from `map.json` `edges`.
-- On `groups`, `bars`, `stats`, and `list`, attach `"cite": [{"line": "path:42", "why": "..."}]` (or `"cite": "path:42"` on `list` items). On `page.html`, each cited element opens the exact diff hunk drawer and GitHub `#L` link.
+- On `groups`, `bars`, `stats`, and `list`, attach `"cite": [{"line": "path:42", "match": "exact text on that line"}]` (or `"cite": "path:42"` on `list` items). Both `"line"` and `"match"` are required strings; `"match"` must be an exact substring from that diff line. On `page.html`, each cited element opens the exact diff hunk drawer and GitHub `#L` link.
 
 ## Scene types
 
 ### `title`
-Opening beat. Fields: `kicker` (repo/PR label), `title` (one-line result), `sub` (optional scope), `say`, `cues` (`[{"at": [0, 0.0], "do": "show"}]`).
+Opening beat. Fields: `kicker` (repo/PR label), `title` (one-line result), `sub` (optional scope), `say`. Omit `cues` (or use `[]`); `title` does not accept `show`, and its only allowed cue verb is `claim` (for example `[{"at": [0, 0.0], "do": "claim", "claim": 1}]`).
 
 ### `groups` (System View primary visual)
 Shows components, data flow, and before/after state transitions as labeled boxes in 1 to 3 groups.

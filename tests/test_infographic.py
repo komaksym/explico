@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import struct
 import subprocess
+import tempfile
 import types
 import zlib
 from pathlib import Path
@@ -809,6 +810,40 @@ def test_read_modes_reports_modes_that_fail_to_read(
 
     assert reads == ()
     assert failed == [gate._mode_name(psm, dpi) for psm, dpi in gate.READS]
+
+
+def test_read_mode_invokes_tesseract_with_relative_filename_and_parent_cwd(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    nested = tmp_path / "deep" / "nested" / "dir"
+    nested.mkdir(parents=True)
+    png = blank_png(nested / "infographic.png")
+    seen: dict[str, Any] = {}
+
+    def fake_run(cmd: list[str], **kwargs: Any) -> Any:
+        seen["cmd"] = cmd
+        seen["cwd"] = kwargs.get("cwd")
+        return types.SimpleNamespace(returncode=0, stdout="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    words = gate._read_mode(png, "3", "150")
+
+    assert words == ()
+    assert seen["cmd"][:3] == ["tesseract", "infographic.png", "stdout"]
+    assert "/" not in seen["cmd"][1] and "\\" not in seen["cmd"][1]
+    assert seen["cwd"] == png.resolve().parent
+
+
+@pytest.mark.skipif(not gate.tesseract_version(), reason="Tesseract is unavailable")
+def test_read_mode_real_tesseract_nested_absolute_path() -> None:
+    base = "/tmp" if Path("/tmp").is_dir() else None
+    with tempfile.TemporaryDirectory(prefix="xplico-nested-", dir=base) as root:
+        nested = Path(root) / "nested" / "dir"
+        nested.mkdir(parents=True)
+        png = blank_png(nested / "test.png")
+        words = gate._read_mode(png, "3", "")
+        assert words is not None
 
 
 def test_cached_tesseract_version_probes_once(monkeypatch: pytest.MonkeyPatch) -> None:

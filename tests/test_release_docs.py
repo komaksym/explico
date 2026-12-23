@@ -157,8 +157,12 @@ def test_readme_documents_agent_self_setup_and_skill_print_for_any_model() -> No
         assert "tested for this MVP" in section
         assert "untested for this MVP" in section
         assert "DeepSeek" in section and "local models" in section
+        assert "DeepSeek V4.1 Flash" in section
         assert "tool-use" in section and "JSON" in section
         assert "stronger" in section.lower()
+        tested_line = next(line for line in section.splitlines() if "DeepSeek V4.1 Flash" in line)
+        assert "tested for this MVP" in tested_line
+        assert "Gemini" in section and "untested for this MVP" in section
 
 
 def test_architecture_lists_current_commands_and_access_requirements() -> None:
