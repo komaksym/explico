@@ -66,10 +66,11 @@ def test_release_version_is_consistent_across_package_and_support_docs() -> None
         in changelog
     )
     release = changelog.split(f"## [{EXPECTED_VERSION}]", 1)[1].split("\n## ", 1)[0]
-    for pull_request in ("#52", "#53", "#54", "#55", "#56"):
-        assert pull_request in release, pull_request
+    references = set(re.findall(r"(?<!\w)#\d+\b", release))
+    assert {"#52", "#53", "#54", "#55", "#56"} <= references
     assert "## [0.3.1] - 2026-12-21" in changelog
-    assert "Renamed the package and CLI from `explico` to `xplico` (`#50`)." in changelog
+    previous = changelog.split("## [0.3.1] - 2026-12-21", 1)[1].split("\n## ", 1)[0]
+    assert "Renamed the package and CLI from `explico` to `xplico` (`#50`)." in previous
     assert "[0.3.1]: https://github.com/komaksym/xplico/releases/tag/v0.3.1" in changelog
     assert "## [0.2.0] - 2026-12-11" in changelog
     assert "## [0.1.0] - 2026-12-09" in changelog
