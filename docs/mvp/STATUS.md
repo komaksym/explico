@@ -1,12 +1,12 @@
 # Xplico product and repository status
 
-Updated 2026-12-21. This file is the current status entry point. Historical plans, logs, evaluations, and scoreboards retain the dates and results in their own files.
+Updated 2026-12-23. This file is the current status entry point. Historical plans, logs, evaluations, and scoreboards retain the dates and results in their own files.
 
 ## Repository and distribution
 
 - **Public repository:** [komaksym/xplico](https://github.com/komaksym/xplico), with `main` as the default branch. The project is MIT licensed in [LICENSE](../../LICENSE) and `pyproject.toml`.
-- **PyPI:** No `xplico` release exists as of 2026-12-21. Both `https://pypi.org/pypi/xplico/json` and `https://pypi.org/simple/xplico/` return 404, so no published project or PyPI owner can be verified. `README.md` keeps the GitHub install path. See [PUBLISH.md](../launch/PUBLISH.md) before any upload.
-- **Package metadata:** Version `0.3.1` (alpha) supports Python 3.12 (`>=3.12,<3.13`). README is the PyPI description, with absolute links and image URLs so it renders on both GitHub and PyPI.
+- **PyPI:** The public index lists an unverified `xplico` 0.1.0 distribution, not the current package version. Ownership cannot be verified from the index alone. `README.md` keeps the GitHub install path. See [PUBLISH.md](../launch/PUBLISH.md) before any upload.
+- **Package metadata:** Version `0.3.2` (alpha) supports Python 3.12 (`>=3.12,<3.13`). README is the PyPI description, with absolute links and image URLs so it renders on both GitHub and PyPI.
 - **CI:** [`.github/workflows/pr.yml`](../../.github/workflows/pr.yml) runs the shared `checks` job, the isolated release verification in `ci`, and the `app-states` browser suite. The `gate` job requires all three.
 
 ## Implemented product

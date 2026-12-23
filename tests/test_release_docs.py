@@ -9,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 LINK = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)\)")
+DEMO_URL = "https://github.com/komaksym/xplico/releases/latest/download/xplico-demo-12s.mp4"
 
 
 def _section(text: str, heading: str) -> str:
@@ -65,10 +66,17 @@ def test_readme_documents_current_product_and_access_paths() -> None:
     assert "uv tool install xplico" not in text
 
 
+def test_readme_keeps_demo_available_from_latest_release() -> None:
+    text = (ROOT / "README.md").read_text()
+    assert text.count(DEMO_URL) == 2
+    assert "releases/download/v0.3.1/xplico-demo-12s.mp4" not in text
+
+
 def test_readme_is_timeless_for_pypi_metadata() -> None:
     text = (ROOT / "README.md").read_text()
     assert "PyPI" not in text
     assert "0.3.1" not in text
+    assert "0.3.2" not in text
     commands = " ".join(text.replace("\\\n", " ").split())
     assert (
         "uv tool install --python 3.12 --with-executables-from playwright "
@@ -85,6 +93,7 @@ def test_readme_status_claims_only_verified_platforms() -> None:
     assert "Verified on macOS with Python 3.12" in status
     assert "Ubuntu" not in status
     assert "0.3.1" not in status
+    assert "0.3.2" not in status
 
 
 def test_readme_states_agent_access_requirements_prominently() -> None:
@@ -318,12 +327,27 @@ def test_templates_and_status_docs_match_current_cli() -> None:
 
     status = (ROOT / "docs/mvp/STATUS.md").read_text()
     assert "MIT licensed" in status
-    assert "No `xplico` release exists" in status
+    assert "lists an unverified `xplico` 0.1.0 distribution" in status
+    assert "No `xplico` release exists" not in status
+    assert "Version `0.3.2`" in status
+    assert "Updated 2026-12-23." in status
     assert "../../eval/" not in status
     assert "../../../eval/" not in status
     assert "DeepSeek V4.1 Flash" in status
     assert "end-to-end tested for this MVP" in status
     assert "including DeepSeek, are untested" not in status
+
+    publish = (ROOT / "docs/launch/PUBLISH.md").read_text()
+    assert "lists an unverified `xplico` 0.1.0 distribution" in publish
+    assert "returned 404" not in publish
+    assert "Do not recommend `pip install xplico`" in publish
+    assert "keep the GitHub install in `README.md`" in publish
+
+
+def test_verify_skill_reports_current_package_version() -> None:
+    text = (ROOT / ".agents/skills/verify/SKILL.md").read_text()
+    assert "(currently `xplico 0.3.2`)" in text
+    assert "(currently `xplico 0.3.1`)" not in text
 
 
 def test_pr_template_uses_explicit_playwright_cache_for_visual_summary() -> None:

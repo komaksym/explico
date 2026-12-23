@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-23
+
+### Changed
+
+- Added light-mode and dark-mode README hero images and linked the 12-second demo video hosted on the latest GitHub release (`#52`, `#54`, `#56`).
+- Synced the verification skill and feature recipes with the current Xplico CLI, covering version output, board citations, OCR paths, optional narration, and review checks (`#55`).
+- Replaced the stale no-package-on-PyPI claim with timeless ownership guidance for the unverified public `0.1.0` distribution; installation remains GitHub-only.
+- Prepared local package metadata and support docs for version `0.3.2`; PyPI publication remains pending.
+
+### Fixed
+
+- Aligned `BOARD.md` with `xplico board check`, rejected malformed or missing `cite.match` entries with structured receipts errors, documented `claim` as the only title cue verb, and ran Tesseract from the evidence image directory (`#53`).
+- Documented DeepSeek V4.1 Flash as end-to-end tested for this MVP through `xplico skill print`, while keeping untested agents and models marked unverified (`#53`).
+
 ## [0.3.1] - 2026-12-21
 
 ### Changed
@@ -55,7 +69,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Kokoro TTS availability check and pipeline reuse (`#8`).
 
-[Unreleased]: https://github.com/komaksym/xplico/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/komaksym/xplico/compare/v0.3.2...HEAD
+[0.3.2]: https://github.com/komaksym/xplico/releases/tag/v0.3.2
 [0.3.1]: https://github.com/komaksym/xplico/releases/tag/v0.3.1
 [0.2.0]: https://github.com/komaksym/xplico/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/komaksym/xplico/releases/tag/v0.1.0
