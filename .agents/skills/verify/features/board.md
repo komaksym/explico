@@ -21,7 +21,7 @@ xplico board preview --map "$MAP" "$BOARD" --look stripe-editorial --out "$PREVI
 
 Confirm outputs:
 
-- `xplico board guide` — prints `BOARD.md` text (includes `review_question` and `120 seconds`).
+- `xplico board guide` — prints the System View preamble and `BOARD.md` text (includes per-scene and top-level `review_question`, `120 seconds`, valid title cue `claim`, and required `cite` objects with both `line` and exact `match`).
 - `xplico board show --map "$MAP"` — lists numbered hunks for the swarm-116 map.
 - `xplico board find --map "$MAP" Compose` — returns matching hunk lines.
 - `xplico board units --map "$MAP"` — lists changed units for `reading`.
@@ -31,6 +31,7 @@ Confirm outputs:
 
 ## Gotchas
 
+- `xplico board check` rejects malformed `cite` entries and missing, blank, or ellipses-only `match` values (`…`, `...`) with exit 2 and `receipts failed:` naming the scene and `cite[index]`. Every grouped citation needs both `line` and `match`; `match` must be exact text from that diff line, not `why`.
 - Preview can exit 0 and still print `warning: ...` layout warnings after the stills line. Exit 0 is not a clean preview: inspect every warning and the stills under the nested `keys/` folder.
 - Keep the two durations separate: `xplico board check` prints a silent board estimate (for this board, about `87.7 s silent (voice none); guide target is 45-75 s`). Strict provenance is a separate gate on the actual `video.mp4`: 30–120s (30.0–120.0s) under `scripts/verify_explainer_provenance.py --strict`. A board estimate inside the guide target does not prove the strict duration.
 - Preview stills use `--look stripe-editorial` (the default). Explicit `--look sorting` and `--look dark` remain available when comparability requires them.
