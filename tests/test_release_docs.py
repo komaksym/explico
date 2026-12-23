@@ -157,8 +157,25 @@ def test_readme_documents_agent_self_setup_and_skill_print_for_any_model() -> No
         assert "tested for this MVP" in section
         assert "untested for this MVP" in section
         assert "DeepSeek" in section and "local models" in section
+        assert "DeepSeek V4.1 Flash" in section
         assert "tool-use" in section and "JSON" in section
         assert "stronger" in section.lower()
+        tested_line = next(line for line in section.splitlines() if "DeepSeek V4.1 Flash" in line)
+        assert "end-to-end tested for this MVP" in tested_line
+        assert "Gemini" in section and "untested for this MVP" in section
+
+
+def test_readme_access_table_separates_agents_from_models() -> None:
+    text = (ROOT / "README.md").read_text()
+    access = _section(text, "## Agents, models, and access paths")
+    rows = [line for line in access.splitlines() if line.startswith("| ")]
+    agent_row = next(row for row in rows if row.startswith("| Coding agent CLI or app |"))
+    model_row = next(row for row in rows if row.startswith("| Model |"))
+    assert "Codex CLI" in agent_row and "Claude Code" in agent_row
+    assert "DeepSeek" not in agent_row
+    assert "DeepSeek V4.1 Flash" in model_row
+    assert "end-to-end tested for this MVP" in model_row
+    assert "OpenCode" in model_row or "coding agent" in model_row
 
 
 def test_architecture_lists_current_commands_and_access_requirements() -> None:
@@ -179,6 +196,9 @@ def test_architecture_lists_current_commands_and_access_requirements() -> None:
     assert "Plus, Pro, Business, Enterprise, and Edu" in text
     assert "free claude.ai plan does not include Claude Code" in text
     assert "Gemini CLI" in text and "DeepSeek" in text and "untested" in text
+    assert "DeepSeek V4.1 Flash" in text
+    assert "end-to-end tested for this MVP" in text
+    assert "including DeepSeek, are untested" not in text
 
 
 def test_readme_optional_voice_upgrade_keeps_playwright_before_spacy() -> None:
@@ -301,6 +321,9 @@ def test_templates_and_status_docs_match_current_cli() -> None:
     assert "No `xplico` release exists" in status
     assert "../../eval/" not in status
     assert "../../../eval/" not in status
+    assert "DeepSeek V4.1 Flash" in status
+    assert "end-to-end tested for this MVP" in status
+    assert "including DeepSeek, are untested" not in status
 
 
 def test_pr_template_uses_explicit_playwright_cache_for_visual_summary() -> None:

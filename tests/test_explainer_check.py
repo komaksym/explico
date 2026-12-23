@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,8 @@ from typing import Any
 import pytest
 
 from xplico.cli import main
-from xplico.explainer.check import MAX_SECONDS, behavior_file, verify_board
+from xplico.explainer.boards import guide
+from xplico.explainer.check import MAX_SECONDS, VERBS, behavior_file, verify_board
 
 DATA = Path(__file__).resolve().parent / "data" / "explainer"
 
@@ -585,3 +587,106 @@ def test_board_over_the_time_limit_fails() -> None:
     assert f"over the {MAX_SECONDS} s limit" in str(error.value)
     board["scenes"][0]["hold"] = MAX_SECONDS - 10
     verify_board(board, m)
+
+
+@pytest.mark.parametrize(
+    ("bad_cite", "want"),
+    [
+        ([{"line": "src/oracle.py:1", "why": "missing match"}], "match"),
+        ([{"line": "src/oracle.py:1", "match": None}], "match"),
+        ([{"line": "src/oracle.py:1", "match": 404}], "match"),
+        ([{"line": "src/oracle.py:1", "match": "   "}], "match"),
+        ([{"match": "404"}], "line"),
+        (["src/oracle.py:1"], "cite[0]"),
+        ("src/oracle.py:1", "cite must be a list"),
+    ],
+    ids=[
+        "missing-match-with-why",
+        "none-match",
+        "int-match",
+        "blank-match",
+        "missing-line",
+        "non-dict-entry",
+        "non-list-cite",
+    ],
+)
+def test_cite_invalid_shape_or_missing_match_fails_cleanly(bad_cite: Any, want: str) -> None:
+    m, board = tiny()
+    board["scenes"][0]["cite"] = bad_cite
+
+    with pytest.raises(SystemExit) as error:
+        verify_board(board, m)
+
+    message = str(error.value)
+    assert "receipts failed:" in message
+    assert "scene 0:" in message
+    assert want in message
+
+
+@pytest.mark.parametrize("match_text", ["…", "...", "  …  ", " . . . "])
+def test_cite_match_with_only_ellipses_fails_cleanly(match_text: str) -> None:
+    m, board = tiny()
+    board["scenes"][0]["cite"] = [{"line": "src/oracle.py:1", "match": match_text}]
+
+    with pytest.raises(SystemExit) as error:
+        verify_board(board, m)
+
+    message = str(error.value)
+    assert "receipts failed:" in message
+    assert "scene 0:" in message
+    assert "match" in message
+    assert "ellips" in message.lower()
+
+
+def test_board_guide_documents_cite_match_and_valid_title_cues() -> None:
+    board_md = (
+        Path(__file__).resolve().parents[1] / "src" / "xplico" / "explainer" / "assets" / "BOARD.md"
+    ).read_text()
+
+    cite_key = re.search(r'"cite":\s*', board_md)
+    assert cite_key, "BOARD.md must show a JSON cite array example"
+    start = cite_key.end()
+    assert board_md[start : start + 1] == "[", "BOARD.md cite example must start with '['"
+    cite_example, _ = json.JSONDecoder().raw_decode(board_md[start:])
+    assert isinstance(cite_example, list) and cite_example
+    for entry in cite_example:
+        assert isinstance(entry, dict)
+        assert isinstance(entry.get("line"), str) and entry["line"].strip()
+        assert isinstance(entry.get("match"), str) and entry["match"].strip()
+        assert "why" not in entry
+    assert '"match"' in guide()
+
+    title_match = re.search(r"### `title`\n(.*?)(?:\n### |\Z)", board_md, re.DOTALL)
+    assert title_match, "BOARD.md must document the title scene"
+    title_section = title_match.group(1)
+    cue_arrays = [
+        json.loads(snippet)
+        for snippet in re.findall(r"`([^`]+)`", title_section)
+        if snippet.strip().startswith("[")
+    ]
+    assert cue_arrays, "BOARD.md title section must include a parseable cue example"
+    nonempty_arrays = [cues for cues in cue_arrays if cues]
+    assert nonempty_arrays, "BOARD.md title section must show a non-empty cue example"
+    title_verbs = {
+        cue_obj.get("do", "claim" if "claim" in cue_obj else None)
+        for cues in nonempty_arrays
+        for cue_obj in cues
+    }
+    assert title_verbs & VERBS["title"], "BOARD.md must show a valid title cue verb"
+    m, board = tiny()
+    for cues in cue_arrays:
+        assert isinstance(cues, list)
+        for cue_obj in cues:
+            verb = cue_obj.get("do", "claim" if "claim" in cue_obj else None)
+            assert verb in VERBS["title"], f"invalid title cue verb in BOARD.md: {cue_obj!r}"
+        test_board = json.loads(json.dumps(board))
+        test_board["scenes"].insert(
+            0,
+            {
+                "type": "title",
+                "kicker": "Open pull request",
+                "say": ["A missing reference returns an explicit result."],
+                "cues": cues,
+            },
+        )
+        verify_board(test_board, m)

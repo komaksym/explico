@@ -424,7 +424,10 @@ def shown_files(board: dict[str, Any]) -> set[str]:
     for s in board["scenes"]:
         if s["type"] == "diff":
             shown.add(s["file"])
-        refs = [c.get("line") for c in s.get("cite", [])]
+        cites = s.get("cite", [])
+        refs = (
+            [c.get("line") for c in cites if isinstance(c, dict)] if isinstance(cites, list) else []
+        )
         refs += [it.get("cite") for it in s.get("items", []) if isinstance(it, dict)]
         refs += [r.get("line") for r in s.get("rows", []) if isinstance(r, dict)]
         refs += [e.get("line") for e in s.get("edges", []) if isinstance(e, dict)]
@@ -815,6 +818,9 @@ class Checker:
         if match is None:
             return None
         needle = match.strip("…").strip()
+        if not re.sub(r"[\s.…]", "", needle):
+            self.fail(f"{ref}: 'match' {match!r} has no text beyond ellipses")
+            return None
         if needle not in got:
             self.fail(f"{ref}: {needle!r} is not on that line ({got.strip()[:90]!r})")
             return None
@@ -1036,8 +1042,32 @@ def verify_board(
                         f"scene {i}: cue {verb!r} names {e[0]} -> {e[1]}, which is not an edge of this scene"
                     )
 
-        for c in s.get("cite", []):
-            ck.line(c["line"], c["match"])
+        cites = s.get("cite", [])
+        if not isinstance(cites, list):
+            ck.fail(f'scene {i}: cite must be a list of {{"line", "match"}} objects')
+            cites = []
+        for k, c in enumerate(cites):
+            if not isinstance(c, dict):
+                ck.fail(f"scene {i}: cite[{k}] must be an object with 'line' and 'match' strings")
+                continue
+            line_ref = c.get("line")
+            match_text = c.get("match")
+            if not isinstance(line_ref, str) or not line_ref.strip():
+                ck.fail(f"scene {i}: cite[{k}] needs a nonempty 'line' string (path:N or path:-N)")
+                continue
+            if not isinstance(match_text, str) or not match_text.strip():
+                ck.fail(
+                    f"scene {i}: cite[{k}] for {line_ref!r} needs a nonempty 'match' string "
+                    "with exact text from that diff line"
+                )
+                continue
+            if not re.sub(r"[\s.…]", "", match_text):
+                ck.fail(
+                    f"scene {i}: cite[{k}] for {line_ref!r} needs a 'match' with text from "
+                    "that diff line, not only ellipses"
+                )
+                continue
+            ck.line(line_ref, match_text)
 
         if s["type"] == "diff":
             s["rows"] = ck.diff(i, s)
@@ -1101,11 +1131,16 @@ def verify_board(
             bar_facts.update({f"added_{b['id']}": b["value"] for b in s["bars"]}, added_total=total)
 
         if s["type"] == "groups":
-            cited = [
-                ck.head.get((c["line"].rsplit(":", 1)[0], int(c["line"].rsplit(":", 1)[1])))
-                or ck.gone.get((c["line"].rsplit(":", 1)[0], -int(c["line"].rsplit(":", 1)[1])), "")
-                for c in s.get("cite", [])
-            ]
+            cited: list[str] = []
+            for c in cites:
+                if not isinstance(c, dict) or not isinstance(c.get("line"), str):
+                    continue
+                try:
+                    path, line_num = c["line"].rsplit(":", 1)
+                    num = int(line_num)
+                except ValueError:
+                    continue
+                cited.append(ck.head.get((path, num)) or ck.gone.get((path, -num), ""))
             for g in s["groups"]:
                 for it in g["items"] + ([{"text": g["ground"]}] if "ground" in g else []):
                     if "line" in it:
