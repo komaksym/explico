@@ -100,6 +100,48 @@ body.video .emount { width: 1920px; height: 1080px; }
 .list .item code { font-size: 0.86em; color: var(--primary); }
 .list .item .c { font: 20px var(--mono); color: var(--ink-mute); margin-left: auto; white-space: nowrap; }
 .list .more { font: 400 28px var(--sans); color: var(--ink-mute); margin-top: 18px; opacity: 0; }
+/* Short proof lists sit in the optical centre of the safe frame as editorial cards.
+   Long lists fall back to compact rows so every item stays readable on the canvas. */
+@media (min-width: 901px) {
+  .list.featured {
+    left: 280px; top: 96px; width: 1360px; height: 766px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .list.featured .head { margin-bottom: 44px; gap: 28px; }
+  .list.featured .big { font: 600 150px/0.95 var(--sans); letter-spacing: -0.02em; }
+  .list.featured .lbl { font: 300 64px/1.08 var(--sans); letter-spacing: -0.02em; }
+  .list.featured .item {
+    align-items: baseline; gap: 24px; margin: 0 0 14px; padding: 16px 26px;
+    border: 1px solid var(--hairline); border-radius: 16px;
+    background: var(--canvas-soft); font: 400 36px/1.35 var(--sans);
+  }
+  .list.featured .item .ok { font-size: 32px; line-height: 1; }
+  .list.featured .item > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
+  .list.featured .item code { font-size: 0.82em; }
+  .list.featured .item .c { font-size: 22px; line-height: 1.4; }
+  .list.featured .more { margin: 2px 0 0 8px; font: 400 28px/1.4 var(--sans); }
+  .list.featured.dense { left: 240px; width: 1440px; }
+  .list.featured.dense .head { margin-bottom: 28px; }
+  .list.featured.dense .big { font-size: 120px; }
+  .list.featured.dense .lbl { font-size: 50px; }
+  .list.featured.dense .item {
+    margin-bottom: 10px; padding: 12px 22px; border-radius: 12px; font-size: 31px;
+  }
+  .list.featured.dense .item .ok { font-size: 27px; }
+  .list.featured.dense .item .c { font-size: 20px; }
+  .list.featured.dense .more { font-size: 25px; }
+  .list.compact {
+    left: 170px; top: 96px; width: 1580px; height: 766px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .list.compact .head { margin-bottom: 18px; gap: 22px; }
+  .list.compact .big { font-size: 96px; }
+  .list.compact .lbl { font-size: 40px; }
+  .list.compact .item { margin: 5px 0; gap: 18px; font-size: 25px; }
+  .list.compact .item .ok { font-size: 24px; }
+  .list.compact .item .c { font-size: 18px; }
+  .list.compact .more { margin-top: 8px; font-size: 23px; }
+}
 
 .bars { position: absolute; left: 170px; top: 130px; width: 1600px; }
 .bars .head { display: flex; align-items: baseline; gap: 26px; margin-bottom: 40px; }
