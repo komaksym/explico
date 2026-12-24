@@ -155,6 +155,13 @@ def _flask_inputs() -> tuple[dict[str, Any], dict[str, Any]]:
         ],
         [("Python 3.10", "Python 3.11"), ("Python 3.11", "Simplified code")],
     )
+    scene1["groups"][0].update({"id": "before", "tone": "problem"})
+    scene1["groups"][1].update({"id": "after", "tone": "change"})
+    scene1["groups"][2].update({"id": "proof", "tone": "proof"})
+    scene1["cues"] = [
+        {"do": "arrow", "from": "before", "to": "after", "label": "Raise floor", "tone": "change"},
+        {"do": "arrow", "from": "after", "to": "proof", "label": "Drop branches", "tone": "proof"},
+    ]
     scene1["review_question"] = "Does Flask still support Python 3.10?"
     scene1["cite"] = [
         {"line": "pyproject.toml:22", "match": "requires-python"},
@@ -281,9 +288,31 @@ def test_poster_draws_pr_stats_ratio_structure_and_coverage_bar() -> None:
     assert '<span class="num">2</span>' in html
 
 
-def test_flask_poster_keeps_3_11_ocr_readable_and_draws_vertical_relations(tmp_path: Path) -> None:
+def test_flask_poster_renders_before_after_comparison_and_passes_ocr(tmp_path: Path) -> None:
     m, board = _flask_inputs()
     info = review_graphic.brief(m, board, review(board, m))
+    assert info.layout == "binary-comparison"
+    legends = [line.text for line in info.lines if line.role == "legend"]
+    assert legends == ["Before and after"]
+    assert [(r.source, r.target) for r in info.relations] == [("Python 3.10", "Python 3.11")]
+    panels = [line.text for line in info.lines if line.role == "panel"]
+    assert panels == [
+        "Does Flask still support Python 3.10?",
+        "Do tests now expect ExceptionGroup and UTC directly?",
+    ]
+    rows = [line.text for line in info.lines if line.role == "row"]
+    assert rows == ["pyproject.toml:22", "test_appctx.py:247"]
+    text = "\n".join(line.text for line in info.lines)
+    assert "Inspect dependency lockfile" not in text
+    assert "uv.lock" not in text
+    html = review_graphic.render_html(info)
+    assert 'class="structure compare"' in html
+    assert 'class="compare-pair"' in html
+    assert 'class="compare-mark arrow"' in html
+    assert html.count('compare-card"') == 2
+    assert html.count('compare-strip"') == 1
+    assert 'class="connector arrow"' not in html
+    assert "One path through the change" not in html
     png = tmp_path / "flask-poster.png"
     review_graphic.draw(info, png)
     assert png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
@@ -292,4 +321,62 @@ def test_flask_poster_keeps_3_11_ocr_readable_and_draws_vertical_relations(tmp_p
     assert not decision.missing
     assert not decision.invented
     relations = decision.detail.get("relations") or []
-    assert relations and all(relation["drawn"] for relation in relations), relations
+    assert [(relation["from"], relation["to"]) for relation in relations] == [
+        ("Python 3.10", "Python 3.11")
+    ]
+    assert all(relation["drawn"] for relation in relations), relations
+
+
+def test_poster_omits_uncited_risk_filler_and_renders_only_grounded_questions() -> None:
+    files = [
+        _file("src/a.py", "code", 2, 0, 10),
+        _file("uv.lock", "opaque", 10, 0, sensitive="dependency lockfile"),
+        _file("infra/main.tf", "config", 1, 0, sensitive="Docker or infrastructure"),
+    ]
+    m = _map(files)
+    board = {
+        "scenes": [
+            {
+                "type": "groups",
+                "review_question": "Does a change a?",
+                "cite": [{"line": "src/a.py:10", "match": "line 10"}],
+                "groups": [{"id": "left", "title": "Input", "sub": "One", "items": []}],
+            },
+            {
+                "type": "list",
+                "heading": "Checks",
+                "items": [{"text": "x", "cite": "src/a.py:10"}],
+            },
+        ]
+    }
+    info = review_graphic.brief(m, board, review(board, m))
+    panels = [line.text for line in info.lines if line.role == "panel"]
+    rows = [line.text for line in info.lines if line.role == "row"]
+    assert panels == ["Does a change a?"]
+    assert rows == ["a.py:10"]
+    text = "\n".join(line.text for line in info.lines)
+    assert "Inspect dependency lockfile" not in text
+    assert "Inspect Docker or infrastructure" not in text
+    assert "uv.lock" not in text and "main.tf" not in text
+    assert "Does the change match the stated behavior?" not in text
+
+
+def test_cited_scene_without_question_renders_no_generic_prompt() -> None:
+    m = _map([_file("src/a.py", "code", 1, 0, 10)])
+    board = {
+        "scenes": [
+            {
+                "type": "groups",
+                "cite": [{"line": "src/a.py:10", "match": "line 10"}],
+                "groups": [{"id": "g", "title": "Input", "sub": "One", "items": []}],
+            }
+        ]
+    }
+    info = review_graphic.brief(m, board, review(board, m))
+    panels = [line.text for line in info.lines if line.role == "panel"]
+    rows = [line.text for line in info.lines if line.role == "row"]
+    text = "\n".join(line.text for line in info.lines)
+    assert panels == [] and rows == []
+    assert "No changed source lines cited" in text
+    assert "Does the change match the stated behavior?" not in text
+    assert "Inspect " not in text

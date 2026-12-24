@@ -33,6 +33,21 @@ _GLYPHS = (
 )
 
 
+def _comparison(nodes: list[dict[str, Any]]) -> bool:
+    """True when the first two groups are a before/after comparison, not a step chain."""
+
+    if len(nodes) < 2:
+        return False
+
+    def named(group: dict[str, Any], word: str) -> bool:
+        text = f"{group.get('id', '')} {group.get('title', '')}"
+        return re.search(rf"\b{word}\b", text, re.IGNORECASE) is not None
+
+    if named(nodes[0], "before") and named(nodes[1], "after"):
+        return True
+    return nodes[0].get("tone") == "problem" and nodes[1].get("tone") == "change"
+
+
 def _example(board: dict[str, Any]) -> tuple[list[dict[str, Any]], tuple[Relation, ...]]:
     scenes = [s for s in board["scenes"] if s.get("groups")]
     if not scenes:
@@ -59,7 +74,13 @@ def _example(board: dict[str, Any]) -> tuple[list[dict[str, Any]], tuple[Relatio
     if not path:
         return list(groups.values())[:3], ()
     nodes = [groups[key] for key in path]
-    links = tuple(Relation(a["title"], b["title"], "flow") for a, b in pairwise(nodes))
+    links: tuple[Relation, ...]
+    if _comparison(nodes):
+        # A before/after pair is compared across a divider; a trailing proof
+        # strip is not the next sequential step.
+        links = (Relation(nodes[0]["title"], nodes[1]["title"], "flow"),)
+    else:
+        links = tuple(Relation(a["title"], b["title"], "flow") for a, b in pairwise(nodes))
     return nodes, links
 
 
@@ -177,11 +198,9 @@ def _scene_evidence(
     return None
 
 
-def _question(scene: dict[str, Any], index: int, path: str, system_view: bool) -> str:
+def _question(scene: dict[str, Any], index: int, path: str) -> str:
     raw = scene.get("review_question")
-    if not isinstance(raw, str) or not raw.strip():
-        raw = "" if system_view else "Does the change match the stated behavior?"
-    question = raw.strip()
+    question = raw.strip() if isinstance(raw, str) else ""
     if (
         not question.endswith("?")
         or len(question.split()) < 3
@@ -228,10 +247,14 @@ def brief(m: dict[str, Any], board: dict[str, Any], review: Review) -> Infograph
     if stats:
         lines.append(BriefLine("subtitle", stats))
     groups, links = _example(board)
+    comparison = _comparison(groups)
     if groups:
-        lines.append(
-            BriefLine("legend", "One path through the change" if links else "What changes")
+        legend = (
+            "Before and after"
+            if comparison
+            else ("One path through the change" if links else "What changes")
         )
+        lines.append(BriefLine("legend", legend))
         for group in groups:
             lines.append(BriefLine("node", group["title"]))
             detail = group["sub"]
@@ -258,65 +281,21 @@ def brief(m: dict[str, Any], board: dict[str, Any], review: Review) -> Infograph
     if not isinstance(scenes, list):
         scenes = []
     stops = {stop.scene: stop for stop in review.stops}
-    system_view = not any(isinstance(s, dict) and s.get("type") == "diff" for s in scenes)
 
     questions: list[_Prompt] = []
-    question_scenes: set[int] = set()
-    question_paths: set[str] = set()
-    reviewed_cited: set[str] = set()
     for index, scene in enumerate(scenes):
-        if not isinstance(scene, dict):
+        if not isinstance(scene, dict) or "review_question" not in scene:
             continue
         stop = stops.get(index)
-        has_question = "review_question" in scene
-        if has_question:
-            reviewed_cited.update(path for path, _ in _scene_refs(scene))
-            evidence = _scene_evidence(scene, changed, kinds, stop)
-            if evidence is not None:
-                path, line = evidence
-                tests = (
-                    stop.tests
-                    if stop is not None and stop.path == path and stop.line == line
-                    else ()
-                )
-                question = _question(scene, index, path, system_view)
-                questions.append((question, path, line, tests))
-                question_scenes.add(index)
-                question_paths.add(path)
-
-    risks = card.risky(m) or card.risky(m, {"files": m.get("files", [])})
-    uncited = [risk for risk in risks if risk.path not in reviewed_cited]
-    risk_entries: list[_Prompt] = [
-        (f"Inspect {risk.reason}", risk.path, None, ()) for risk in uncited[:1]
-    ]
-    risk_paths = {path for _, path, _, _ in risk_entries}
+        evidence = _scene_evidence(scene, changed, kinds, stop)
+        if evidence is None:
+            continue
+        path, line = evidence
+        tests = stop.tests if stop is not None and stop.path == path and stop.line == line else ()
+        question = _question(scene, index, path)
+        questions.append((question, path, line, tests))
 
     entries: list[_Prompt] = list(questions[:3])
-    if len(entries) < 3:
-        for entry in risk_entries:
-            if len(entries) == 3:
-                break
-            if entry[1] in question_paths:
-                continue
-            entries.append(entry)
-    if len(entries) < 3:
-        for stop in sorted(review.stops, key=lambda s: not s.tests):
-            if len(entries) == 3:
-                break
-            if (
-                stop.scene in question_scenes
-                or stop.path in risk_paths
-                or stop.path in question_paths
-            ):
-                continue
-            scene = (
-                scenes[stop.scene]
-                if 0 <= stop.scene < len(scenes) and isinstance(scenes[stop.scene], dict)
-                else {}
-            )
-            question = _question(scene, stop.scene, stop.path, system_view)
-            entries.append((question, stop.path, stop.line, stop.tests))
-
     for action, evidence_path, evidence_line, evidence_tests in entries:
         lines.extend(
             (
@@ -329,7 +308,8 @@ def brief(m: dict[str, Any], board: dict[str, Any], review: Review) -> Infograph
     if not entries:
         lines.append(BriefLine("chip", "No changed source lines cited"))
     lines.extend((BriefLine("footer", review.coverage), BriefLine("note", DISCLOSURE)))
-    return InfographicBrief(title, tuple(lines), links, mode="review")
+    layout = "binary-comparison" if comparison else "structural-breakdown"
+    return InfographicBrief(title, tuple(lines), links, mode="review", layout=layout)
 
 
 def _evidence(text: str) -> str:
@@ -392,26 +372,56 @@ def render_html(info: InfographicBrief) -> str:
     raw_nodes = [line.text for line in info.lines if line.role == "node"]
     items = labels("item")
     relations = {(r.source, r.target) for r in info.relations}
+    comparison = info.layout == "binary-comparison" and len(nodes) >= 2
+
+    def layer(index: int, name: str, detail: str, extra: str = "") -> str:
+        tone = "tone-blue" if index % 2 == 0 else "tone-violet"
+        style = " literal" if "=" in detail else ""
+        glyph = _GLYPHS[index % len(_GLYPHS)]
+        return (
+            f'<article class="layer {tone}{extra}"><div class="layer-copy">'
+            f'<strong>{name}</strong><p class="detail{style}">{detail}</p></div>'
+            f"{glyph}</article>"
+        )
+
     structure_html = ""
     if nodes:
-        layers: list[str] = []
-        for index, (name, detail) in enumerate(zip(nodes, items, strict=True)):
-            tone = "tone-blue" if index % 2 == 0 else "tone-violet"
-            style = " literal" if "=" in detail else ""
-            glyph = _GLYPHS[index % len(_GLYPHS)]
-            layers.append(
-                f'<article class="layer {tone}"><div class="layer-copy">'
-                f'<strong>{name}</strong><p class="detail{style}">{detail}</p></div>'
-                f"{glyph}</article>"
+        if comparison:
+            linked = (raw_nodes[0], raw_nodes[1]) in relations
+            mark = (
+                '<div class="compare-mark arrow" aria-hidden="true"><i></i></div>'
+                if linked
+                else '<div class="compare-mark" aria-hidden="true"></div>'
             )
-            if index + 1 < len(nodes):
-                arrow = (raw_nodes[index], raw_nodes[index + 1]) in relations
-                layers.append(_connector(arrow))
-        structure_html = (
-            '<section class="structure">'
-            f'<h2 class="legend">{single("legend")}</h2>'
-            f'<div class="stack n{len(nodes)}">' + "".join(layers) + "</div></section>"
-        )
+            pair = (
+                layer(0, nodes[0], items[0], " compare-card")
+                + mark
+                + layer(1, nodes[1], items[1], " compare-card")
+            )
+            strips = "".join(
+                layer(index, name, detail, " compare-strip")
+                for index, (name, detail) in enumerate(
+                    zip(nodes[2:], items[2:], strict=True), start=2
+                )
+            )
+            structure_html = (
+                '<section class="structure compare">'
+                f'<h2 class="legend">{single("legend")}</h2>'
+                f'<div class="compare n{len(nodes)}">'
+                f'<div class="compare-pair">{pair}</div>{strips}</div></section>'
+            )
+        else:
+            layers: list[str] = []
+            for index, (name, detail) in enumerate(zip(nodes, items, strict=True)):
+                layers.append(layer(index, name, detail))
+                if index + 1 < len(nodes):
+                    arrow = (raw_nodes[index], raw_nodes[index + 1]) in relations
+                    layers.append(_connector(arrow))
+            structure_html = (
+                '<section class="structure">'
+                f'<h2 class="legend">{single("legend")}</h2>'
+                f'<div class="stack n{len(nodes)}">' + "".join(layers) + "</div></section>"
+            )
 
     panels = labels("panel")
     rows = [line.text for line in info.lines if line.role == "row"]
@@ -501,6 +511,26 @@ def render_html(info: InfographicBrief) -> str:
             .connector.arrow i:after {{ content:""; position:absolute; left:-7.5px; bottom:-2px;
               border-left:10px solid transparent; border-right:10px solid transparent;
               border-top:14px solid {_S.primary} }}
+            .compare {{ flex:1; min-height:0; display:flex; flex-direction:column; gap:18px }}
+            .compare-pair {{ flex:1.35; min-height:0; display:grid;
+              grid-template-columns:minmax(0, 1fr) 62px minmax(0, 1fr); align-items:stretch }}
+            .compare-mark {{ position:relative; display:flex; align-items:center;
+              justify-content:center }}
+            .compare-mark:not(.arrow):before {{ content:""; width:1px; height:72%;
+              background:{_S.hairline_strong} }}
+            .compare-mark.arrow i {{ position:absolute; left:-8px; right:-8px; top:50%;
+              height:5px; transform:translateY(-50%); background:{_S.primary} }}
+            .compare-mark.arrow i:after {{ content:""; position:absolute; right:0; top:-5px;
+              border-left:12px solid {_S.primary}; border-top:7.5px solid transparent;
+              border-bottom:7.5px solid transparent }}
+            .compare-card {{ flex-direction:column; align-items:flex-start;
+              justify-content:center; gap:10px; padding:26px 28px; min-width:0 }}
+            .compare-card svg {{ display:none }}
+            .compare-card strong {{ height:auto; font:600 36px/1.12 var(--sans);
+              white-space:normal; overflow-wrap:break-word }}
+            .compare-card p {{ height:auto; font:400 25px/1.3 var(--sans);
+              white-space:normal; overflow-wrap:break-word }}
+            .compare-strip {{ flex:0.65; min-height:0 }}
             .review {{ display:flex; flex-direction:column; min-height:0; min-width:0 }}
             .review .label {{ display:flex; align-items:center; gap:12px; height:36px;
               font:600 29px/1.2 var(--sans); color:{_S.ink}; margin-bottom:16px;
