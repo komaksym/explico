@@ -110,7 +110,7 @@ def test_only_selected_component_contributes_related_tests() -> None:
     assert review({"scenes": [scene]}, source).stops[0].tests == ()
 
 
-def test_overview_follows_cues_and_reports_uncited_sensitive_files() -> None:
+def test_overview_follows_cues_and_only_shows_grounded_questions() -> None:
     source = {
         "title": "Handle retries",
         "files": [
@@ -138,7 +138,9 @@ def test_overview_follows_cues_and_reports_uncited_sensitive_files() -> None:
     assert [(r.source, r.target) for r in info.relations] == [("Queue", "Worker")]
     text = "\n".join(line.text for line in info.lines)
     assert "Partial coverage" in text and "1 of 2 changed files" in text
-    assert "Docker or infrastructure" in text and "infra/main.tf" in text
+    assert "Docker or infrastructure" not in text
+    assert "infra/main.tf" not in text
+    assert "Inspect " not in text
     assert "queue.py:11" in text
     assert "Do workers retry queued jobs?" in text
     assert "safe" not in text.lower()
@@ -440,8 +442,9 @@ def test_local_review_bundle(tmp_path: Path) -> None:
     text = "\n".join(line["text"] for line in brief["lines"])
     assert "Discount codes now apply at checkout, before tax." in text
     assert "subtotal only" in text and "discount plus tax" in text
-    assert "CI workflow" in text and "ci.yml" in text
-    assert "cart.py:14" in text and "test_cart.py:9" in text
+    assert "CI workflow" not in text and "ci.yml" not in text
+    assert "Does the change match the stated behavior?" not in text
+    assert "No changed source lines cited" in text
     assert not brief["relations"]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=True)

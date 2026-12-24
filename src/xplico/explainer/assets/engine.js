@@ -13,7 +13,10 @@
   const sans = v('--sans', '"Plus Jakarta Sans", sans-serif');
   const mono = v('--mono', '"JetBrains Mono", monospace');
   const STATUS = { modified: C.gold, added: C.green, context: C.grey, removed: C.red, kept: C.grey };
-  const TONE = { bad: C.red, good: C.green, info: C.gold };
+  const TONE = {
+    problem: C.red, change: C.gold, part: C.blue, proof: C.green, context: C.grey,
+    bad: C.red, good: C.green, info: C.gold, blue: C.blue, grey: C.grey,
+  };
   const clamp = x => Math.max(0, Math.min(1, x));
   const smooth = x => { x = clamp(x); return x * x * x * (x * (x * 6 - 15) + 10); };
   const prog = (t, a, d = 0.6) => smooth((t - a) / d);
@@ -468,7 +471,8 @@
   const groupH = (s, g) => { const n = Math.max(1, g.items.filter(it => !it.outside).length); return g.row ? groupHead(s, g) + IH + PAD : groupHead(s, g) + n * (IH + GAP) - GAP + PAD; };
 
   // Groups without x/y are placed by column (`col`, default 0), stacked and centred, so a board never authors pixels.
-  const autoLayout = s => {
+  // Arrow labels reserve room in the gap between adjacent columns before the columns are placed.
+  const autoLayout = (s, labelW) => {
     const cols = [];
     s.groups.forEach(g => {
       const inside = Math.max(1, g.items.filter(it => !it.outside).length), out = g.items.length - g.items.filter(it => !it.outside).length;
@@ -483,13 +487,53 @@
     });
     const list = cols.filter(Boolean), colW = list.map(c => Math.max(...c.map(g => g.fw)));
     const sumW = colW.reduce((a, b) => a + b, 0);
-    const gap = list.length > 1 ? Math.max(90, Math.min(300, (1720 - sumW) / (list.length - 1))) : 0;
-    let x = (W - sumW - gap * (list.length - 1)) / 2;
+    const baseGap = list.length > 1 ? Math.max(90, Math.min(300, (1720 - sumW) / (list.length - 1))) : 0;
+    const need = list.slice(1).map(() => 0);
+    if (labelW && list.length > 1) {
+      const colOf = new Map();
+      list.forEach((c, j) => c.forEach(g => colOf.set(g, j)));
+      const owner = {};
+      s.groups.forEach(g => { owner[g.id] = g; g.items.forEach(it => { owner[it.id] = g; }); });
+      (s.cues || []).forEach(c => {
+        if (c.do !== 'arrow' || !c.label) return;
+        const a = owner[c.from], b = owner[c.to];
+        if (!a || !b) return;
+        const ia = colOf.get(a), ib = colOf.get(b);
+        if (ia == null || ib == null || Math.abs(ia - ib) !== 1) return;
+        need[Math.min(ia, ib)] = Math.max(need[Math.min(ia, ib)], labelW(fmt(c.label)) + 20);
+      });
+    }
+    let gaps = need.map(() => baseGap);
+    if (list.length > 1) {
+      const minGaps = need.map(n => Math.max(90, n));
+      const minTotal = sumW + minGaps.reduce((a, b) => a + b, 0);
+      if (minTotal <= 1860) {
+        gaps = minGaps.slice();
+        if (minTotal < 1720) {
+          const add = (1720 - minTotal) / gaps.length;
+          gaps = gaps.map(g => g < 300 ? Math.min(300, g + add) : g);
+        }
+      } else {
+        let total = sumW + gaps.reduce((a, b) => a + b, 0);
+        const order = need.map((n, j) => ({ j, extra: Math.max(0, n - gaps[j]) }))
+          .filter(x => x.extra > 0).sort((a, b) => a.extra - b.extra);
+        for (const x of order) {
+          if (total + x.extra > 1860) continue;
+          gaps[x.j] += x.extra; total += x.extra;
+        }
+      }
+    }
+    const totalW = sumW + gaps.reduce((a, b) => a + b, 0);
+    let x = (W - totalW) / 2;
+    // Align all columns to the tallest column's top so group titles, subtitles
+    // and first pills share one baseline row across the stage. Centering each
+    // column independently staggers the headers and lets short cards drift down.
+    const colHs = list.map(c => c.reduce((a, g) => a + g.fh, 0) + 56 * (c.length - 1));
+    const topY = list.length ? Math.max(130, 480 - Math.max(...colHs) / 2) : 130;
     list.forEach((c, j) => {
-      const colH = c.reduce((a, g) => a + g.fh, 0) + 56 * (c.length - 1);
-      let y = Math.max(130, 480 - colH / 2);
+      let y = topY;
       c.forEach(g => { g.x = Math.round(c.length > 1 ? x : x + (colW[j] - g.fw) / 2); g.y = Math.round(y); y += g.fh + 56; });
-      x += colW[j] + gap;
+      x += colW[j] + (gaps[j] || 0);
     });
   };
 
@@ -811,9 +855,13 @@
 
   MAKERS.groups = (s, root) => {
     const groups = {}, items = {}, flies = [], arrows = [], marks = [], notes = [];
-    const tones = t => ({ bad: C.red, good: C.green, info: C.gold, blue: C.blue }[t] || C.blue);
+    const tones = t => TONE[t] || C.blue;
     headFonts(root);
-    if (s.groups.some(g => g.x == null)) autoLayout(s);
+    const probe = D('galabel', '', root);
+    Object.assign(probe.style, { visibility: 'hidden', opacity: '0', left: '0px', top: '0px', transform: 'none' });
+    const labelW = html => { probe.innerHTML = html; return probe.offsetWidth; };
+    if (s.groups.some(g => g.x == null)) autoLayout(s, labelW);
+    probe.remove();
     const sortSvg = isSorting ? S('svg', { class: 'sort-layer', viewBox: `0 0 ${W} ${H}`, width: W, height: H }, root) : null;
     const sortGlowId = sortSvg ? ensureSortGlow(sortSvg, `sortGlow${s.i}`) : null;
     const sortTopo = isSorting ? sortTopology(s) : null;
@@ -830,7 +878,7 @@
       el.dataset.id = g.id;
       if (shape) el.dataset.sortingShape = shape;
       Object.assign(el.style, { left: g.x + 'px', top: g.y + 'px', width: g.w + 'px', height: h + 'px' });
-      const G = groups[g.id] = { id: g.id, el, x: g.x, y: g.y, w: g.w, h, show: Infinity, tone: [], flash: [], sortNode, sortStagger: idx * 0.14, dimFactor: 1, items: [] };
+      const G = groups[g.id] = { id: g.id, el, x: g.x, y: g.y, w: g.w, h, show: Infinity, tone: g.tone ? [{ t: -Infinity, v: g.tone }] : [], flash: [], sortNode, sortStagger: idx * 0.14, dimFactor: 1, items: [] };
       let k = 0, o = 0;
       g.items.forEach(it => {
         const n = it.outside ? o++ : k++, w = iw;
@@ -840,8 +888,9 @@
         Object.assign(pel.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: IH + 'px' });
         pel.dataset.id = it.id;
         const label = pel.querySelector('.plabel');
-        if (label) label.style.color = tones(it.labelTone || it.tone || 'bad');
-        const I = items[it.id] = { it, el: pel, label, x, y, w, h: IH, G, k: k + o, show: Infinity, fill: it.kind === 'slot' ? Infinity : -Infinity, tone: it.tone ? [{ t: -Infinity, v: it.tone }] : [], strike: Infinity, flash: [] };
+        if (label) label.style.color = tones(it.labelTone || it.tone || g.tone || 'bad');
+        const tone = it.tone || g.tone || null;
+        const I = items[it.id] = { it, el: pel, label, x, y, w, h: IH, G, k: k + o, show: Infinity, fill: it.kind === 'slot' ? Infinity : -Infinity, tone: tone ? [{ t: -Infinity, v: tone }] : [], strike: Infinity, flash: [] };
         G.items.push(I);
       });
     });
@@ -904,79 +953,11 @@
         let label = null;
         if (c.label) {
           label = D('galabel', fmt(c.label), root);
-          if (isSorting) {
-            const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-            const grpList = Object.values(groups);
-            const gFlare = G => (G.sortNode && G.sortNode.shape === 'diamond' ? 8 : 0);
-            const lc = getComputedStyle(label);
-            const estW = measure(c.label, [lc.fontStyle, lc.fontWeight, lc.fontSize, lc.fontFamily].join(' ')) + 26;
-            const hitsGrp = (lx, ly, lw, lh) => grpList.some(G => {
-              const fl = gFlare(G);
-              return lx < G.x + G.w + fl + 6 && lx + lw > G.x - fl - 6 && ly < G.y + G.h + 4 && ly + lh > G.y - 4;
-            });
-            if (Math.abs(uy) > 0.6) {
-              const rx = mx + 22;
-              const hitsRight = rx + estW > W - 36 || hitsGrp(rx, my - 18, estW, 36);
-              if (!hitsRight) {
-                Object.assign(label.style, { left: rx.toFixed(1) + 'px', top: my.toFixed(1) + 'px', transform: 'translate(0, -50%)', color, borderColor: color });
-              } else {
-                Object.assign(label.style, { left: (mx - 22).toFixed(1) + 'px', top: my.toFixed(1) + 'px', transform: 'translate(-100%, -50%)', color, borderColor: color });
-              }
-            } else {
-              let leftBound = 36, rightBound = W - 36;
-              const bandTop = my - 72, bandBot = my - 12;
-              grpList.forEach(G => {
-                const fl = gFlare(G);
-                if (G.y + G.h > bandTop && G.y < bandBot) {
-                  if (G.x + G.w + fl <= mx + 12) leftBound = Math.max(leftBound, G.x + G.w + fl + 10);
-                  if (G.x - fl >= mx - 12) rightBound = Math.min(rightBound, G.x - fl - 10);
-                }
-              });
-              const corridorW = rightBound - leftBound;
-              let placed = false;
-              if (corridorW < Math.min(estW, 130)) {
-                const ga = groups[groupOf(c.from)], gb = groups[groupOf(c.to)];
-                const lowerYs = [];
-                if (ga && gb) {
-                  const minBot = Math.min(ga.y + ga.h, gb.y + gb.h);
-                  const maxBot = Math.max(ga.y + ga.h, gb.y + gb.h);
-                  lowerYs.push(minBot + 10);
-                  if (maxBot !== minBot) lowerYs.push(maxBot + 10);
-                }
-                for (const candY of lowerYs) {
-                  if (candY + 36 > 864) continue;
-                  let lx = mx - estW / 2;
-                  grpList.forEach(G => {
-                    const fl = gFlare(G);
-                    if (candY < G.y + G.h + 4 && candY + 36 > G.y - 4) {
-                      if (G.x - fl >= mx - 12) lx = Math.min(lx, G.x - fl - 12 - estW);
-                      if (G.x + G.w + fl <= mx + 12) lx = Math.max(lx, G.x + G.w + fl + 12);
-                    }
-                  });
-                  lx = Math.max(36, Math.min(W - 36 - estW, lx));
-                  if (!hitsGrp(lx, candY, estW, 36)) {
-                    Object.assign(label.style, { left: (lx + estW / 2).toFixed(1) + 'px', top: candY.toFixed(1) + 'px', transform: 'translate(-50%, 0)', whiteSpace: 'nowrap', color, borderColor: color });
-                    placed = true;
-                    break;
-                  }
-                }
-              }
-              if (!placed) {
-                const cx = corridorW > 40 ? (leftBound + rightBound) / 2 : mx;
-                const style = { left: cx.toFixed(1) + 'px', top: (my - 22).toFixed(1) + 'px', transform: 'translate(-50%, -100%)', color, borderColor: color };
-                if (corridorW > 40 && corridorW < estW) {
-                  style.maxWidth = Math.max(70, Math.floor(corridorW)) + 'px';
-                  style.whiteSpace = 'normal';
-                  style.textAlign = 'center';
-                }
-                Object.assign(label.style, style);
-              }
-            }
-          } else {
-            Object.assign(label.style, { left: (x1 + bx) / 2 + 'px', top: (y1 + by) / 2 - 14 + 'px', color, borderColor: color });
-          }
+          label.style.color = color; label.style.borderColor = color;
         }
-        arrows.push({ svg, shaft, flow, head, tokens, portRing, label, x1, y1, bx, by, t: c.t, until: c.until != null ? c.until : Infinity });
+        arrows.push({ svg, shaft, flow, head, tokens, portRing, label, x1, y1, x2, y2, bx, by, ux, uy,
+          A, B, GA: groups[groupOf(c.from)] || null, GB: groups[groupOf(c.to)] || null,
+          t: c.t, until: c.until != null ? c.until : Infinity });
         addFocus(c.t, [c.from, c.to]);
       } else if (c.do === 'mark') {
         const B = box(c.id), tone = tones(c.tone || 'bad');
@@ -997,6 +978,125 @@
         notes.push({ el, t: c.t, until: c.until != null ? c.until : Infinity });
       }
     });
+
+    const placeArrowLabels = () => {
+      const FRAME = { left: 34, top: 100, right: W - 34, bottom: 858 };
+      const groupPad = G => {
+        if (!isSorting) return 10;
+        const shape = G.el.dataset.sortingShape;
+        return Math.ceil(Math.max(G.w, G.h) * 0.0125) + 16 + (shape === 'diamond' ? 8 : 0);
+      };
+      const obstacles = [];
+      Object.values(groups).forEach(G => {
+        const pad = groupPad(G);
+        obstacles.push({ left: G.x - pad, top: G.y - pad, right: G.x + G.w + pad, bottom: G.y + G.h + pad + 22 });
+      });
+      Object.values(items).forEach(I => {
+        obstacles.push({ left: I.x - 2, top: I.y - 2, right: I.x + I.w + 2, bottom: I.y + I.h + 2 });
+      });
+      const overlaps = (a, b) => a.left < b.right - 0.01 && a.right > b.left + 0.01 && a.top < b.bottom - 0.01 && a.bottom > b.top + 0.01;
+      const inside = (r, f) => r.left >= f.left && r.right <= f.right && r.top >= f.top && r.bottom <= f.bottom;
+      const clear = (x, y, w, h) => {
+        const r = { left: x, top: y, right: x + w, bottom: y + h };
+        if (!inside(r, FRAME)) return false;
+        return !obstacles.some(o => overlaps(r, o));
+      };
+      const place = (label, x, y, w, h) => {
+        Object.assign(label.style, { left: x.toFixed(2) + 'px', top: y.toFixed(2) + 'px', transform: 'none' });
+        obstacles.push({ left: x - 6, top: y - 6, right: x + w + 6, bottom: y + h + 6 });
+      };
+      const tryAt = (label, x, y, w, h) => {
+        if (!clear(x, y, w, h)) return false;
+        place(label, x, y, w, h);
+        return true;
+      };
+      arrows.forEach(R => {
+        const label = R.label;
+        if (!label) return;
+        const w = label.offsetWidth, h = label.offsetHeight;
+        const ga = R.GA, gb = R.GB;
+        const horizontal = Math.abs(R.uy) <= 0.6;
+        const mx = (R.x1 + R.x2) / 2, my = (R.y1 + R.y2) / 2;
+        const uniq = [ga, gb].filter((g, i, arr) => g && arr.indexOf(g) === i);
+        const padMax = uniq.length ? Math.max(...uniq.map(groupPad)) : 10;
+        const union = uniq.length ? {
+          left: Math.min(...uniq.map(G => G.x)),
+          right: Math.max(...uniq.map(G => G.x + G.w)),
+          top: Math.min(...uniq.map(G => G.y)),
+          bottom: Math.max(...uniq.map(G => G.y + G.h)),
+        } : {
+          left: Math.min(R.A.x, R.B.x),
+          right: Math.max(R.A.x + R.A.w, R.B.x + R.B.w),
+          top: Math.min(R.A.y, R.B.y),
+          bottom: Math.max(R.A.y + R.A.h, R.B.y + R.B.h),
+        };
+        const leftG = ga && gb ? (ga.x <= gb.x ? ga : gb) : null;
+        const rightG = ga && gb ? (ga.x <= gb.x ? gb : ga) : null;
+        const tryCandidate = (x, y) => Number.isFinite(x) && Number.isFinite(y) && tryAt(label, x, y, w, h);
+        let placed = false;
+        if (horizontal && leftG && rightG && leftG !== rightG && leftG.x < rightG.x) {
+          const lo = leftG.x + leftG.w + groupPad(leftG);
+          const hi = rightG.x - groupPad(rightG);
+          const cx = hi - lo >= w
+            ? lo + (hi - lo - w) / 2
+            : (leftG.x + leftG.w + rightG.x - w) / 2;
+          placed = tryCandidate(cx, my - 14 - h) || tryCandidate(cx, my + 14);
+        }
+        if (!placed && !horizontal) {
+          const upperG = ga && gb ? (ga.y <= gb.y ? ga : gb) : null;
+          const lowerG = ga && gb ? (ga.y <= gb.y ? gb : ga) : null;
+          const colLeft = uniq.length ? Math.min(...uniq.map(G => G.x)) : union.left;
+          const colRight = uniq.length ? Math.max(...uniq.map(G => G.x + G.w)) : union.right;
+          const midX = mx - w / 2, midY = my - h / 2;
+          if (upperG && lowerG && upperG !== lowerG) {
+            const gapTop = upperG.y + upperG.h + groupPad(upperG);
+            const gapBot = lowerG.y - groupPad(lowerG);
+            if (gapBot - gapTop >= h) placed = tryCandidate(midX, gapTop + (gapBot - gapTop - h) / 2);
+          }
+          if (!placed) {
+            placed = tryCandidate(colRight + padMax + 6, midY)
+              || tryCandidate(colLeft - padMax - 6 - w, midY)
+              || tryCandidate(midX, my - 14 - h)
+              || tryCandidate(midX, my + 14);
+          }
+        }
+        if (!placed && horizontal) {
+          const cx = (R.A.x + R.A.w + R.B.x) / 2 - w / 2;
+          placed = tryCandidate(cx, my - 14 - h) || tryCandidate(cx, my + 14);
+        }
+        if (!placed) {
+          const gapCenter = leftG && rightG && leftG.x < rightG.x
+            ? (leftG.x + leftG.w + rightG.x) / 2
+            : union.left + (union.right - union.left) / 2;
+          const x0 = Math.max(FRAME.left, Math.min(FRAME.right - w, gapCenter - w / 2));
+          const above = union.top - padMax - 12 - h;
+          const below = union.bottom + padMax + 22 + 6;
+          for (let k = 0; k < 4 && !placed; k++) {
+            placed = tryCandidate(x0, above - k * (h + 8))
+              || tryCandidate(x0, below + k * (h + 8));
+          }
+          for (const shift of [-w * 0.8, w * 0.8, -w * 1.6, w * 1.6]) {
+            if (placed) break;
+            placed = tryCandidate(x0 + shift, above) || tryCandidate(x0 + shift, below);
+          }
+        }
+        if (!placed) {
+          const anchorX = mx, anchorY = my - 14;
+          let best = null, bestD = Infinity;
+          for (let y = FRAME.top; y <= FRAME.bottom - h; y += 8) {
+            for (let x = FRAME.left; x <= FRAME.right - w; x += 12) {
+              if (!clear(x, y, w, h)) continue;
+              const d = Math.hypot(x + w / 2 - anchorX, y + h - anchorY);
+              if (d < bestD - 0.001) { bestD = d; best = [x, y]; }
+            }
+          }
+          if (best) place(label, best[0], best[1], w, h);
+          else place(label, Math.max(FRAME.left, Math.min(FRAME.right - w, anchorX - w / 2)),
+            Math.max(FRAME.top, Math.min(FRAME.bottom - h, anchorY - h)), w, h);
+        }
+      });
+    };
+    placeArrowLabels();
 
     rawFocus.sort((a, b) => a.t - b.t);
     const focusEvents = [];
@@ -1088,7 +1188,7 @@
         } else {
           G.el.style.opacity = k;
           G.el.style.transform = `translateY(${dy}px)`;
-          G.el.style.borderColor = v ? tones(v) : '';
+          G.el.style.borderColor = v ? rgba(tones(v), 0.55) : '';
           glow(G.el, G.flash, t, v ? tones(v) : C.blue);
         }
       });
@@ -1115,8 +1215,8 @@
         const struck = prog(t, I.strike, 0.35);
         const v = struck > 0 ? 'bad' : toneAt(I.tone, t);
         const col = v ? tones(v) : C.blue;
-        if (!I.el.classList.contains('slot')) { I.el.style.borderColor = col; I.el.style.background = col + (struck > 0 ? '14' : '1f'); }
-        else { I.el.style.borderColor = ''; I.el.style.background = ''; }
+        if (!I.el.classList.contains('slot')) { I.el.style.borderColor = col; I.el.style.setProperty('--pill-tone', struck > 0 ? col + '14' : col + '1e'); }
+        else { I.el.style.borderColor = ''; I.el.style.removeProperty('--pill-tone'); }
         glow(I.el, I.flash, t, col);
         I.el.querySelector('.pt').style.textDecoration = struck > 0.5 ? 'line-through' : 'none';
         I.el.querySelector('.pt').style.opacity = struck > 0 ? lerp(1, 0.6, struck) : 1;
@@ -1186,7 +1286,7 @@
   };
 
   MAKERS.bars = (s, root) => {
-    const PAL = { blue: C.blue, green: C.green, grey: C.grey, gold: C.gold, red: C.red, good: C.green, bad: C.red, info: C.gold };
+    const PAL = { blue: C.blue, green: C.green, grey: C.grey, gold: C.gold, red: C.red, good: C.green, bad: C.red, info: C.gold, problem: C.red, change: C.gold, part: C.blue, proof: C.green, context: C.grey };
     const wrap = D('bars', null, root);
     const head = D('head', `<span class="big">${esc(s.big)}</span><span class="lbl">${esc(s.label)}</span>`, wrap);
     const max = Math.max(...s.bars.map(b => b.value));
@@ -1217,10 +1317,23 @@
 
   MAKERS.list = (s, root) => {
     const wrap = D('list', null, root);
-    const head = D('head', `<span class="big" style="color:${TONE[s.tone || 'good']}">${esc(s.big)}</span><span class="lbl">${esc(s.label)}</span>`, wrap);
+    const big = s.big != null ? String(s.big) : '';
+    const title = s.label || s.heading || '';
+    const head = D('head', (big ? `<span class="big" style="color:${TONE[s.tone || 'good'] || C.green}">${esc(big)}</span>` : '')
+      + `<span class="lbl">${esc(title)}</span>`, wrap);
     const c = (s.cues || []).find(q => q.do === 'items'), step = c.step || 0.3;
-    const items = s.items.map((it, i) => ({ el: D('item', `<span class="ok" style="color:${TONE[s.tone || 'good']}">${esc(s.mark || '✓')}</span><span>${s.code ? `<code>${esc(it.text)}</code>` : esc(it.text)}</span><span class="c">${link(it.cite.split('/').pop(), it.url)}</span>`, wrap), at: c.t + i * step }));
+    const items = s.items.map((it, i) => ({ el: D('item', `<span class="ok" style="color:${TONE[it.tone || s.tone || 'good'] || C.green}">${esc(s.mark || '✓')}</span><span>${s.code ? `<code>${esc(it.text || '')}</code>` : esc(it.text || '')}</span><span class="c">${link(String(it.cite || '').split('/').pop(), it.url)}</span>`, wrap), at: c.t + i * step }));
     if (s.more) items.push({ el: D('more', esc(s.more), wrap), at: c.t + items.length * step });
+    if (!isSorting && window.matchMedia('(min-width: 901px)').matches) {
+      const natural = () => { wrap.style.height = 'auto'; const h = wrap.offsetHeight; wrap.style.height = ''; return h; };
+      wrap.classList.add('featured');
+      let h = natural();
+      if (h > 720) { wrap.classList.add('dense'); h = natural(); }
+      if (h > 734) {
+        wrap.classList.remove('featured', 'dense');
+        if (wrap.offsetHeight + 140 > 858) wrap.classList.add('compact');
+      }
+    }
     return t => {
       head.style.opacity = prog(t, s.start + 0.15, 0.5);
       items.forEach(it => { const k = prog(t, it.at, 0.45); it.el.style.opacity = k; it.el.style.transform = `translateX(${lerp(-30, 0, k)}px)`; });

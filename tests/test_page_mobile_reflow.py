@@ -361,9 +361,11 @@ def test_infographic_dialog_zooms_and_pans_on_mobile_and_desktop(page_dir: Path)
         browser.close()
 
 
-def test_desktop_keeps_scaled_canvas_and_shows_the_full_strip_in_first_view(
+def test_desktop_keeps_scaled_canvas_and_full_strip_with_review_above_fold(
     page_dir: Path,
 ) -> None:
+    """Desktop leads with the split source review; the scaled canvas and two-row strip
+    still fit one viewport once the walkthrough is in view."""
     pw = pytest.importorskip("playwright.sync_api")
     page_path = page_dir / "page.html"
     with pw.sync_playwright() as driver:
@@ -373,6 +375,25 @@ def test_desktop_keeps_scaled_canvas_and_shows_the_full_strip_in_first_view(
         page.goto(page_path.as_uri())
         page.wait_for_function("window.xplicoPage !== undefined")
         page.wait_for_timeout(250)
+        first_view = page.evaluate(
+            """() => {
+              const review = document.querySelector('#priorities').getBoundingClientRect();
+              const left = document.querySelector('#priorities .pg-pane-left').getBoundingClientRect();
+              const right = document.querySelector('#priorities .pg-pane-right').getBoundingClientRect();
+              const stage = document.querySelector('#stage').getBoundingClientRect();
+              return {reviewTop: review.top, reviewBottom: review.bottom,
+                sideBySide: right.left >= left.right - 1,
+                reviewAboveStage: review.top < stage.top,
+                docWidth: document.documentElement.scrollWidth};
+            }"""
+        )
+        assert first_view["docWidth"] == 1440
+        assert first_view["reviewAboveStage"], first_view
+        assert first_view["sideBySide"], first_view
+        assert first_view["reviewTop"] < 900, first_view
+
+        page.evaluate("document.querySelector('#stage').scrollIntoView({block: 'start'})")
+        page.wait_for_timeout(100)
         layout = page.evaluate(
             """() => {
               const stage = document.querySelector('#stage').getBoundingClientRect();

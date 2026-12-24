@@ -603,8 +603,15 @@ def _unit_html(
     )
 
 
+READING_FIRST = 3
+
+
 def reading_html(board: dict[str, Any], m: dict[str, Any], git_dir: str | None = None) -> str:
-    """The reading path: each role's entries in board order, each unit linked to its line."""
+    """The reading path: each role's entries in board order, each unit linked to its line.
+
+    Each role shows its first entries and folds the rest behind one counted disclosure, so
+    large PRs stay readable without removing any unit or link from the page.
+    """
     entries = board.get("reading")
     if not isinstance(entries, list):
         return ""
@@ -618,7 +625,7 @@ def reading_html(board: dict[str, Any], m: dict[str, Any], git_dir: str | None =
         inside.setdefault(parent["id"], set()).update(unit_key(ln) for ln in known[child]["lines"])
     head_sha = str(m.get("head_sha", ""))
     base_sha = str(m.get("base_sha", ""))
-    by_role: dict[str, list[str]] = {}
+    by_role: dict[str, list[tuple[str, int]]] = {}
     for e in entries:
         found = [known[x] for x in e.get("units", []) if x in known]
         if not found:
@@ -637,21 +644,44 @@ def reading_html(board: dict[str, Any], m: dict[str, Any], git_dir: str | None =
             )
             for u in found
         )
-        by_role.setdefault(found[0]["role"], []).append(
+        article = (
             f"<article class='rd'><p class='rd-say'>{_say_html(e.get('say', ''))}</p>"
             f"<ul class='rd-units'>{items}</ul></article>"
         )
-    sections = "".join(
-        f"<section class='rd-role' id='reading-{role}'><h3>{ROLE_TITLES[role]}</h3>"
-        + "".join(by_role[role])
-        + "</section>"
-        for role in ROLE_TITLES
-        if role in by_role
-    )
+        by_role.setdefault(found[0]["role"], []).append((article, len(found)))
+    sections: list[str] = []
+    for role in ROLE_TITLES:
+        records = by_role.get(role)
+        if not records:
+            continue
+        first, rest = records[:READING_FIRST], records[READING_FIRST:]
+        role_units = sum(count for _, count in records)
+        more = ""
+        if rest:
+            more_units = sum(count for _, count in rest)
+            entries_word = "entry" if len(rest) == 1 else "entries"
+            units_word = "unit" if more_units == 1 else "units"
+            more = (
+                "<details class='rd-more'><summary>"
+                f"Show {len(rest)} more {ROLE_TITLES[role].lower()} {entries_word} · "
+                f"{more_units} {units_word}</summary>"
+                f"<div class='rd-more-body'>{''.join(a for a, _ in rest)}</div></details>"
+            )
+        sections.append(
+            f"<section class='rd-role' id='reading-{role}'>"
+            f"<div class='rd-role-head'><h3>{ROLE_TITLES[role]}</h3>"
+            f"<span class='rd-count'>{role_units} "
+            f"{'unit' if role_units == 1 else 'units'}</span></div>"
+            + "".join(a for a, _ in first)
+            + more
+            + "</section>"
+        )
     return (
-        "<section id='reading' class='pg-read' tabindex='0' aria-label='Reading path'><h2>The reading path: every change, in order</h2>"
-        f"<p class='rd-lead'>{len(known)} changed units. Each name opens its line on GitHub; "
-        "each fold shows its changed lines.</p>" + sections + "</section>"
+        "<section id='reading' class='pg-read' tabindex='0' aria-label='Reading path'>"
+        "<h2>The reading path: every change, in order</h2>"
+        f"<p class='rd-lead'>{len(known)} changed units across {len(files)} changed files. "
+        f"{len(entries)} reading entries. Each name opens its line on GitHub; "
+        "open a fold to inspect its diff.</p>" + "".join(sections) + "</section>"
     )
 
 
@@ -753,9 +783,22 @@ def _header(
         if page_title
         else re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(str(m["title"])))
     )
+    files = [f for f in m.get("files", []) if isinstance(f, dict)]
+    stats = ""
+    if files and any("added" in f or "removed" in f for f in files):
+        added = sum(int(f.get("added") or 0) for f in files)
+        removed = sum(int(f.get("removed") or 0) for f in files)
+        stats = (
+            f"<span class='pg-artifact-stats'><b class='pg-add'>+{added:,}</b> "
+            f"<b class='pg-del'>−{removed:,}</b> · {len(files)} changed files</span>"
+        )
+    artifact = (
+        "<p class='pg-artifact'><span class='pg-file-pill'><i></i>page.html</span>"
+        f"<span class='pg-artifact-kind'>Interactive source review</span>{stats}</p>"
+    )
     return (
         "<header class='pg-head'><div class='pg-id'>"
-        f"<h1>{heading}</h1>"
+        f"{artifact}<h1>{heading}</h1>"
         f"<p class='pg-meta'>{pr_link} · {html.escape(str(m['author']))}{head_link}{original_title}</p>"
         f"{key_html(ink)}</div>"
         f"<div class='pg-actions'>{actions}</div></header>"
@@ -766,12 +809,38 @@ def _json(value: Any) -> str:
     return json.dumps(value).replace("</", "<\\/")
 
 
-def _priorities(
+def _scene_question(scene: dict[str, Any]) -> str:
+    value = scene.get("review_question")
+    return value.strip() if isinstance(value, str) and value.strip() else ""
+
+
+def _scene_heading(scene: dict[str, Any]) -> str:
+    value = scene.get("heading")
+    return value.strip() if isinstance(value, str) and value.strip() else ""
+
+
+def _scene_summary(scene: dict[str, Any]) -> str:
+    return " ".join(str(s["show"] if isinstance(s, dict) else s) for s in scene.get("say", []))
+
+
+def _range_label(rows: list[dict[str, Any]]) -> str:
+    nums = [int(r["new"]) for r in rows if r.get("new") is not None]
+    if not nums:
+        nums = [abs(int(r["old"])) for r in rows if r.get("old") is not None]
+    if not nums:
+        return ""
+    lo, hi = min(nums), max(nums)
+    return f"L{lo}" if lo == hi else f"L{lo}–L{hi}"
+
+
+def _review_workspace(
     board: dict[str, Any], m: dict[str, Any], link: LineLink, git_dir: str | None
-) -> str:
+) -> tuple[str, list[dict[str, Any]]]:
+    """The split source-review workspace: real questions, files and a live diff preview."""
     plan = review(board, m, Path(git_dir) if git_dir else None)
     if not plan.stops:
-        return ""
+        return "", []
+    owner_repo, number = str(m["pr"]).split("#")
 
     def source(path: str, line: int) -> str:
         url = html.escape(link(path, abs(line), line < 0))
@@ -780,32 +849,170 @@ def _priorities(
             f"{html.escape(path)}:{abs(line)}</code></a>"
         )
 
-    nav = []
-    cards = []
-    for i, stop in enumerate(plan.stops, 1):
-        title = html.escape(stop.title)
-        nav.append(f"<a href='#priority-{i}'>{i}. {title}</a>")
-        rows = "".join(_row(row, link, stop.path) for row in stop.excerpt)
+    nav: list[str] = []
+    cards: list[str] = []
+    panels: list[str] = []
+    stops_data: list[dict[str, Any]] = []
+    stop_scenes: set[int] = set()
+    for index, stop in enumerate(plan.stops):
+        number_one = index + 1
+        stop_scenes.add(stop.scene)
         scene = board["scenes"][stop.scene]
-        summary = _say_html([s["show"] if isinstance(s, dict) else s for s in scene.get("say", [])])
+        title = html.escape(stop.title)
+        heading = _scene_heading(scene)
+        question = _scene_question(scene) or _scene_summary(scene)
+        summary = _scene_summary(scene)
+        question_html = _say_html(question)
         tests = " · ".join(source(path, n) for path, n in stop.tests)
         n_lines = len(stop.excerpt)
         line_word = "line" if n_lines == 1 else "lines"
+        detail_rows = "".join(_row(row, link, stop.path) for row in stop.excerpt)
+        hit_key = ("-" if stop.line < 0 else "+") + str(abs(stop.line))
+        diff_rows = []
+        for row in stop.excerpt:
+            rendered = _row(row, link, stop.path)
+            if f"data-k='{hit_key}'" in rendered:
+                rendered = rendered.replace("<tr class='", "<tr class='hk-hit ", 1)
+            diff_rows.append(rendered)
+        range_label = _range_label(stop.excerpt)
+        source_label = f"{stop.path}:{abs(stop.line)}"
+        source_url = link(stop.path, abs(stop.line), stop.line < 0)
+        stats = ""
+        if stop.added or stop.removed:
+            stats = (
+                f"<span class='pg-file-stat'><b class='pg-add'>+{stop.added:,}</b> "
+                f"<b class='pg-del'>−{stop.removed:,}</b></span>"
+            )
+        nav.append(f"<a href='#priority-{number_one}'>{number_one}. {title}</a>")
         cards.append(
-            f"<article id='priority-{i}'><button type='button' data-scene='{stop.scene}'>"
-            f"View scene {stop.scene + 1}</button><h3>{i}. {title}</h3>"
-            f"<p>{summary}</p>{source(stop.path, stop.line)}"
+            f"<article id='priority-{number_one}' class='pg-qcard{' on' if index == 0 else ''}' "
+            f"data-stop='{index}' data-scene='{stop.scene}' tabindex='0' "
+            f"aria-label='Inspect diff for {html.escape(stop.title)}'"
+            + (" aria-current='true'" if index == 0 else "")
+            + ">"
+            f"<div class='pg-qtop'><span class='pg-qpath'><code>{html.escape(stop.path)}</code></span>"
+            f"<span class='pg-qbadge'>L{abs(stop.line)}</span></div>"
+            + (f"<p class='pg-qkicker'>{html.escape(heading)}</p>" if heading else "")
+            + f"<h3>{number_one}. {title}</h3>"
+            f"<div class='pg-qmeta'><a class='pg-inspect' href='#pg-diff' data-stop='{index}'>Inspect diff</a>"
+            f"{source(stop.path, stop.line)}{stats}"
+            f"<button type='button' data-scene='{stop.scene}'>View scene {stop.scene + 1}</button></div>"
             f"<details class='pr-code'><summary>Show highlighted code excerpt "
             f"({n_lines} {line_word} around line {abs(stop.line)})</summary>"
-            f"<div class='excerpt'><table class='hk'><tbody>{rows}</tbody></table></div>"
-            f"</details>"
-            f"<p>Related test lines · {tests or 'No matching test line found'}</p></article>"
+            f"<div class='excerpt'><table class='hk'><tbody>{detail_rows}</tbody></table></div>"
+            f"<p class='pg-qtests'>Related test lines · {tests or 'No matching test line found'}</p>"
+            "</details>"
+            "</article>"
         )
-    return (
-        "<section id='priorities'><h2>Review priorities</h2>"
-        f"<p>{plan.coverage}. <a href='#stage'>Watch the walkthrough</a></p>"
-        f"<nav>{''.join(nav)}</nav>{''.join(cards)}</section>"
+        panels.append(
+            f"<div class='pg-diff-panel' data-stop='{index}'"
+            + (" hidden" if index else "")
+            + f"><table class='hk'><tbody>{''.join(diff_rows)}</tbody></table></div>"
+        )
+        stops_data.append(
+            {
+                "scene": stop.scene,
+                "title": stop.title,
+                "path": stop.path,
+                "line": abs(stop.line),
+                "range": range_label,
+                "url": source_url,
+                "receipt": source_label,
+                "question": question,
+                "question_html": question_html,
+                "heading": heading,
+                "summary": summary,
+            }
+        )
+    notes: list[str] = []
+    questions: list[tuple[str, str]] = []
+    for idx, scene in enumerate(board.get("scenes", [])):
+        heading = _scene_heading(scene)
+        question = _scene_question(scene)
+        if not heading and not question:
+            continue
+        text = question or _scene_summary(scene)
+        label = heading or f"Scene {idx + 1}"
+        questions.append((label, _say_html(text)))
+        if idx not in stop_scenes:
+            suffix = f" · Scene {idx + 1}" if heading else ""
+            notes.append(
+                f"<div class='pg-scene-note'><p class='pg-kicker'>{html.escape(label)}"
+                f"{suffix}</p><p>{_say_html(text)}</p></div>"
+            )
+    all_questions = ""
+    if questions:
+        all_questions = (
+            f"<details class='pg-allq'><summary>All {len(questions)} review questions</summary>"
+            "<ul>"
+            + "".join(
+                f"<li><span class='pg-kicker'>{html.escape(label)}</span><p>{text}</p></li>"
+                for label, text in questions
+            )
+            + "</ul></details>"
+        )
+    files = [f for f in m.get("files", []) if isinstance(f, dict) and f.get("path")]
+    changed_list = []
+    for f in files:
+        path = str(f["path"])
+        url = html.escape(files_url(owner_repo, number, path))
+        stat = ""
+        if "added" in f or "removed" in f:
+            stat = (
+                f"<span class='pg-file-stat'><b class='pg-add'>+{int(f.get('added') or 0):,}</b> "
+                f"<b class='pg-del'>−{int(f.get('removed') or 0):,}</b></span>"
+            )
+        changed_list.append(
+            f"<li><a href='{url}' target='_blank' rel='noopener'><code>{html.escape(path)}</code></a>{stat}</li>"
+        )
+    changed = (
+        f"<details class='pg-files'><summary>{len(files)} changed files</summary><ul>"
+        + "".join(changed_list)
+        + "</ul></details>"
+        if files
+        else ""
     )
+    first_stop = stops_data[0]
+    first_heading = first_stop["heading"]
+    head_sha = str(m.get("head_sha") or "")
+    commit = f"<span>commit {html.escape(head_sha[:7])}</span>" if head_sha else ""
+    notes_html = f"<div class='pg-scene-notes'>{''.join(notes)}</div>" if notes else ""
+    html_out = (
+        "<section id='priorities'><div class='pg-review' aria-label='Source review'>"
+        "<div class='pg-review-bar'><div class='pg-review-head'>"
+        "<span class='pg-kicker'>Source review</span><h2>Review priorities</h2></div>"
+        f"<div class='pg-review-tools'><span id='pg-now' class='pg-now'>Scene 1 of {len(board.get('scenes', []))}</span>"
+        f"<span class='pg-coverage'>{html.escape(plan.coverage)}</span>"
+        "<a class='pg-btn pg-watch' href='#stage'>Watch the walkthrough</a></div></div>"
+        "<div class='pg-split'>"
+        "<div class='pg-pane-left'>"
+        "<div class='pg-pane-head'><span class='pg-pane-kicker'>Review questions</span>"
+        f"<span class='pg-pane-note'>{len(plan.stops)} stops · {len(files)} changed files</span></div>"
+        f"<nav class='pg-qnav' aria-label='Review priorities'>{''.join(nav)}</nav>"
+        f"<div class='pg-qlist'>{''.join(cards)}</div>"
+        "<div class='pg-question' aria-live='polite'>"
+        "<p class='pg-kicker'>Review question "
+        f"<span id='pg-q-scene' class='pg-qscene'>· Scene {plan.stops[0].scene + 1}</span></p>"
+        f"<p id='pg-q-text' class='pg-qtext'>{first_stop['question_html']}</p>"
+        f"<p id='pg-q-heading' class='pg-qheading'"
+        + ("" if first_heading else " hidden")
+        + f">{html.escape(first_heading)}</p></div>"
+        f"{notes_html}{all_questions}{changed}"
+        "</div>"
+        "<div class='pg-pane-right' id='pg-diff' tabindex='0' aria-label='Selected source diff'>"
+        "<div class='pg-diff-head'><div class='pg-diff-file'>"
+        f"<code id='pg-diff-path'>{html.escape(first_stop['path'])}</code>"
+        f"<span id='pg-diff-range' class='pg-diff-range'>{html.escape(first_stop['range'])}</span>"
+        "</div>"
+        f"<a id='pg-diff-gh' class='pg-btn pg-gh' href='{html.escape(first_stop['url'])}' "
+        "target='_blank' rel='noopener'>Open on GitHub</a></div>"
+        f"<div id='pg-diff-body' class='pg-diff-body'>{''.join(panels)}</div>"
+        "<div class='pg-diff-foot'><span>receipt · "
+        f"<a id='pg-diff-receipt' href='{html.escape(first_stop['url'])}' target='_blank' "
+        f"rel='noopener'>{html.escape(first_stop['receipt'])}</a></span>{commit}</div>"
+        "</div></div></div></section>"
+    )
+    return html_out, stops_data
 
 
 def render_page(
@@ -833,7 +1040,7 @@ def render_page(
     owner_repo, number = str(m["pr"]).split("#")
     link = _line_link(owner_repo, number, str(m.get("base_sha", "")), str(m.get("head_sha", "")))
     hunks, where = _hunks(m, link)
-    data = {
+    data: dict[str, Any] = {
         "board": _page_board(board, link, partial(files_url, owner_repo, number)),
         "hunks": hunks,
         "targets": _targets(board, link, where),
@@ -864,26 +1071,42 @@ def render_page(
         if infographic is not None
         else ""
     )
-    body = (
-        _header(m, has_video, has_info, theme.ink, page_title)
-        + notice_html
-        + "<main id='main' class='pg-main'><section class='pg-col'>"
-        + "<div id='stage' class='emount pg-stage'><div id='scale' class='escale'></div></div>"
+    review_html, review_stops = _review_workspace(board, m, link, git_dir)
+    data["review"] = review_stops
+    panel = (
+        "<aside id='panel' class='pg-panel' hidden>"
+        "<div class='pg-panel-head'><h2 id='panel-title'></h2>"
+        "<button id='panel-close' type='button' aria-label='Close hunk'>Close</button></div>"
+        "<div id='panel-diff' class='pg-panel-diff'></div>"
+        "<a id='panel-gh' class='pg-btn pg-gh' href='#' target='_blank' rel='noopener'>"
+        "Open on GitHub</a></aside>"
+    )
+    walkthrough = (
+        "<section class='pg-walk' aria-label='Walkthrough'>"
+        "<div class='pg-walk-head'><span class='pg-kicker'>Walkthrough</span>"
+        "<span class='pg-walk-note'>Play the scenes, or open any marked source box.</span></div>"
+        "<div class='pg-stage-wrap'>"
+        "<div id='stage' class='emount pg-stage'><div id='scale' class='escale'></div></div>"
+        + panel
+        + "</div>"
         + "<div class='pg-controls'><button id='prev' type='button'>Previous</button>"
         + "<button id='play' type='button' class='pg-play'>Play</button>"
         + "<button id='next' type='button'>Next</button>"
         + "<span id='counter' class='pg-counter'></span><span id='hint' class='pg-hint'></span></div>"
-        + "<p id='receipts' class='pg-rc'></p>"
         + "<nav id='strip' class='pg-strip' aria-label='Scenes'></nav>"
+        + "<p id='receipts' class='pg-rc'></p>"
         + not_covered(board, m)
-        + _priorities(board, m, link, git_dir)
+        + "</section>"
+    )
+    body = (
+        _header(m, has_video, has_info, theme.ink, page_title)
+        + notice_html
+        + ("<a class='pg-skip' href='#priorities'>Skip to source review</a>" if review_html else "")
+        + "<main id='main' class='pg-main'>"
+        + walkthrough
+        + review_html
         + reading_html(board, m, git_dir)
-        + "</section><aside id='panel' class='pg-panel' hidden>"
-        + "<div class='pg-panel-head'><h2 id='panel-title'></h2>"
-        + "<button id='panel-close' type='button' aria-label='Close hunk'>Close</button></div>"
-        + "<div id='panel-diff' class='pg-panel-diff'></div>"
-        + "<a id='panel-gh' class='pg-btn pg-gh' href='#' target='_blank' rel='noopener'>"
-        + "Open on GitHub</a></aside></main>"
+        + "</main>"
         + info
         + f"<audio id='narr' preload='auto'{audio_src}></audio>"
     )
