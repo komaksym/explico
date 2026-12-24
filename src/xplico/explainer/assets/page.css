@@ -182,7 +182,7 @@ body.pg .pg-strip button.on { border-color: var(--primary); color: var(--primary
 .pg-more { color: var(--ink-mute); }
 
 /* Hunk drawer: fixed to the viewport so it stays legible when the stage is scrolled to. */
-.pg-panel { position: fixed; right: max(12px, env(safe-area-inset-right)); top: 12px; width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; background: var(--canvas); border: 1px solid var(--hairline-strong); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; z-index: 60; box-shadow: 0 18px 60px rgba(10, 37, 64, .18); }
+.pg-panel { position: fixed; right: max(12px, env(safe-area-inset-right)); top: var(--pg-panel-top, 12px); width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - var(--pg-panel-top, 12px) - 12px); overflow: auto; background: var(--canvas); border: 1px solid var(--hairline-strong); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; z-index: 60; box-shadow: 0 18px 60px rgba(10, 37, 64, .18); }
 .pg-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .pg-panel-head h2 { font: 600 14px var(--mono); color: var(--ink); overflow-wrap: anywhere; }
 .pg-panel-head button { white-space: nowrap; flex-shrink: 0; }

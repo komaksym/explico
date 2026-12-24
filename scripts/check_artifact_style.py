@@ -25,6 +25,7 @@ import json
 import os
 import struct
 import sys
+import zlib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -114,7 +115,7 @@ def discover_renders(paths: list[Path]) -> list[RenderTarget]:
 def _loads_json_object(path: Path) -> tuple[dict[str, Any] | None, str | None]:
     try:
         text = path.read_text(encoding="utf-8")
-    except OSError as error:
+    except (OSError, UnicodeError) as error:
         return None, f"cannot read ({error})"
     try:
         data = json.loads(text)
@@ -127,14 +128,37 @@ def _loads_json_object(path: Path) -> tuple[dict[str, Any] | None, str | None]:
 
 def _is_png(path: Path) -> bool:
     try:
-        with path.open("rb") as stream:
-            head = stream.read(24)
+        data = path.read_bytes()
     except OSError:
         return False
-    if len(head) < 24 or head[:8] != PNG_SIGNATURE or head[12:16] != b"IHDR":
+    if len(data) < 8 or data[:8] != PNG_SIGNATURE:
         return False
-    width, height = struct.unpack(">II", head[16:24])
-    return bool(width > 0 and height > 0)
+    offset = 8
+    seen_ihdr = False
+    seen_idat = False
+    while offset + 12 <= len(data):
+        length = struct.unpack(">I", data[offset : offset + 4])[0]
+        kind = data[offset + 4 : offset + 8]
+        end = offset + 12 + length
+        if end > len(data):
+            return False
+        payload = data[offset + 8 : offset + 8 + length]
+        crc = struct.unpack(">I", data[end - 4 : end])[0]
+        if zlib.crc32(kind + payload) & 0xFFFFFFFF != crc:
+            return False
+        if not seen_ihdr:
+            if kind != b"IHDR" or length != 13:
+                return False
+            width, height = struct.unpack(">II", payload[:8])
+            if width <= 0 or height <= 0:
+                return False
+            seen_ihdr = True
+        elif kind == b"IDAT":
+            seen_idat = True
+        elif kind == b"IEND":
+            return length == 0 and seen_idat and end == len(data)
+        offset = end
+    return False
 
 
 def check_artifacts(render_dir: Path) -> list[Finding]:
@@ -495,6 +519,15 @@ def _font_findings(
 ) -> list[Finding]:
     findings: list[Finding] = []
     if not tuples:
+        return findings
+    look_name = str(
+        page.evaluate(
+            "() => getComputedStyle(document.documentElement)"
+            ".getPropertyValue('--xplico-look').trim()"
+        )
+    )
+    if look_name == "sorting":
+        # The sorting look intentionally draws with its CMU Serif / system stack.
         return findings
     cdp = context.new_cdp_session(page)
     cdp.send("DOM.enable")

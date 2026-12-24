@@ -197,12 +197,12 @@ def test_uv_question_pairs_with_its_own_scene_source_and_cited_questions_come_fi
     info = review_graphic.brief(m, board, review(board, m))
     panels = [line.text for line in info.lines if line.role == "panel"]
     rows = [line.text for line in info.lines if line.role == "row"]
-    assert panels[:3] == [
+    assert panels == [
         "Do workers link fresh subdirectories in parallel?",
         "Does uv-install-wheel opt into parallel traversal?",
         "When does Rayon link subtrees in parallel?",
     ]
-    assert rows[:3] == ["link.rs:212", "linker.rs:291", "lib.rs:58"]
+    assert rows == ["link.rs:212", "linker.rs:291", "lib.rs:58"]
     text = "\n".join(line.text for line in info.lines)
     assert "Inspect dependency lockfile" not in text
     assert "Cargo.lock" not in text
@@ -215,13 +215,13 @@ def test_flask_list_question_pairs_with_its_first_cited_test_and_cited_workflow_
     info = review_graphic.brief(m, board, review(board, m))
     panels = [line.text for line in info.lines if line.role == "panel"]
     rows = [line.text for line in info.lines if line.role == "row"]
-    assert panels[:2] == [
+    assert panels == [
         "Does Flask still support Python 3.10?",
         "Do tests now expect ExceptionGroup and UTC directly?",
     ]
-    assert rows[:2] == ["pyproject.toml:22", "test_appctx.py:247"]
+    assert rows == ["pyproject.toml:22", "test_appctx.py:247"]
     assert "Inspect CI workflow" not in panels
-    assert "tests.yaml" not in rows[:2]
+    assert "tests.yaml" not in rows
 
 
 def test_duplicate_basenames_keep_their_parent_path_in_review_evidence() -> None:
@@ -246,6 +246,23 @@ def test_duplicate_basenames_keep_their_parent_path_in_review_evidence() -> None
     info = review_graphic.brief(m, board, review(board, m))
     rows = [line.text for line in info.lines if line.role == "row"]
     assert rows == ["beta/Cargo.toml:24"]
+
+
+def test_fallback_stats_count_blank_added_and_removed_lines() -> None:
+    file, brief = _file("src/a.py", "code", 2, 2, 10)
+    file.pop("added")
+    file.pop("removed")
+    file["hunks"][0]["lines"] = [
+        {"op": "+", "old": None, "new": 1, "text": "line 1"},
+        {"op": "+", "old": None, "new": 2, "text": ""},
+        {"op": "-", "old": 1, "new": None, "text": "old"},
+        {"op": "-", "old": 2, "new": None, "text": "  "},
+    ]
+    m = _map([(file, brief)])
+    board = {"scenes": [{"type": "outro", "l1": "A blank line still counts."}]}
+    info = review_graphic.brief(m, board, review(board, m))
+    subtitle = [line.text for line in info.lines if line.role == "subtitle"]
+    assert subtitle == ["1 changed file · 2 lines added · 2 lines removed"]
 
 
 def test_poster_draws_pr_stats_ratio_structure_and_coverage_bar() -> None:

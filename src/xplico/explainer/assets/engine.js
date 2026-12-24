@@ -1215,8 +1215,8 @@
         const struck = prog(t, I.strike, 0.35);
         const v = struck > 0 ? 'bad' : toneAt(I.tone, t);
         const col = v ? tones(v) : C.blue;
-        if (!I.el.classList.contains('slot')) { I.el.style.borderColor = col; I.el.style.background = struck > 0 ? col + '14' : ''; }
-        else { I.el.style.borderColor = ''; I.el.style.background = ''; }
+        if (!I.el.classList.contains('slot')) { I.el.style.borderColor = col; I.el.style.setProperty('--pill-tone', struck > 0 ? col + '14' : col + '1e'); }
+        else { I.el.style.borderColor = ''; I.el.style.removeProperty('--pill-tone'); }
         glow(I.el, I.flash, t, col);
         I.el.querySelector('.pt').style.textDecoration = struck > 0.5 ? 'line-through' : 'none';
         I.el.querySelector('.pt').style.opacity = struck > 0 ? lerp(1, 0.6, struck) : 1;

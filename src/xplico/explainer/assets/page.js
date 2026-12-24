@@ -22,12 +22,26 @@
   function playing() { return hasAudio && !audio.paused && !audio.ended; }
 
   var opener = null, openerScene = 0;
+  var head = document.querySelector('.pg-head'), panelTop = 12;
   // The panel is fixed to the viewport so its diff scrolls without moving the page.
+  // Keep it below any visible page header so header controls stay clickable.
   function capPanel() {
     if (panel.hidden) return;
-    panel.style.maxHeight = Math.max(180, window.innerHeight - 24) + 'px';
+    panel.style.maxHeight = Math.max(180, window.innerHeight - panelTop - 12) + 'px';
   }
-  window.addEventListener('resize', capPanel);
+  function fitPanelTop() {
+    var top = 12;
+    if (head) {
+      var r = head.getBoundingClientRect();
+      if (r.bottom > 0) top = Math.max(top, Math.ceil(r.bottom + 14));
+    }
+    panelTop = Math.min(top, Math.max(12, window.innerHeight - 180));
+    document.documentElement.style.setProperty('--pg-panel-top', panelTop + 'px');
+    capPanel();
+  }
+  fitPanelTop();
+  window.addEventListener('resize', fitPanelTop);
+  window.addEventListener('scroll', fitPanelTop, { passive: true });
 
   var review = data.review || [];
   var reviewCards = Array.prototype.slice.call(
@@ -132,7 +146,7 @@
     main.classList.add('has-panel');
     keepStageInView();
     el('panel-close').focus();
-    capPanel();
+    fitPanelTop();
     var hit = panelDiff.querySelector('tr[data-k="' + t.key + '"]');
     if (hit) {
       hit.classList.add('hk-hit');

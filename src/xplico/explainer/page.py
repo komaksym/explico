@@ -820,7 +820,7 @@ def _scene_heading(scene: dict[str, Any]) -> str:
 
 
 def _scene_summary(scene: dict[str, Any]) -> str:
-    return _say_html([s["show"] if isinstance(s, dict) else s for s in scene.get("say", [])])
+    return " ".join(str(s["show"] if isinstance(s, dict) else s) for s in scene.get("say", []))
 
 
 def _range_label(rows: list[dict[str, Any]]) -> str:
@@ -1101,7 +1101,7 @@ def render_page(
     body = (
         _header(m, has_video, has_info, theme.ink, page_title)
         + notice_html
-        + "<a class='pg-skip' href='#priorities'>Skip to source review</a>"
+        + ("<a class='pg-skip' href='#priorities'>Skip to source review</a>" if review_html else "")
         + "<main id='main' class='pg-main'>"
         + walkthrough
         + review_html

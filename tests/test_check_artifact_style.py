@@ -250,8 +250,33 @@ def test_no_render_directories_exits_nonzero(tmp_path: Path) -> None:
     assert "no render directories" in result.stdout
 
 
+def test_truncated_png_and_invalid_utf8_artifacts_are_reported(tmp_path: Path) -> None:
+    module = _load_script()
+    render = tmp_path / "render"
+    render.mkdir()
+    (render / "run.json").write_bytes(b"\xff\xfe")
+    (render / "review.json").write_bytes(b"\xff\xfe")
+    png = _png_1x1()
+    (render / "infographic.png").write_bytes(png[:-12])
+
+    findings = module.check_artifacts(render)
+    messages = [(item.category, item.message) for item in findings]
+    assert any(
+        category == "artifacts" and "not a readable PNG" in message
+        for category, message in messages
+    ), messages
+    assert (
+        sum(category == "artifacts" and "cannot read" in message for category, message in messages)
+        == 2
+    ), messages
+
+    (render / "run.json").write_text("{}", encoding="utf-8")
+    (render / "review.json").write_text("{}", encoding="utf-8")
+    (render / "infographic.png").write_bytes(png)
+    assert module.check_artifacts(render) == []
+
+
 def test_published_artifacts_are_not_masked_by_candidates(tmp_path: Path) -> None:
-    pytest.importorskip("playwright.sync_api")
     module = _load_script()
     render = tmp_path / "render"
     (render / "infographic").mkdir(parents=True)

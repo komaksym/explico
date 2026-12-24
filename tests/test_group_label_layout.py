@@ -340,7 +340,7 @@ OVERLAP_JS = """() => {
     }
     for (const c of cards) if (hit(a.r, c.r)) hits.push({label: a.text, card: c.text});
     for (const c of texts) if (hit(a.r, c.r)) hits.push({label: a.text, text: c.text});
-    for (let j = i + 1; j < labels.length; j++) if (hit(a.r, labels[j].r)) hits.push({label: a.text, label: labels[j].text});
+    for (let j = i + 1; j < labels.length; j++) if (hit(a.r, labels[j].r)) hits.push({label: a.text, otherLabel: labels[j].text});
   }
   const groups = [...document.querySelectorAll('.grp')].filter(e => opacity(e) > 0.05).map(e => ({...rect(e), left: parseFloat(e.style.left), right: parseFloat(e.style.left) + parseFloat(e.style.width)}));
   const pills = [...document.querySelectorAll('.pill:not(.fly)')].filter(e => opacity(e) > 0.05).map(e => rect(e));

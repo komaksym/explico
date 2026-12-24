@@ -168,12 +168,14 @@ def test_group_columns_share_one_top_and_pills_keep_a_consistent_surface(
           const pills = [...scene.querySelectorAll('.pill:not(.fly)')].map((el) => ({
             box: rect(el),
             bg: getComputedStyle(el).backgroundColor,
+            fill: getComputedStyle(el).backgroundImage,
           }));
           const sparse = window.BOARD.scenes[1];
           seek(Math.max(sparse.start + 0.6, Math.min(sparse.end - 0.6, sparse.fade[0] - 0.15)));
           const sparseScene = document.querySelectorAll('.scene')[1];
           const sparsePills = [...sparseScene.querySelectorAll('.pill:not(.fly)')].map((el) => ({
             bg: getComputedStyle(el).backgroundColor,
+            fill: getComputedStyle(el).backgroundImage,
             border: getComputedStyle(el).borderColor,
           }));
           return {groups, labels, pills, sparsePills};
@@ -208,8 +210,13 @@ def test_group_columns_share_one_top_and_pills_keep_a_consistent_surface(
                 or box["top"] >= group["box"]["bottom"]
             ), (label, group)
     assert len({p["bg"] for p in state["pills"]}) == 1
-    assert state["pills"][0]["bg"] == "rgba(11, 79, 138, 0.12)"
-    # All semantic tone borders stay distinct while the pill surface is uniform,
-    # so a tone-blind pill-column detector still sees all three columns.
-    assert len({p["bg"] for p in state["sparsePills"]}) == 1
+    assert state["pills"][0]["bg"] == "rgb(230, 240, 255)"
+    # Each pill takes its semantic tone over a pale base, so tone fills and borders agree.
+    assert len({p["fill"] for p in state["pills"]}) == 3
+    assert state["sparsePills"][0]["fill"] == (
+        "linear-gradient(rgba(89, 105, 128, 0.118), rgba(89, 105, 128, 0.118))"
+    )
+    assert len({p["fill"] for p in state["sparsePills"]}) == 3
     assert len({p["border"] for p in state["sparsePills"]}) == 3
+    for pill in state["sparsePills"]:
+        assert pill["border"].replace("rgb(", "rgba(").replace(")", ", 0.118)") in pill["fill"]

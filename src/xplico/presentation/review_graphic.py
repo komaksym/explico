@@ -93,7 +93,7 @@ def _delta(file: dict[str, Any], op: str) -> int:
         for hunk in file.get("hunks", [])
         if isinstance(hunk, dict)
         for row in hunk.get("lines", [])
-        if isinstance(row, dict) and row.get("op") == op and str(row.get("text", "")).strip()
+        if isinstance(row, dict) and row.get("op") == op
     )
 
 

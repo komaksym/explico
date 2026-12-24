@@ -138,6 +138,7 @@ body.video .emount { width: 1920px; height: 1080px; }
   .list.compact .big { font-size: 96px; }
   .list.compact .lbl { font-size: 40px; }
   .list.compact .item { margin: 5px 0; gap: 18px; font-size: 25px; }
+  .list.compact .item > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
   .list.compact .item .ok { font-size: 24px; }
   .list.compact .item .c { font-size: 18px; }
   .list.compact .more { margin-top: 8px; font-size: 23px; }
@@ -158,7 +159,7 @@ body.video .emount { width: 1920px; height: 1080px; }
 .grp .gt { margin: 22px 24px 0; font: 500 24px var(--sans); letter-spacing: -0.01em; color: var(--ink-mute); white-space: nowrap; }
 .grp .gs { margin: 8px 24px 0; font: 400 31px var(--sans); color: var(--ink); white-space: nowrap; }
 .grp .gs code { color: var(--primary); font-size: 0.9em; }
-.pill { position: absolute; display: flex; align-items: center; padding: 0 24px; border: 3px solid var(--part-blue); border-radius: 14px; background: rgba(11,79,138,0.12); font: 500 40px var(--mono); color: var(--ink); opacity: 0; white-space: nowrap; }
+.pill { position: absolute; display: flex; align-items: center; padding: 0 24px; border: 3px solid var(--part-blue); border-radius: 14px; background: linear-gradient(var(--pill-tone, #0b4f8a1e), var(--pill-tone, #0b4f8a1e)) #e6f0ff; font: 500 40px var(--mono); color: var(--ink); opacity: 0; white-space: nowrap; }
 .pill.slot { border-style: dashed; border-color: var(--hairline-strong); background: transparent; }
 .pill.slot .pt { visibility: hidden; }
 .pill.fly { z-index: 3; box-shadow: 0 10px 30px rgba(11,79,138,0.28); background: linear-gradient(rgba(11,79,138,0.12), rgba(11,79,138,0.12)), var(--canvas-soft); }

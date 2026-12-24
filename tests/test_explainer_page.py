@@ -203,6 +203,48 @@ def test_page_without_video_or_infographic_has_no_audio_source_or_dialog(tmp_pat
     assert "id='info'" not in page and "id='info-open'" not in page
 
 
+def test_scene_summary_fallback_is_escaped_once_and_skip_link_needs_review(tmp_path: Path) -> None:
+    from xplico.explainer.page import render_page
+
+    m, board, _ = _change()
+    board["scenes"][1]["say"] = ["Use `run` on <tag>."]
+    page = render_page(board, m, tmp_path, 0.0, has_video=False)
+    assert "<code>run</code> on &lt;tag&gt;." in page
+    assert "&lt;code&gt;run&lt;/code&gt;" not in page
+    assert "<a class='pg-skip' href='#priorities'>" in page
+
+    bare = {"scenes": [{"type": "title", "say": ["Only a title."]}]}
+    bare_page = render_page(bare, m, tmp_path, 0.0, has_video=False)
+    assert "<a class='pg-skip'" not in bare_page
+    assert "id='priorities'" not in bare_page
+
+
+def test_header_infographic_opens_while_the_hunk_panel_is_open(tmp_path: Path) -> None:
+    from playwright.sync_api import sync_playwright
+
+    from test_page_mobile_reflow import _png
+    from xplico.explainer.check import verify_board
+    from xplico.explainer.page import render_page
+    from xplico.explainer.render import render
+    from xplico.explainer.voice import NoneBackend
+
+    m, board, _ = _change()
+    render(board, m, verify_board(board, m), tmp_path, NoneBackend(), None, keys_only=True)
+    render_page(board, m, tmp_path, 0.0, has_video=False, infographic=_png(320, 180))
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        page.goto((tmp_path / "page.html").as_uri())
+        page.wait_for_function("window.xplicoPage !== undefined")
+        page.locator("#strip button").nth(1).click()
+        page.locator("#scale .pg-hit").first.click()
+        page.wait_for_selector("#panel:not([hidden])")
+        page.click("#info-open")
+        page.wait_for_function("document.querySelector('#info').open")
+        page.wait_for_function("document.querySelector('#info img').naturalWidth === 320")
+        browser.close()
+
+
 def test_outro_hands_off_to_github_in_video_and_clickable_page(tmp_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
