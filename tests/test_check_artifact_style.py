@@ -293,7 +293,12 @@ def test_clean_render_passes_and_ignores_code_token_undefined(tmp_path: Path, ro
 def test_undefined_list_heading_names_pr_and_scene(tmp_path: Path) -> None:
     pytest.importorskip("playwright.sync_api")
     renders = tmp_path / "renders"
-    _write_render(renders, slug="svelte-19013", list_heading=True)
+    render = _write_render(renders, slug="svelte-19013", list_heading=True)
+    page = render / "page.html"
+    html = page.read_text(encoding="utf-8")
+    needle = '"heading": "Checks for the change"'
+    assert needle in html
+    page.write_text(html.replace(needle, '"heading": "undefined"'), encoding="utf-8")
 
     result = _run_cli(str(renders))
     assert result.returncode == 1
@@ -307,6 +312,18 @@ def test_undefined_list_heading_names_pr_and_scene(tmp_path: Path) -> None:
 def test_settled_arrow_label_collision_fails_scene(tmp_path: Path) -> None:
     pytest.importorskip("playwright.sync_api")
     render = _write_render(tmp_path / "renders", slug="groups-collision", arrow=True)
+    page = render / "page.html"
+    html = page.read_text(encoding="utf-8")
+    assert "</head>" in html
+    page.write_text(
+        html.replace(
+            "</head>",
+            "<style>#scale .galabel{left:600px !important;top:423px !important;"
+            "width:900px !important;transform:none !important}</style></head>",
+            1,
+        ),
+        encoding="utf-8",
+    )
     result = _run_cli(str(render), as_json=True)
     report = _report(result)
     assert result.returncode == 1

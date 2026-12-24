@@ -45,8 +45,8 @@ body.pg button:hover:not(:disabled), body.pg .pg-btn:hover { border-color: var(-
 body.pg button:disabled { opacity: .4; cursor: default; }
 body.pg button:focus-visible, body.pg a:focus-visible, body.pg summary:focus-visible, body.pg article:focus-visible, body.pg #pg-diff:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
-.pg-skip { position: absolute; left: -9999px; top: 0; padding: 7px 12px; background: var(--primary); color: var(--on-primary); border-radius: 0 0 8px 0; z-index: 80; }
-.pg-skip:focus { left: 0; color: var(--on-primary); }
+.pg-skip { position: absolute; left: 0; top: 0; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; background: var(--primary); color: var(--on-primary); border-radius: 0 0 8px 0; z-index: 80; }
+.pg-skip:focus { width: auto; height: auto; padding: 7px 12px; overflow: visible; clip-path: none; color: var(--on-primary); }
 
 /* Header: real artifact identity, real PR metadata, real diff totals. */
 .pg-head { max-width: var(--page-w); margin: 0 auto 14px; padding-bottom: 13px; border-bottom: 1px solid var(--hairline); display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; }

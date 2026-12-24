@@ -134,7 +134,7 @@ def _is_png(path: Path) -> bool:
     if len(head) < 24 or head[:8] != PNG_SIGNATURE or head[12:16] != b"IHDR":
         return False
     width, height = struct.unpack(">II", head[16:24])
-    return width > 0 and height > 0
+    return bool(width > 0 and height > 0)
 
 
 def check_artifacts(render_dir: Path) -> list[Finding]:
@@ -304,6 +304,7 @@ SCENES_JS = r"""
   }
   const HEADING_SELECTOR = [
     '.ptitle', '.kicker', '.calc-h', '.list .head .big', '.list .head .lbl',
+    '.pg-list-heading',
     '.bars .head .big', '.bars .head .lbl', '.diff .dlabel', '.rc .q',
     '.grp .gt', '.grp .gs', '.galabel', '.outro .l1', '.outro .l2',
     '.outro .tip .tlabel', '.scap', '.slabel', '.stat .l', '.stat .v', '.gnote', '.dnote',
