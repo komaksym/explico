@@ -525,9 +525,13 @@
     }
     const totalW = sumW + gaps.reduce((a, b) => a + b, 0);
     let x = (W - totalW) / 2;
+    // Align all columns to the tallest column's top so group titles, subtitles
+    // and first pills share one baseline row across the stage. Centering each
+    // column independently staggers the headers and lets short cards drift down.
+    const colHs = list.map(c => c.reduce((a, g) => a + g.fh, 0) + 56 * (c.length - 1));
+    const topY = list.length ? Math.max(130, 480 - Math.max(...colHs) / 2) : 130;
     list.forEach((c, j) => {
-      const colH = c.reduce((a, g) => a + g.fh, 0) + 56 * (c.length - 1);
-      let y = Math.max(130, 480 - colH / 2);
+      let y = topY;
       c.forEach(g => { g.x = Math.round(c.length > 1 ? x : x + (colW[j] - g.fw) / 2); g.y = Math.round(y); y += g.fh + 56; });
       x += colW[j] + (gaps[j] || 0);
     });
@@ -1211,7 +1215,7 @@
         const struck = prog(t, I.strike, 0.35);
         const v = struck > 0 ? 'bad' : toneAt(I.tone, t);
         const col = v ? tones(v) : C.blue;
-        if (!I.el.classList.contains('slot')) { I.el.style.borderColor = col; I.el.style.background = col + (struck > 0 ? '14' : '1f'); }
+        if (!I.el.classList.contains('slot')) { I.el.style.borderColor = col; I.el.style.background = struck > 0 ? col + '14' : ''; }
         else { I.el.style.borderColor = ''; I.el.style.background = ''; }
         glow(I.el, I.flash, t, col);
         I.el.querySelector('.pt').style.textDecoration = struck > 0.5 ? 'line-through' : 'none';
@@ -1324,7 +1328,7 @@
       const natural = () => { wrap.style.height = 'auto'; const h = wrap.offsetHeight; wrap.style.height = ''; return h; };
       wrap.classList.add('featured');
       let h = natural();
-      if (h > 690) { wrap.classList.add('dense'); h = natural(); }
+      if (h > 720) { wrap.classList.add('dense'); h = natural(); }
       if (h > 734) {
         wrap.classList.remove('featured', 'dense');
         if (wrap.offsetHeight + 140 > 858) wrap.classList.add('compact');

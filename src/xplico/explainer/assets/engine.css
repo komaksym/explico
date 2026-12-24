@@ -108,10 +108,10 @@ body.video .emount { width: 1920px; height: 1080px; }
     display: flex; flex-direction: column; justify-content: center;
   }
   .list.featured .head { margin-bottom: 44px; gap: 28px; }
-  .list.featured .big { font: 600 150px/0.95 var(--sans); letter-spacing: -0.02em; }
+  .list.featured .big { font: 600 120px/0.95 var(--sans); letter-spacing: -0.02em; }
   .list.featured .lbl { font: 300 64px/1.08 var(--sans); letter-spacing: -0.02em; }
   .list.featured .item {
-    align-items: baseline; gap: 24px; margin: 0 0 14px; padding: 16px 26px;
+    align-items: baseline; gap: 24px; margin: 0 0 14px; padding: 28px 28px;
     border: 1px solid var(--hairline); border-radius: 16px;
     background: var(--canvas-soft); font: 400 36px/1.35 var(--sans);
   }
