@@ -22,18 +22,77 @@
   function playing() { return hasAudio && !audio.paused && !audio.ended; }
 
   var opener = null, openerScene = 0;
-  // The panel is absolutely positioned in the page flow, so cap its height to the
-  // space actually left in the viewport; the diff inside then scrolls for real.
+  // The panel is fixed to the viewport so its diff scrolls without moving the page.
   function capPanel() {
     if (panel.hidden) return;
-    var avail = window.innerHeight - Math.max(panel.getBoundingClientRect().top, 12) - 12;
-    if (avail < 160 && typeof panel.scrollIntoView === 'function') {
-      panel.scrollIntoView({ block: 'nearest' });
-      avail = window.innerHeight - Math.max(panel.getBoundingClientRect().top, 12) - 12;
-    }
-    panel.style.maxHeight = Math.max(0, avail) + 'px';
+    panel.style.maxHeight = Math.max(180, window.innerHeight - 24) + 'px';
   }
   window.addEventListener('resize', capPanel);
+
+  var review = data.review || [];
+  var reviewCards = Array.prototype.slice.call(
+    document.querySelectorAll('#priorities article[data-stop]')
+  );
+  var diffPanels = Array.prototype.slice.call(document.querySelectorAll('.pg-diff-panel'));
+  var questionText = el('pg-q-text'), questionScene = el('pg-q-scene'), questionHeading = el('pg-q-heading');
+  var diffPath = el('pg-diff-path'), diffRange = el('pg-diff-range'), diffGh = el('pg-diff-gh'), diffReceipt = el('pg-diff-receipt');
+  var selectedStop = 0;
+
+  function selectStop(i) {
+    if (i < 0 || i >= review.length) return;
+    selectedStop = i;
+    var stop = review[i];
+    reviewCards.forEach(function (card, j) {
+      var on = j === i;
+      card.classList.toggle('on', on);
+      if (on) card.setAttribute('aria-current', 'true'); else card.removeAttribute('aria-current');
+    });
+    diffPanels.forEach(function (panelEl, j) { panelEl.hidden = j !== i; });
+    if (questionText) questionText.innerHTML = stop.question_html || '';
+    if (questionScene) questionScene.textContent = '· Scene ' + (stop.scene + 1);
+    if (questionHeading) {
+      questionHeading.textContent = stop.heading || '';
+      questionHeading.hidden = !stop.heading;
+    }
+    if (diffPath) diffPath.textContent = stop.path || '';
+    if (diffRange) diffRange.textContent = stop.range || '';
+    if (diffGh) diffGh.href = stop.url || '#';
+    if (diffReceipt) {
+      diffReceipt.href = stop.url || '#';
+      diffReceipt.textContent = stop.receipt || '';
+    }
+  }
+
+  function syncStopForScene(i) {
+    for (var k = 0; k < review.length; k++) {
+      if (review[k].scene === i) { selectStop(k); return; }
+    }
+  }
+
+  reviewCards.forEach(function (card, i) {
+    card.addEventListener('click', function (e) {
+      if (e.target.closest('a,button,summary')) return;
+      selectStop(i);
+    });
+    card.addEventListener('keydown', function (e) {
+      if (e.target !== card) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectStop(i); }
+    });
+  });
+  document.querySelectorAll('.pg-inspect').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      selectStop(Number(a.dataset.stop));
+      var diff = el('pg-diff');
+      if (diff && diff.scrollIntoView) diff.scrollIntoView({ block: 'nearest' });
+    });
+  });
+  document.querySelectorAll('.pg-qnav a').forEach(function (a) {
+    a.addEventListener('click', function () {
+      var match = /^#priority-(\d+)$/.exec(a.getAttribute('href') || '');
+      if (match) selectStop(Number(match[1]) - 1);
+    });
+  });
 
   function closePanel(refocus) {
     var wasOpen = !panel.hidden;
@@ -48,6 +107,19 @@
     opener = null;
   }
 
+  function keepStageInView() {
+    if (!stage || !stage.getBoundingClientRect) return;
+    var r = stage.getBoundingClientRect();
+    if (r.height > window.innerHeight - 16) {
+      if (typeof stage.scrollIntoView === 'function') stage.scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    var delta = 0;
+    if (r.top < 8) delta = Math.floor(r.top) - 8;
+    else if (r.bottom > window.innerHeight - 8) delta = Math.ceil(r.bottom - (window.innerHeight - 8));
+    if (delta) window.scrollBy(0, delta);
+  }
+
   function openHunk(k) {
     var t = data.targets[cur][k];
     panelTitle.textContent = t.label;
@@ -58,6 +130,7 @@
     openerScene = cur;
     panel.hidden = false;
     main.classList.add('has-panel');
+    keepStageInView();
     el('panel-close').focus();
     capPanel();
     var hit = panelDiff.querySelector('tr[data-k="' + t.key + '"]');
@@ -122,10 +195,40 @@
     }
   }
 
+  function ensureListHeading(i) {
+    var source = scenes[i];
+    if (!source || source.type !== 'list') return;
+    var list = scale.querySelector('.list');
+    if (!list) return;
+    var heading = typeof source.heading === 'string' ? source.heading.trim() : '';
+    var head = list.querySelector('.head');
+    if (!head) {
+      if (!heading) return;
+      head = document.createElement('div');
+      head.className = 'head';
+      list.insertBefore(head, list.firstChild);
+    }
+    var big = head.querySelector('.big'), lbl = head.querySelector('.lbl');
+    [big, lbl].forEach(function (part) {
+      if (part && (part.textContent.trim() === 'undefined' || !part.textContent.trim())) {
+        part.hidden = true;
+        part.textContent = '';
+      }
+    });
+    if (!heading || list.textContent.indexOf(heading) !== -1) return;
+    var hasSize = !!(big && !big.hidden && big.textContent.trim())
+      || !!(lbl && !lbl.hidden && lbl.textContent.trim());
+    var eyebrow = document.createElement('span');
+    eyebrow.className = 'pg-list-heading' + (hasSize ? '' : ' pg-list-heading-solo');
+    eyebrow.textContent = heading;
+    head.insertBefore(eyebrow, head.firstChild);
+  }
+
   function mount(i) {
     scale.innerHTML = '';
     seek = window.xplicoMount(scale, board, i);
     decorate(i);
+    ensureListHeading(i);
     var targets = data.targets[i];
     if (targets.length && targets[0].id) {
       // Group boxes: each target names the box it opens.
@@ -165,6 +268,24 @@
     });
   }
 
+  function fmtTime(t) {
+    t = Math.max(0, t || 0);
+    var m = Math.floor(t / 60), s = Math.floor(t % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function updateNow() {
+    var now = el('pg-now');
+    if (!now) return;
+    var parts = ['Scene ' + (cur + 1) + ' of ' + scenes.length];
+    if (hasAudio) {
+      parts.push(fmtTime(audio.currentTime));
+      parts.push(playing() ? 'Playing' : (audio.currentTime > 0 ? 'Paused' : 'Ready'));
+    }
+    var label = parts.join(' · ');
+    if (now.textContent !== label) now.textContent = label;
+  }
+
   function update() {
     counter.textContent = 'Scene ' + (cur + 1) + ' of ' + scenes.length;
     prevBtn.disabled = cur === 0;
@@ -174,6 +295,7 @@
       b.classList.toggle('on', i === cur);
       if (i === cur) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
     });
+    updateNow();
   }
 
   function show(i) {
@@ -187,6 +309,7 @@
     if (keep) audio.currentTime = scenes[i].start;
     seek(keep ? scenes[i].start : rest(scenes[i]));
     update();
+    syncStopForScene(i);
   }
 
   // Stepping to another scene fades the old scene out first, then the new scene in.
@@ -221,8 +344,10 @@
       closePanel(false);
       mount(cur);
       update();
+      syncStopForScene(cur);
     }
     seek(t);
+    updateNow();
     if (playing()) frame = requestAnimationFrame(tick);
   }
 
@@ -393,13 +518,15 @@
       closePanel(false);
       mount(i);
       update();
+      syncStopForScene(i);
     }
     seek(t);
+    updateNow();
   }
   function start() {
     fit();
     show(0);
-    window.xplicoPage = { show: show, seek: seekAny, scene: function () { return cur; } };
+    window.xplicoPage = { show: show, seek: seekAny, scene: function () { return cur; }, selectStop: selectStop, selectedStop: function () { return selectedStop; } };
   }
   var fonts = window.xplicoFontsReady || Promise.resolve();
   fonts.then(start, start);

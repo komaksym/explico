@@ -959,7 +959,7 @@ def test_long_code_lines_wrap_inside_their_reading_fold(tmp_path: Path) -> None:
                         .map(c => c.textContent.slice(0, 40));
                 })"""
             )
-            page.screenshot(path=str(out / "folds.png"), full_page=True)
+            page.screenshot(path=str(out / "folds.png"))
             browser.close()
         assert spill == [], f"{name}: fold cells spill past the card: {spill[:3]}"
 
@@ -1341,6 +1341,280 @@ def test_page_title_override_labels_the_pr_title_as_metadata(tmp_path: Path) -> 
         assert heading.group(1) == "Add a <code>thing</code> parameter"
         assert title.group(1) == "Add a thing parameter"
         assert "(metadata)" not in page.split("</header>")[0]
+
+
+def _split_review_change() -> tuple[dict[str, Any], dict[str, Any]]:
+    """Two source stops, a list heading, and a list question from real-shaped inputs."""
+    head = "b" * 40
+    base = "a" * 40
+    m: dict[str, Any] = {
+        "pr": "org/repo#31",
+        "title": "Split source review",
+        "author": "alice",
+        "base_sha": base,
+        "head_sha": head,
+        "files": [
+            {
+                "path": "src/loader.py",
+                "kind": "code",
+                "added": 2,
+                "removed": 0,
+                "hunks": [
+                    {
+                        "old_start": 8,
+                        "new_start": 8,
+                        "lines": [
+                            {"op": " ", "old": 9, "new": 9, "text": "def keep():"},
+                            {"op": "+", "new": 10, "text": "def load_rows(path: str) -> int:"},
+                            {"op": "+", "new": 11, "text": "    return len(path.splitlines())"},
+                        ],
+                    }
+                ],
+            },
+            {
+                "path": "src/validator.py",
+                "kind": "code",
+                "added": 2,
+                "removed": 0,
+                "hunks": [
+                    {
+                        "old_start": 23,
+                        "new_start": 23,
+                        "lines": [
+                            {"op": "+", "new": 24, "text": "def validate_rows(rows: int) -> bool:"},
+                            {"op": "+", "new": 25, "text": "    return rows > 0"},
+                        ],
+                    }
+                ],
+            },
+        ],
+    }
+    board: dict[str, Any] = {
+        "scenes": [
+            {"type": "title", "say": ["A small change lands."], "cues": []},
+            {
+                "type": "groups",
+                "start": 0.0,
+                "end": 4.0,
+                "fade": [3.5, 4.0],
+                "say": ["Load rows, then validate them."],
+                "sentences": [{"t": 0.0, "end": 3.5, "show": "Load rows, then validate them."}],
+                "review_question": "Does loading split rows before validation preserve the count?",
+                "groups": [
+                    {
+                        "id": "g1",
+                        "col": 0,
+                        "title": "Loader",
+                        "items": [{"id": "a1", "text": "load_rows", "line": "src/loader.py:10"}],
+                    }
+                ],
+                "cues": [{"at": [0, 0.0], "do": "show", "ids": ["g1"], "step": 0.3}],
+                "cite": [{"line": "src/loader.py:10", "match": "load_rows"}],
+            },
+            {
+                "type": "groups",
+                "start": 4.0,
+                "end": 8.0,
+                "fade": [7.5, 8.0],
+                "say": ["Validate the loaded rows."],
+                "sentences": [{"t": 0.0, "end": 7.5, "show": "Validate the loaded rows."}],
+                "review_question": "Does validation reject an empty row count?",
+                "groups": [
+                    {
+                        "id": "g2",
+                        "col": 0,
+                        "title": "Validator",
+                        "items": [
+                            {"id": "a2", "text": "validate_rows", "line": "src/validator.py:24"}
+                        ],
+                    }
+                ],
+                "cues": [{"at": [0, 0.0], "do": "show", "ids": ["g2"], "step": 0.3}],
+                "cite": [{"line": "src/validator.py:24", "match": "validate_rows"}],
+            },
+            {
+                "type": "list",
+                "start": 8.0,
+                "end": 12.0,
+                "fade": [11.5, 12.0],
+                "heading": "What the new tests pin",
+                "review_question": "Do the tests cover both zero and non-zero rows?",
+                "items": [
+                    {
+                        "id": "t1",
+                        "text": "validate_rows(0)",
+                        "tone": "proof",
+                        "cite": "src/validator.py:24",
+                        "url": f"https://github.com/org/repo/blob/{head}/src/validator.py#L24",
+                    }
+                ],
+                "say": ["Tests pin both paths."],
+                "cues": [{"at": [0, 0.0], "do": "items", "step": 0.2}],
+            },
+        ]
+    }
+    return m, board
+
+
+def test_split_source_review_shows_real_questions_diff_and_selection(tmp_path: Path) -> None:
+    from playwright.sync_api import sync_playwright
+
+    from xplico.explainer.page import render_page
+
+    m, board = _split_review_change()
+    render_page(board, m, tmp_path, 12.0, has_video=False)
+
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.goto((tmp_path / "page.html").as_uri())
+        page.wait_for_selector("#priorities .pg-question")
+        # The split review is above the walkthrough, though DOM order keeps #stage first.
+        review_box = page.locator("#priorities").bounding_box()
+        stage_box = page.locator("#stage").bounding_box()
+        assert review_box is not None and stage_box is not None
+        assert review_box["y"] < stage_box["y"]
+        assert page.locator("#priorities article").count() == 2
+        assert (
+            page.locator(".pg-question")
+            .inner_text()
+            .find("Does loading split rows before validation preserve the count?")
+            >= 0
+        )
+        assert page.locator("#pg-diff-path").inner_text().endswith("src/loader.py")
+        assert page.locator("#pg-diff-range").inner_text() == "L9–L11"
+        diff = page.locator("#pg-diff-body .pg-diff-panel:not([hidden])")
+        assert diff.locator("table.hk .hk-add").count() == 2
+        assert diff.locator("table.hk .hk-add .hk-t span[class^='t-']").count() >= 1
+        first_url = page.locator("#pg-diff-gh").get_attribute("href") or ""
+        assert first_url == (f"https://github.com/org/repo/blob/{m['head_sha']}/src/loader.py#L10")
+        assert page.locator("#pg-diff-receipt").get_attribute("href") == first_url
+
+        second = page.locator("#priorities article").nth(1)
+        second.locator(".pg-inspect").click()
+        assert (
+            "Does validation reject an empty row count?"
+            in page.locator(".pg-question").inner_text()
+        )
+        assert page.locator("#pg-diff-path").inner_text().endswith("src/validator.py")
+        assert page.locator("#pg-diff-body .pg-diff-panel:not([hidden]) .hk-add").count() == 2
+        assert page.locator("#pg-diff-gh").get_attribute("href") == (
+            f"https://github.com/org/repo/blob/{m['head_sha']}/src/validator.py#L24"
+        )
+        assert second.get_attribute("aria-current") == "true"
+        assert page.locator("#priorities details.pr-code").count() == 2
+        browser.close()
+
+
+def test_list_heading_and_question_render_in_stage_and_review_notes(tmp_path: Path) -> None:
+    from playwright.sync_api import sync_playwright
+
+    from xplico.explainer.page import render_page
+
+    m, board = _split_review_change()
+    page_html = render_page(board, m, tmp_path, 12.0, has_video=False)
+
+    # Documented list.heading and review_question are in the page even before the engine
+    # learns to render heading: the page shows scene notes and the custom stage fix.
+    assert "What the new tests pin" in page_html
+    assert "Do the tests cover both zero and non-zero rows?" in page_html
+
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.goto((tmp_path / "page.html").as_uri())
+        page.locator("#strip button").last.click()
+        page.wait_for_selector("#scale .list")
+        text = page.locator("#scale .list").inner_text()
+        assert "What the new tests pin" in text
+        assert "undefined" not in text.lower()
+        assert text.count("What the new tests pin") == 1
+        assert (
+            "Do the tests cover both zero and non-zero rows?"
+            in page.locator(".pg-scene-notes").inner_text()
+        )
+        browser.close()
+
+
+def test_reading_path_uses_progressive_disclosure_without_inner_scroll(tmp_path: Path) -> None:
+    from playwright.sync_api import sync_playwright
+
+    from xplico.explainer.page import render_page
+    from xplico.explainer.units import units
+
+    m = json.loads((ROOT / "tests/data/explainer/maps/pr4.json").read_text())
+    all_units = units(m)
+    board = {
+        "scenes": [],
+        "reading": [{"units": [u["id"]], "say": f"Explains {u['name']}."} for u in all_units],
+    }
+    render_page(board, m, tmp_path, 0.0, has_video=False)
+
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(headless=True)
+        page = browser.new_page(viewport={"width": 1440, "height": 900})
+        page.goto((tmp_path / "page.html").as_uri())
+        page.wait_for_selector("#reading")
+        assert page.locator("#reading .rd-name").count() == len(all_units)
+        assert page.locator("#reading .rd-p").count() == len(all_units)
+        names = page.locator("#reading .rd-name")
+        visible_before = sum(names.nth(i).is_visible() for i in range(names.count()))
+        assert 0 < visible_before < len(all_units), visible_before
+        more = page.locator("#reading details.rd-more").first
+        assert more.count() == 1
+        summary = more.locator(":scope > summary").inner_text()
+        assert "more" in summary and "entries" in summary
+        overflow = page.locator("#reading").evaluate(
+            """e => ({overflow: getComputedStyle(e).overflowY,
+                      scroll: e.scrollHeight, client: e.clientHeight})"""
+        )
+        assert overflow["overflow"] not in ("auto", "scroll")
+        assert overflow["scroll"] <= overflow["client"] + 2
+        more.locator(":scope > summary").click()
+        assert more.get_attribute("open") is not None
+        visible_after = sum(names.nth(i).is_visible() for i in range(names.count()))
+        assert visible_after > visible_before
+        browser.close()
+
+
+def test_split_review_reflows_at_desktop_and_mobile_without_overflow(tmp_path: Path) -> None:
+    from playwright.sync_api import sync_playwright
+
+    from xplico.explainer.page import render_page
+
+    m, board = _split_review_change()
+    render_page(board, m, tmp_path, 12.0, has_video=False)
+
+    with sync_playwright() as driver:
+        browser = driver.chromium.launch(headless=True)
+        for width, height in ((1440, 900), (390, 844)):
+            page = browser.new_page(viewport={"width": width, "height": height})
+            page.goto((tmp_path / "page.html").as_uri())
+            page.wait_for_selector("#priorities .pg-split")
+            report = page.evaluate(
+                """() => {
+                  const root = document.querySelector('#priorities');
+                  const left = root.querySelector('.pg-pane-left').getBoundingClientRect();
+                  const right = root.querySelector('.pg-pane-right').getBoundingClientRect();
+                  const diff = root.querySelector('.pg-diff-head').getBoundingClientRect();
+                  const gh = root.querySelector('#pg-diff-gh').getBoundingClientRect();
+                  return {vw: document.documentElement.clientWidth,
+                    docW: document.documentElement.scrollWidth,
+                    rootW: root.scrollWidth, rootCW: root.clientWidth,
+                    left: [left.x, left.y, left.width, left.height],
+                    right: [right.x, right.y, right.width, right.height],
+                    diffW: diff.width, ghRight: gh.right};
+                }"""
+            )
+            assert report["docW"] <= report["vw"]
+            assert report["rootW"] <= report["rootCW"] + 1
+            assert report["ghRight"] <= report["vw"]
+            if width >= 1440:
+                assert report["right"][0] >= report["left"][0] + report["left"][2] - 1
+            else:
+                assert report["right"][1] >= report["left"][1] + report["left"][3] - 1
+            page.close()
+        browser.close()
 
 
 def test_panel_close_button_does_not_wrap_on_mobile() -> None:
