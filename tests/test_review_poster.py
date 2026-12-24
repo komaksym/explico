@@ -1,0 +1,295 @@
+"""Editorial review poster: PR data, scene pairing, and offline OCR gate."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any
+
+from xplico.explainer.review import review
+from xplico.presentation import review_graphic
+from xplico.presentation.infographic import gate
+
+
+def _file(
+    path: str,
+    kind: str,
+    added: int,
+    removed: int,
+    *lines: int,
+    sensitive: str | None = None,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    hunks = [
+        {
+            "old_start": lines[0] if lines else 1,
+            "new_start": lines[0] if lines else 1,
+            "lines": [
+                {"op": "+", "old": None, "new": number, "text": f"line {number}"}
+                for number in lines
+            ],
+        }
+    ]
+    file = {
+        "path": path,
+        "kind": kind,
+        "status": "modified",
+        "added": added,
+        "removed": removed,
+        "hunks": hunks,
+    }
+    brief = {"path": path, "kind": kind, "added": added, "removed": removed}
+    if sensitive:
+        brief["sensitive"] = sensitive
+    return file, brief
+
+
+def _map(files: list[tuple[dict[str, Any], dict[str, Any]]]) -> dict[str, Any]:
+    return {
+        "pr": "acme/widget#7",
+        "title": "Change a widget",
+        "author": "ann",
+        "base_sha": "1" * 40,
+        "head_sha": "2" * 40,
+        "files": [file for file, _ in files],
+        "symbols": [],
+        "edges": [],
+        "brief": {"files": [brief for _, brief in files]},
+    }
+
+
+def _groups(groups: list[tuple[str, str]], arrows: list[tuple[str, str]]) -> dict[str, Any]:
+    ids = {title: f"g{index}" for index, (title, _) in enumerate(groups)}
+    return {
+        "type": "groups",
+        "groups": [
+            {
+                "id": ids[title],
+                "title": title,
+                "sub": sub,
+                "items": [{"id": ids[title] + "_item", "text": sub}],
+            }
+            for title, sub in groups
+        ],
+        "cues": [
+            {"do": "arrow", "from": ids[first], "to": ids[second]} for first, second in arrows
+        ],
+    }
+
+
+def _uv_inputs() -> tuple[dict[str, Any], dict[str, Any]]:
+    files = [
+        _file("Cargo.lock", "generated", 2, 0, sensitive="dependency lockfile"),
+        _file("crates/uv-fs/src/link.rs", "code", 224, 25, 212),
+        _file("crates/uv-install-wheel/src/linker.rs", "code", 1, 0, 291),
+        _file(
+            "crates/uv-install-wheel/Cargo.toml",
+            "config",
+            1,
+            1,
+            24,
+            sensitive="dependency manifest",
+        ),
+        _file("crates/uv-fs/Cargo.toml", "config", 3, 0, 61, sensitive="dependency manifest"),
+        _file("crates/uv-threads/src/lib.rs", "code", 11, 2, 58),
+    ]
+    m = _map(files)
+    titles = [
+        ("Wheel install", "Parallel flag sets link_dir"),
+        ("Split subtrees", "Queue new first-level dirs"),
+        ("Rayon workers", "Share siblings in one scope"),
+    ]
+    scene1 = _groups(
+        titles,
+        [("Wheel install", "Split subtrees"), ("Split subtrees", "Rayon workers")],
+    )
+    scene1["review_question"] = "Do workers link fresh subdirectories in parallel?"
+    scene1["cite"] = [{"line": "crates/uv-fs/src/link.rs:212", "match": "parallel"}]
+    board = {
+        "scenes": [
+            {"type": "title", "say": ["Installs split into parallel subtree links."]},
+            scene1,
+            {
+                "type": "list",
+                "review_question": "Does uv-install-wheel opt into parallel traversal?",
+                "items": [
+                    {
+                        "text": ".with_parallel_traversal()",
+                        "cite": "crates/uv-install-wheel/src/linker.rs:291",
+                    },
+                    {
+                        "text": 'features = ["rayon"]',
+                        "cite": "crates/uv-install-wheel/Cargo.toml:24",
+                    },
+                    {
+                        "text": 'rayon = ["dep:rayon", "dep:uv-threads"]',
+                        "cite": "crates/uv-fs/Cargo.toml:61",
+                    },
+                ],
+            },
+            {
+                "type": "list",
+                "review_question": "When does Rayon link subtrees in parallel?",
+                "items": [{"text": "RAYON_INIT", "cite": "crates/uv-threads/src/lib.rs:58"}],
+            },
+            {"type": "outro", "l1": "Wheel subdirectories link in parallel."},
+        ]
+    }
+    return m, board
+
+
+def _flask_inputs() -> tuple[dict[str, Any], dict[str, Any]]:
+    files = [
+        _file(".github/workflows/tests.yaml", "config", 1, 2, 30, sensitive="CI workflow"),
+        _file("pyproject.toml", "config", 4, 10, 22, sensitive="dependency manifest"),
+        _file("tests/test_appctx.py", "test", 11, 17, 247),
+        _file("tests/test_json_tag.py", "test", 2, 2, 24),
+        _file("docs/installation.rst", "docs", 1, 1, 8),
+        _file("uv.lock", "opaque", 40, 389, sensitive="dependency lockfile"),
+    ]
+    m = _map(files)
+    scene1 = _groups(
+        [
+            ("Python 3.10", "CI and metadata allow 3.10"),
+            ("Python 3.11", "CI and metadata require 3.11"),
+            ("Simplified code", "Compatibility branches disappear"),
+        ],
+        [("Python 3.10", "Python 3.11"), ("Python 3.11", "Simplified code")],
+    )
+    scene1["review_question"] = "Does Flask still support Python 3.10?"
+    scene1["cite"] = [
+        {"line": "pyproject.toml:22", "match": "requires-python"},
+        {"line": ".github/workflows/tests.yaml:30", "match": "python"},
+    ]
+    board = {
+        "scenes": [
+            {"type": "title", "say": ["Python 3.11 becomes the floor."]},
+            scene1,
+            {
+                "type": "list",
+                "review_question": "Do tests now expect ExceptionGroup and UTC directly?",
+                "items": [
+                    {
+                        "text": "with pytest.raises(ExceptionGroup",
+                        "cite": "tests/test_appctx.py:247",
+                    },
+                    {"text": "datetime.now(tz=UTC)", "cite": "tests/test_json_tag.py:24"},
+                    {
+                        "text": "Flask supports Python 3.11 and newer",
+                        "cite": "docs/installation.rst:8",
+                    },
+                ],
+            },
+            {"type": "outro", "l1": "Flask now requires Python 3.11."},
+        ]
+    }
+    return m, board
+
+
+def test_uv_question_pairs_with_its_own_scene_source_and_cited_questions_come_first() -> None:
+    m, board = _uv_inputs()
+    info = review_graphic.brief(m, board, review(board, m))
+    panels = [line.text for line in info.lines if line.role == "panel"]
+    rows = [line.text for line in info.lines if line.role == "row"]
+    assert panels[:3] == [
+        "Do workers link fresh subdirectories in parallel?",
+        "Does uv-install-wheel opt into parallel traversal?",
+        "When does Rayon link subtrees in parallel?",
+    ]
+    assert rows[:3] == ["link.rs:212", "linker.rs:291", "lib.rs:58"]
+    text = "\n".join(line.text for line in info.lines)
+    assert "Inspect dependency lockfile" not in text
+    assert "Cargo.lock" not in text
+
+
+def test_flask_list_question_pairs_with_its_first_cited_test_and_cited_workflow_is_not_uncited() -> (
+    None
+):
+    m, board = _flask_inputs()
+    info = review_graphic.brief(m, board, review(board, m))
+    panels = [line.text for line in info.lines if line.role == "panel"]
+    rows = [line.text for line in info.lines if line.role == "row"]
+    assert panels[:2] == [
+        "Does Flask still support Python 3.10?",
+        "Do tests now expect ExceptionGroup and UTC directly?",
+    ]
+    assert rows[:2] == ["pyproject.toml:22", "test_appctx.py:247"]
+    assert "Inspect CI workflow" not in panels
+    assert "tests.yaml" not in rows[:2]
+
+
+def test_duplicate_basenames_keep_their_parent_path_in_review_evidence() -> None:
+    files = [
+        _file("crates/alpha/Cargo.toml", "config", 1, 0, 24),
+        _file("crates/beta/Cargo.toml", "config", 1, 0, 24),
+    ]
+    m = _map(files)
+    board = {
+        "scenes": [
+            {
+                "type": "list",
+                "review_question": "Does beta enable the parallel feature?",
+                "items": [
+                    {"text": "features", "cite": "crates/beta/Cargo.toml:24"},
+                    {"text": "other", "cite": "crates/alpha/Cargo.toml:24"},
+                ],
+            },
+            {"type": "outro", "l1": "Both manifests change."},
+        ]
+    }
+    info = review_graphic.brief(m, board, review(board, m))
+    rows = [line.text for line in info.lines if line.role == "row"]
+    assert rows == ["beta/Cargo.toml:24"]
+
+
+def test_poster_draws_pr_stats_ratio_structure_and_coverage_bar() -> None:
+    files = [
+        _file("src/a.py", "code", 5, 2, 10),
+        _file("tests/test_a.py", "test", 2, 3, 4),
+    ]
+    m = _map(files)
+    scene = _groups(
+        [("Input", "One value"), ("Output", "Two values")],
+        [("Input", "Output")],
+    )
+    scene["review_question"] = "Does a change the widget?"
+    scene["cite"] = [{"line": "src/a.py:10", "match": "widget"}]
+    board = {
+        "scenes": [
+            scene,
+            {"type": "outro", "l1": "A changes to a widget."},
+        ]
+    }
+    info = review_graphic.brief(m, board, review(board, m))
+    subtitle = [line.text for line in info.lines if line.role == "subtitle"]
+    assert subtitle == ["2 changed files · 7 lines added · 5 lines removed"]
+    html = review_graphic.render_html(info)
+    plain = re.sub(r"<[^>]*>", "", html)
+    assert 'class="stats"' in html
+    assert "2 changed files" in plain and "7 lines added" in plain and "5 lines removed" in plain
+    assert 'class="ratio"' in html
+    assert 'style="width:58.3%"' in html and 'style="width:41.7%"' in html
+    assert 'class="stack n2"' in html
+    assert html.count('<article class="layer ') == 2
+    assert 'class="connector arrow"' in html
+    assert 'class="review"' in html
+    assert html.count('class="evidence"') == 1
+    assert "<b>Does a change the widget?</b>" in html
+    assert "<code>a.py:10</code>" in html
+    assert 'class="coverage-bar"' in html
+    assert 'style="width:50.0%"' in html
+    assert '<span class="num">1</span>' in html
+    assert '<span class="num">2</span>' in html
+
+
+def test_flask_poster_keeps_3_11_ocr_readable_and_draws_vertical_relations(tmp_path: Path) -> None:
+    m, board = _flask_inputs()
+    info = review_graphic.brief(m, board, review(board, m))
+    png = tmp_path / "flask-poster.png"
+    review_graphic.draw(info, png)
+    assert png.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    decision = gate(png, info)
+    assert decision.verdict == "pass", (decision.missing, decision.invented)
+    assert not decision.missing
+    assert not decision.invented
+    relations = decision.detail.get("relations") or []
+    assert relations and all(relation["drawn"] for relation in relations), relations
